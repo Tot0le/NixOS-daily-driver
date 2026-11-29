@@ -43,7 +43,7 @@ Three edits in `flake.nix`:
 
    The exact name differs from one flake to the next: `nix flake show github:author/monapp` lists what it exports. A flake that exports a Home Manager module instead (as Serpantinum does with `homeManagerModules.default`) goes straight into the `modules` list, and its own documentation says which options it adds.
 
-The switch records the new input in your `flake.lock`. Update it later on its own with `nix flake update monapp`. To remove the software, delete the lines and switch again; the previous generation stays available ([rollback ladder](../troubleshooting.md#rollback-ladder)).
+The switch records the new input in your `flake.lock`. Update it later on its own with `nix flake update monapp`. To remove the software, delete the lines and switch again; the previous generation stays available ([rollback ladder](troubleshooting.md#rollback-ladder)).
 
 Nothing here changes the system flake, which only has `nixpkgs`: software for every account, or a system service, is an administrator's change in `/etc/nixos`.
 

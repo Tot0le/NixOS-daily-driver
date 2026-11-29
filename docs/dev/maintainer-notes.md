@@ -43,7 +43,7 @@
 
 ## Your machine
 
-- **`/boot`.** Fixed and applied on 29 November 2026 ([status](status.md#verified)): `/boot` now lives on the root partition and the EFI partition is mounted at `/boot/efi`, so the small-ESP failure described in [troubleshooting](../troubleshooting.md#system) no longer applies. What is left: delete the old GRUB installation kept on the EFI partition (`EFI/NixOS-boot`, `kernels/`, `grub/`), left there for now as a fallback.
+- **`/boot`.** Fixed and applied on 29 November 2026 ([status](status.md#verified)): `/boot` now lives on the root partition and the EFI partition is mounted at `/boot/efi`, so the small-ESP failure described in [troubleshooting](troubleshooting.md#system) no longer applies. What is left: delete the old GRUB installation kept on the EFI partition (`EFI/NixOS-boot`, `kernels/`, `grub/`), left there for now as a fallback.
 - **Suspend.** Automatic suspend hard-locks the machine until it is powered off, because of the AMD A520 XHCI controller. Nothing in the repository disables it, so keep it off in your own settings: in Serpantinum's idle tab, if you enable it, keep the suspend action off and only the lock on.
 - **Fan curve.** `modules/cooling.nix` applies the HP Victus curve (`hp-victus-custom.json`) only when the host name is `nixos-victus`, and no host imports the module now. Your host is called `nixos`: if you want fan control back, import the module from `hosts/nixos/default.nix`, and check which package the build uses.
 - **Firefox.** If a site renders a black page while a fresh profile works, "Refresh Firefox" in `about:support` fixed it once. It leaves an `Old Firefox Data` folder on the desktop with your old passwords and cookies: keep it until you are sure, then delete it.

@@ -36,13 +36,13 @@ On the maintainer's machine, 29 November 2026:
 - Mounting the EFI partition at `/boot/efi` and moving `/boot` onto the root partition (`boot.loader.efi.efiSysMountPoint`, commit `a2012e3`). Applied with `sudo nixos-rebuild boot --flake /etc/nixos#nixos` followed by a reboot; no live USB or `nixos-enter` was needed.
 - After the reboot, the machine started on the flake generation, with the kernel and initrd on the root partition, and Windows still started from the regenerated GRUB menu.
 
-This removes the cause of the `No space left on device` failure described in [troubleshooting](../troubleshooting.md#system): the kernel and initrd no longer have to fit twice on the small EFI partition. `switch` itself was not separately re-tested after this change, but nothing in the fix is specific to `test` versus `switch`.
+This removes the cause of the `No space left on device` failure described in [troubleshooting](troubleshooting.md#system): the kernel and initrd no longer have to fit twice on the small EFI partition. `switch` itself was not separately re-tested after this change, but nothing in the fix is specific to `test` versus `switch`.
 
 ## Not verified
 
 - The current `install.sh` (`nixos-rebuild boot`, reboot offer, warnings), reading the boot loader settings from `/etc/nixos.orig/configuration.nix` (the virtual machine fell back to systemd-boot), `add_user.sh`, and a second account.
 - A new account's flake being pinned to the system's nixpkgs revision: only evaluated, not run on a created account.
-- Hyprland on a freshly created account. The virtual machine test only validated GNOME, and Hyprland does not start in a virtual machine (see [troubleshooting](../troubleshooting.md#hyprland-serpantinum-and-shortcuts)). It is to be tried on the maintainer's machine with a test account, activated with `nixos-rebuild test` so a throwaway account does not become the default generation.
+- Hyprland on a freshly created account. The virtual machine test only validated GNOME, and Hyprland does not start in a virtual machine (see [troubleshooting](../user/troubleshooting.md#hyprland-serpantinum-and-shortcuts)). It is to be tried on the maintainer's machine with a test account, activated with `nixos-rebuild test` so a throwaway account does not become the default generation.
 - Whether the time zone, locale and keyboard that `install.sh` captures from the running installer session actually match it once written into `hosts/<machine>/default.nix` (see [install](../user/install.md#3-review-what-is-shared-by-every-machine)).
 - A virtual-machine account that the configuration no longer declares was still offered by the login screen. Not investigated.
 
@@ -58,18 +58,18 @@ This removes the cause of the `No space left on device` failure described in [tr
 - Services started by systemd user units under Hyprland (for example `easyeffects`), now that Home Manager's Hyprland module no longer exports the session variables.
 - Serpantinum's colour generation for kitty and fastfetch. fastfetch's configuration is a read-only link managed by Home Manager.
 - `path:` instead of `git+file:` for the `daily-driver` input: the reason (refusal for users who do not own the repository) was not tested.
-- The behaviour of the GRUB installer described in [troubleshooting](../troubleshooting.md#system) (copy before delete, menu written last) comes from memory, not from reading the code. The `/boot` repair with `nixos-enter`, and the backups with `dd` and `sfdisk`, have never been run.
+- The behaviour of the GRUB installer described in [troubleshooting](troubleshooting.md#system) (copy before delete, menu written last) comes from memory, not from reading the code. The `/boot` repair with `nixos-enter`, and the backups with `dd` and `sfdisk`, have never been run.
 - Hyprland's announcement of the Lua configuration (<https://hypr.land/news/26_lua/>) says the older hyprlang syntax stays supported for one or two releases starting with 0.55, then is dropped. This claim was not re-read when these pages were written.
 
 ## Known gaps
 
 - **No per-user opt-out** of what a layout installs, and several things are system-wide: Steam, Lunar Client, LibreOffice, Flatpak, TCP port 25565, and the `docker` group for every account (equivalent to root). The chosen design is in the [maintainer notes](maintainer-notes.md); it is not implemented. To change an existing account's layout, edit its user flake ([add an account](../user/add-account.md)).
-- **Activating from the desktop can freeze it.** On a virtual machine a `switch` from inside the GNOME session ended on a black screen ([troubleshooting](../troubleshooting.md#system)). Cause not established.
+- **Activating from the desktop can freeze it.** On a virtual machine a `switch` from inside the GNOME session ended on a black screen ([troubleshooting](troubleshooting.md#system)). Cause not established.
 - **Fan control.** No host imports `modules/cooling.nix` at the moment. The fan shortcuts (`fans` in the catalog) are still bound for GNOME for every account and are not bound under Hyprland; what they call was not checked.
 - **A suspend workaround for one chipset** (`xhci-fix`, AMD A520, fixed PCI address) exists only in `hosts/nixos/default.nix`.
-- **Old generations are deleted after 14 days** by a weekly garbage collection, which limits rollback ([troubleshooting](../troubleshooting.md#rollback-ladder)).
+- **Old generations are deleted after 14 days** by a weekly garbage collection, which limits rollback ([troubleshooting](../user/troubleshooting.md#rollback-ladder)).
 - **A French keyboard is built in** under Hyprland: `kb_layout = "fr"` and the AZERTY key codes of the workspaces are written in `users/features/hyprland-custom.nix`, with no setting for them.
 - **No automatic screen lock.** This repository configures none, under Hyprland or GNOME. Serpantinum's own idle module is not configured here (its default behaviour has not been checked).
 - **Six Serpantinum actions without a shortcut:** `settings`, `monitors`, `focustime`, `togglePerf`, `toggleDraw` and `toggleTimer`. `local.lua` can add them.
 - **Adding another Quickshell theme** needs one more input in `users/templates/home-flake.nix` (existing accounts must add the line by hand), a feature file, and a choice in the layout.
-- **Any change to `/etc/nixos`, committed or not, can break every user's flake until they update their pin.** `daily-driver` is a `path:` input: Nix locks a content hash of the whole directory, and a mismatch between that hash and what is now on disk makes building or activating the user flake (`home-manager build`/`switch`) fail with `NAR hash mismatch in input 'path:/etc/nixos'` ([troubleshooting](../troubleshooting.md#flakes-and-git)). `nix flake update daily-driver` in `~/.config/home-manager` is the fix, and is itself unaffected by the mismatch.
+- **Any change to `/etc/nixos`, committed or not, can break every user's flake until they update their pin.** `daily-driver` is a `path:` input: Nix locks a content hash of the whole directory, and a mismatch between that hash and what is now on disk makes building or activating the user flake (`home-manager build`/`switch`) fail with `NAR hash mismatch in input 'path:/etc/nixos'` ([troubleshooting](../user/troubleshooting.md#flakes-and-git)). `nix flake update daily-driver` in `~/.config/home-manager` is the fix, and is itself unaffected by the mismatch.

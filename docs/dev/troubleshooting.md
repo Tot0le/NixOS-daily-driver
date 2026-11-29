@@ -1,0 +1,29 @@
+# Troubleshooting (hardware and administration)
+
+*Needs `sudo` and, in places, hands-on partition work. Background: [concepts](concepts.md), [maintenance](maintenance.md). Everyday failures a user can hit while running `home-manager` or editing their own flake: [user/troubleshooting](../user/troubleshooting.md), starting with its rollback ladder.*
+
+## Known pitfalls
+
+### Flakes and Git
+
+- **`error: Path '...' in the repository "/etc/nixos" is not tracked by Git`.** Flakes only see tracked files, and a file that was just created is not tracked yet: `git add <file>`. The files of a machine, `hosts/<host>/`, are tracked like the rest.
+- **Evaluation fails with `path ... does not exist`.** A module references a file that was deleted. Search for leftovers before committing a deletion, for example `grep -rn 'conf/hypr' /etc/nixos --include='*.nix'`.
+
+### System
+
+- **`No space left on device` during `switch`.** When `/boot` is a small EFI system partition (96 MB on the maintainer's machine, shared with Windows), GRUB copies the new kernel and initrd (about 40 MB) **before** deleting the old ones, so two sets cannot fit as soon as the kernel changes. Any nixpkgs update that moves the kernel is expected to hit this; the flake setup is not the cause.
+  - The current generation keeps working: the installer copies kernels first and writes the menu afterwards, so a failed copy leaves the menu intact, and the old kernel and initrd stay in `/boot/kernels`.
+  - Deleting the half-copied `*.tmp` kernel that the failed run leaves behind gives a little room, which also matters for Windows updates.
+  - `boot.loader.grub.configurationLimit` is expected not to help (all entries share one kernel), and neither is `copyKernels = false` (the copy is automatic with a separate `/boot`). Neither has been tried.
+  - **Durable fix, applied and verified on the maintainer's machine on 29 November 2026:** put `/boot` on the main partition and mount the EFI partition at `/boot/efi` (`boot.loader.efi.efiSysMountPoint`, see `hosts/nixos/default.nix`). `sudo nixos-rebuild boot --flake /etc/nixos#nixos` followed by a reboot was enough: no live USB or `nixos-enter` was needed. After the reboot the machine started on the flake generation, with the kernel and initrd on the root partition, and Windows still started from the regenerated GRUB menu. See [status](status.md#verified). The old GRUB installation (`EFI/NixOS-boot`, `kernels/`, `grub/` on the EFI partition) is left in place as a fallback and still needs to be removed by hand.
+  - **Not done, and not tested on this machine:** the `dd`/`sfdisk` backups and the `nixos-enter` repair path below. They stay here as the fallback plan for a machine where a direct `nixos-rebuild boot` does not come back cleanly. It reinstalls the bootloader, and a mistake can prevent the machine from booting, so it needs a dedicated session: prepare a NixOS live USB stick (start from it, mount the partitions, run `nixos-enter`, then `nixos-rebuild boot`), keep the BitLocker recovery key if Windows is encrypted, and take backups **copied off the disk**:
+
+    ```bash
+    sudo dd if=<EFI partition> of=<backup>/esp-backup.img bs=1M status=progress
+    sudo sfdisk -d <disk> | sudo tee <backup>/partition-table.txt > /dev/null
+    ```
+
+    `dd` copies the EFI partition (it restores a failed bootloader repair), `sfdisk` dumps the partition table (it restores a resize that went wrong). **Neither backs up personal files:** copy those separately with `rsync`, checking sizes with `du -sh` first.
+- **A black screen, then the boot messages that never end, after a `switch` or `test` from the desktop.** Seen on a virtual machine, with `nixos-rebuild switch` run from a terminal inside the GNOME session: the activation stopped `org.gnome.Shell@wayland.service` and the session's target, the screen went black, and the machine stayed on its boot messages until it was restarted (a forced power-off if it does not respond). The cause is not established. Two things may have added up: the system moved to a newer NixOS release in the same switch, and the account in use was not declared in the new configuration. `nixos-rebuild boot` does not touch the running session, which is why `install.sh` uses it. The risk remains for a later `switch` under GNOME, mostly when the release changes, since the mechanism is the same. For a release upgrade, use `boot` then reboot; `switch` or `test` are for small changes. If the screen stays frozen, try a text console before cutting the power: `Ctrl+Alt+F3`, log in, `sudo reboot`. Whether the console answers in that state was not checked.
+- **USB devices misbehave after resuming from suspend (AMD A520 chipset).** The maintainer's machine installs a workaround, `/etc/systemd/system-sleep/xhci-fix`, in `hosts/nixos/default.nix`: it unbinds and rebinds the XHCI controller around suspend, with the PCI address `0000:04:00.0` written in it. Other machines do not have it. Copy it into the host of a machine with the same chipset and check the address (`lspci`).
+- **`switch` or `test` ends with `warning: the following units failed: nbfc_service.service` and exit status 4.** A host that imports `modules/cooling.nix` starts the fan-control service. On the maintainer's machine, when it did, the service itself exited with status 3 and systemd gave up after five restarts, which `switch-to-configuration` reports as status 4. The rest of the configuration was activated normally. Only import that module on a machine that has a supported fan controller.

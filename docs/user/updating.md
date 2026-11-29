@@ -52,7 +52,7 @@ Nothing changes in your desktop until you update your pin, so new upstream short
    rm -f result
    ```
 
-3. **Note your current generation** (see the [rollback ladder](../troubleshooting.md#rollback-ladder)), then apply from a session that is **not** the Hyprland session (a console with `Ctrl+Alt+F3`, or GNOME), because a faulty Lua configuration can leave Hyprland without shortcuts:
+3. **Note your current generation** (see the [rollback ladder](troubleshooting.md#rollback-ladder)), then apply from a session that is **not** the Hyprland session (a console with `Ctrl+Alt+F3`, or GNOME), because a faulty Lua configuration can leave Hyprland without shortcuts:
 
    ```bash
    home-manager switch --flake ~/.config/home-manager -b bak
