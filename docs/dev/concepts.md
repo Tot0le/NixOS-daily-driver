@@ -1,6 +1,6 @@
 # Concepts
 
-*Read this first. Next: [install](../install.md) to set up a machine, [how-to](../how-to.md) to use your account, [maintenance](../maintenance.md) to administer the machine.*
+*Read this first. Next: [install](../user/install.md) to set up a machine, [how-to](../how-to.md) to use your account, [maintenance](../maintenance.md) to administer the machine.*
 
 This page explains how the pieces fit together and why. It contains no procedures and no status: those live in the other pages.
 
@@ -52,7 +52,7 @@ One rule explains several oddities in these pages: **a flake that lives in a Git
 - Its inputs are `nixpkgs`, `home-manager` (following `nixpkgs` to avoid a second copy), `serpantinum`, and **`daily-driver`**.
 - `daily-driver` is this repository as checked out in `/etc/nixos`, declared as `path:/etc/nixos` with `flake = false`: it is read as a plain source tree, not as a flake. `path:` is used instead of `git+file:`, which can refuse users who do not own the repository. The name is historical and misleading.
 - The user's `flake.lock` pins the contents of `/etc/nixos`, so **a change in the repository reaches a user only after `nix flake update daily-driver`**. The snapshot includes uncommitted changes.
-- The first activation is started by a hook in `environment.interactiveShellInit` when a user opens a terminal and finds a flake but no `home-manager` command (see [how-to](../how-to.md#first-time-on-an-account)).
+- The first activation is started by a hook in `environment.interactiveShellInit` when a user opens a terminal and finds a flake but no `home-manager` command (see [first login](../user/first-login.md)).
 
 ## Layouts and features
 

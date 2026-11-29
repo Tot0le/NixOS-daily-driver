@@ -28,7 +28,7 @@ Accounts are the entries of `my.users` in `hosts/<host>/users.nix`:
 newname = { fullName = "New Name"; isAdmin = false; layout = "simple"; };
 ```
 
-Build and activate the system as above. The system creates the Linux account (without a password) and, at activation, the account's `~/.config/home-manager/flake.nix`. Then give it a password with `sudo passwd newname`. The account's first terminal starts its first activation (see [how-to](how-to.md#first-time-on-an-account)).
+Build and activate the system as above. The system creates the Linux account (without a password) and, at activation, the account's `~/.config/home-manager/flake.nix`. Then give it a password with `sudo passwd newname`. The account's first terminal starts its first activation (see [first login](user/first-login.md)).
 
 `add_user.sh` automates adding the entry and rebuilding; see [status](dev/status.md#not-verified) for what has and has not been checked on it.
 

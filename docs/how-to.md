@@ -4,16 +4,6 @@
 
 Run commands as they are, in the directory shown. A command that only builds changes nothing on the machine until you run a `switch`.
 
-## First time on an account
-
-Open a terminal. When your flake exists but the `home-manager` command does not, a hook starts the first activation for you. If it does not, run it yourself:
-
-```bash
-nix run github:nix-community/home-manager/release-26.05 -- switch --flake ~/.config/home-manager -b bak
-```
-
-The run ends without an error, and `home-manager generations | head -1` then shows the new generation.
-
 ## Apply a change made in this repository
 
 Your flake pins the contents of `/etc/nixos` in its own `flake.lock`, so after any change there, run in **your flake directory** (not in `/etc/nixos`):

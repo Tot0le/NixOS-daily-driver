@@ -8,7 +8,7 @@ A declarative NixOS setup for a machine shared by several people: GNOME for ever
 
 | You are | Read |
 | --- | --- |
-| Setting this up on a machine | [install](docs/install.md), then [concepts](docs/dev/concepts.md) |
+| Setting this up on a machine | [install](docs/user/install.md), then [concepts](docs/dev/concepts.md) |
 | Using this machine with your own account | [concepts](docs/dev/concepts.md) for the picture, then [how-to](docs/how-to.md) and [shortcuts](docs/user/shortcuts.md) |
 | Administering it (anything that needs `sudo`) | [concepts](docs/dev/concepts.md), then [maintenance](docs/maintenance.md) and [status](docs/dev/status.md) |
 | Facing a problem | [troubleshooting](docs/troubleshooting.md), starting with its rollback ladder |

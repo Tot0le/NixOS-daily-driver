@@ -43,7 +43,7 @@ This removes the cause of the `No space left on device` failure described in [tr
 - The current `install.sh` (`nixos-rebuild boot`, reboot offer, warnings), reading the boot loader settings from `/etc/nixos.orig/configuration.nix` (the virtual machine fell back to systemd-boot), `add_user.sh`, and a second account.
 - A new account's flake being pinned to the system's nixpkgs revision: only evaluated, not run on a created account.
 - Hyprland on a freshly created account. The virtual machine test only validated GNOME, and Hyprland does not start in a virtual machine (see [troubleshooting](../troubleshooting.md#hyprland-serpantinum-and-shortcuts)). It is to be tried on the maintainer's machine with a test account, activated with `nixos-rebuild test` so a throwaway account does not become the default generation.
-- Whether the time zone, locale and keyboard that `install.sh` captures from the running installer session actually match it once written into `hosts/<machine>/default.nix` (see [install](../install.md#4-review-what-is-shared-by-every-machine)).
+- Whether the time zone, locale and keyboard that `install.sh` captures from the running installer session actually match it once written into `hosts/<machine>/default.nix` (see [install](../user/install.md#3-review-what-is-shared-by-every-machine)).
 - A virtual-machine account that the configuration no longer declares was still offered by the login screen. Not investigated.
 
 - Flatpak applications appearing in the launcher after logging out and back in.
