@@ -6,7 +6,7 @@ Under Hyprland, shortcuts come from Serpantinum's own bindings (the base) plus t
 
 | You want to | Edit | Applies to | Then |
 | --- | --- | --- | --- |
-| Move or disable a Serpantinum shortcut | `conf/hyprland-shortcuts.nix` | every user whose layout imports `hyprland-custom.nix` | apply the change ([how-to](../how-to.md#apply-a-change-made-in-this-repository)), then `hyprctl reload` |
+| Move or disable a Serpantinum shortcut | `conf/hyprland-shortcuts.nix` | every user whose layout imports `hyprland-custom.nix` | apply the change ([updating](updating.md#apply-a-change-made-in-this-repository)), then `hyprctl reload` |
 | Add or change an application shortcut that GNOME shows too | `conf/shortcuts.list.nix` | GNOME and Hyprland | apply the change, then `hyprctl reload` |
 | Add, move or disable a shortcut for one user only | `~/.config/hypr/local.lua` | that user | `hyprctl reload` |
 
@@ -27,7 +27,7 @@ At build time, `keybinds.lua` from the pinned upstream source is rewritten accor
 
 Workspace shortcuts are not in the list: they are bound by key code in `users/features/hyprland-custom.nix` (see [concepts](../dev/concepts.md#the-desktop-shell)).
 
-The list is not regenerated when Serpantinum is updated. A shortcut added upstream does not appear in it until you read the difference ([how-to](../how-to.md#update-serpantinum)) and add a line.
+The list is not regenerated when Serpantinum is updated. A shortcut added upstream does not appear in it until you read the difference ([updating](updating.md#update-serpantinum)) and add a line.
 
 ## Application shortcuts: the catalog
 

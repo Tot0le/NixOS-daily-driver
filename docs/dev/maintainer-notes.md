@@ -31,7 +31,7 @@
    Cost of the copy: a feature or application added to a layout later does not reach existing accounts, each adds the line itself. Two mitigations for after the MVP: a command that lists what the layout has beyond an account's flake, and one that regenerates the flake from a layout (with a `.bak` backup), which also answers changing an account's layout. Until then the layout in `hosts/<machine>/users.nix` is only used at creation.
 4. **First-terminal choice.** Before downloading everything, the hook should print the path of the account's flake, invite the user to remove what is not needed (`micro ~/.config/home-manager/flake.nix`) and wait for Enter to install, or Ctrl+C to edit first (the hook runs again at the next terminal, since Home Manager is not installed yet). A checklist can replace this later.
 5. **Rename the `daily-driver` input.** Its name is historical and misleading; it appears in `users/templates/home-flake.nix`, in every existing user flake (the line is never overwritten, so each account needs the change by hand), and in the docs.
-6. **Add a "what's new" command** that prints the changes between the locked Serpantinum revision and upstream's `master` (the commands are in the [how-to](../how-to.md#update-serpantinum)).
+6. **Add a "what's new" command** that prints the changes between the locked Serpantinum revision and upstream's `master` (the commands are in [updating](../user/updating.md#update-serpantinum)).
 7. **Decide the open questions:**
    - an automatic lock under Hyprland (Serpantinum's idle interface limited to locking, or your own `hypridle` with `lock_cmd = "serpantinum lock"`);
    - what to do with the six actions without a shortcut ([status](status.md#known-gaps));

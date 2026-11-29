@@ -1,6 +1,6 @@
 # Maintenance
 
-*Before: [concepts](dev/concepts.md). For whoever administers the machine: everything here needs `sudo`, or changes what every user gets. Per-user tasks are in the [how-to](how-to.md). If something goes wrong, read the [rollback ladder](troubleshooting.md#rollback-ladder) first.*
+*Before: [concepts](dev/concepts.md). For whoever administers the machine: everything here needs `sudo`, or changes what every user gets. Per-user tasks are in [updating](user/updating.md) and [add software](user/add-software.md). If something goes wrong, read the [rollback ladder](troubleshooting.md#rollback-ladder) first.*
 
 ## Build and activate the system
 
@@ -32,7 +32,7 @@ Build and activate the system as above. The system creates the Linux account (wi
 
 `add_user.sh` automates adding the entry and rebuilding; see [status](dev/status.md#not-verified) for what has and has not been checked on it.
 
-Changing an entry later has two different effects. `isAdmin` takes effect at the next system activation. `layout` is only used to **create** the account's flake, which is never overwritten: for an existing account, change the line `"${daily-driver}/users/layouts/<layout>.nix"` in its `~/.config/home-manager/flake.nix`, then apply the change as described in the [how-to](how-to.md#apply-a-change-made-in-this-repository).
+Changing an entry later has two different effects. `isAdmin` takes effect at the next system activation. `layout` is only used to **create** the account's flake, which is never overwritten: for an existing account, change the line `"${daily-driver}/users/layouts/<layout>.nix"` in its `~/.config/home-manager/flake.nix`, then apply the change as described in [updating](user/updating.md#apply-a-change-made-in-this-repository).
 
 ## Move to a newer nixpkgs
 
