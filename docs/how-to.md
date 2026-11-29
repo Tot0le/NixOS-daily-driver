@@ -1,6 +1,6 @@
 # How to use and update your environment
 
-*Before: [concepts](concepts.md). Everything here runs as your own user, without `sudo`. Next: [shortcuts](shortcuts.md). If something goes wrong: [troubleshooting](troubleshooting.md). System-level changes: [maintenance](maintenance.md).*
+*Before: [concepts](dev/concepts.md). Everything here runs as your own user, without `sudo`. Next: [shortcuts](user/shortcuts.md). If something goes wrong: [troubleshooting](troubleshooting.md). System-level changes: [maintenance](maintenance.md).*
 
 Run commands as they are, in the directory shown. A command that only builds changes nothing on the machine until you run a `switch`.
 
@@ -39,9 +39,9 @@ rm -f result
 
 ## Add your own settings
 
-Your flake belongs to you and is never overwritten. Put anything personal below the line `Personal additions go below this line` in `~/.config/home-manager/flake.nix`. Your Hyprland shortcuts go in `~/.config/hypr/local.lua` (see [shortcuts](shortcuts.md#personal-shortcuts-locallua)).
+Your flake belongs to you and is never overwritten. Put anything personal below the line `Personal additions go below this line` in `~/.config/home-manager/flake.nix`. Your Hyprland shortcuts go in `~/.config/hypr/local.lua` (see [shortcuts](user/shortcuts.md#personal-shortcuts-locallua)).
 
-You cannot remove something your layout installs without editing the layout, which is an administrator's change (see [concepts](concepts.md#layouts-and-features)).
+You cannot remove something your layout installs without editing the layout, which is an administrator's change (see [concepts](dev/concepts.md#layouts-and-features)).
 
 ## Add software
 

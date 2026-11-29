@@ -1,12 +1,12 @@
 # Shortcuts
 
-*Before: [concepts](concepts.md). Applies to accounts whose layout imports `hyprland-custom.nix`. Needs no `sudo` unless you edit a shared file in `/etc/nixos`.*
+*Before: [concepts](../dev/concepts.md). Applies to accounts whose layout imports `hyprland-custom.nix`. Needs no `sudo` unless you edit a shared file in `/etc/nixos`.*
 
 Under Hyprland, shortcuts come from Serpantinum's own bindings (the base) plus three places that this repository controls. Pick the place by scope.
 
 | You want to | Edit | Applies to | Then |
 | --- | --- | --- | --- |
-| Move or disable a Serpantinum shortcut | `conf/hyprland-shortcuts.nix` | every user whose layout imports `hyprland-custom.nix` | apply the change ([how-to](how-to.md#apply-a-change-made-in-this-repository)), then `hyprctl reload` |
+| Move or disable a Serpantinum shortcut | `conf/hyprland-shortcuts.nix` | every user whose layout imports `hyprland-custom.nix` | apply the change ([how-to](../how-to.md#apply-a-change-made-in-this-repository)), then `hyprctl reload` |
 | Add or change an application shortcut that GNOME shows too | `conf/shortcuts.list.nix` | GNOME and Hyprland | apply the change, then `hyprctl reload` |
 | Add, move or disable a shortcut for one user only | `~/.config/hypr/local.lua` | that user | `hyprctl reload` |
 
@@ -25,9 +25,9 @@ At build time, `keybinds.lua` from the pinned upstream source is rewritten accor
 - the new key is already used by an upstream shortcut that you did not also move or disable;
 - two shortcuts end up on the same key (remaps and catalog together).
 
-Workspace shortcuts are not in the list: they are bound by key code in `users/features/hyprland-custom.nix` (see [concepts](concepts.md#the-desktop-shell)).
+Workspace shortcuts are not in the list: they are bound by key code in `users/features/hyprland-custom.nix` (see [concepts](../dev/concepts.md#the-desktop-shell)).
 
-The list is not regenerated when Serpantinum is updated. A shortcut added upstream does not appear in it until you read the difference ([how-to](how-to.md#update-serpantinum)) and add a line.
+The list is not regenerated when Serpantinum is updated. A shortcut added upstream does not appear in it until you read the difference ([how-to](../how-to.md#update-serpantinum)) and add a line.
 
 ## Application shortcuts: the catalog
 

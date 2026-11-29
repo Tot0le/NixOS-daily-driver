@@ -1,6 +1,6 @@
 # Troubleshooting and rollback
 
-*Read the rollback ladder **before** a risky change. The first rung that applies is usually enough. Background: [concepts](concepts.md). Procedures: [how-to](how-to.md), [maintenance](maintenance.md).*
+*Read the rollback ladder **before** a risky change. The first rung that applies is usually enough. Background: [concepts](dev/concepts.md). Procedures: [how-to](how-to.md), [maintenance](maintenance.md).*
 
 ## Rollback ladder
 
@@ -41,7 +41,7 @@ The system and the user environment roll back independently.
   - The current generation keeps working: the installer copies kernels first and writes the menu afterwards, so a failed copy leaves the menu intact, and the old kernel and initrd stay in `/boot/kernels`.
   - Deleting the half-copied `*.tmp` kernel that the failed run leaves behind gives a little room, which also matters for Windows updates.
   - `boot.loader.grub.configurationLimit` is expected not to help (all entries share one kernel), and neither is `copyKernels = false` (the copy is automatic with a separate `/boot`). Neither has been tried.
-  - **Durable fix, applied and verified on the maintainer's machine on 29 November 2026:** put `/boot` on the main partition and mount the EFI partition at `/boot/efi` (`boot.loader.efi.efiSysMountPoint`, see `hosts/nixos/default.nix`). `sudo nixos-rebuild boot --flake /etc/nixos#nixos` followed by a reboot was enough: no live USB or `nixos-enter` was needed. After the reboot the machine started on the flake generation, with the kernel and initrd on the root partition, and Windows still started from the regenerated GRUB menu. See [status](status.md#verified). The old GRUB installation (`EFI/NixOS-boot`, `kernels/`, `grub/` on the EFI partition) is left in place as a fallback and still needs to be removed by hand.
+  - **Durable fix, applied and verified on the maintainer's machine on 29 November 2026:** put `/boot` on the main partition and mount the EFI partition at `/boot/efi` (`boot.loader.efi.efiSysMountPoint`, see `hosts/nixos/default.nix`). `sudo nixos-rebuild boot --flake /etc/nixos#nixos` followed by a reboot was enough: no live USB or `nixos-enter` was needed. After the reboot the machine started on the flake generation, with the kernel and initrd on the root partition, and Windows still started from the regenerated GRUB menu. See [status](dev/status.md#verified). The old GRUB installation (`EFI/NixOS-boot`, `kernels/`, `grub/` on the EFI partition) is left in place as a fallback and still needs to be removed by hand.
   - **Not done, and not tested on this machine:** the `dd`/`sfdisk` backups and the `nixos-enter` repair path below. They stay here as the fallback plan for a machine where a direct `nixos-rebuild boot` does not come back cleanly. It reinstalls the bootloader, and a mistake can prevent the machine from booting, so it needs a dedicated session: prepare a NixOS live USB stick (start from it, mount the partitions, run `nixos-enter`, then `nixos-rebuild boot`), keep the BitLocker recovery key if Windows is encrypted, and take backups **copied off the disk**:
 
     ```bash
@@ -68,9 +68,9 @@ The system and the user environment roll back independently.
 - **`serpantinum msg workspace N` does nothing.** Under a Lua configuration, its script (`qs_manager.sh`) runs the legacy `hyprctl dispatch workspace N` first. That prints a syntax error but exits with status 0, so the Lua form after the `||` never runs. Workspaces are bound directly in `hyprland-custom.nix`. The legacy `hyprctl dispatch workspace 2` also fails by hand, with a Lua syntax error.
 - **A screenshot reports `missing dependencies`.** `pactl` is not on the `PATH`: the `pulseaudio` package must be installed for the user. Serpantinum's Nix package does not provide it.
 - **Two bars, or two volume pop-ups, or the volume moves by 10.** Two shells run (an old autostart line launching another `quickshell -p`: `pgrep -af 'quickshell -p'` must show one line), or two bindings act on the same key (a catalog entry such as `pamixer -i 5` plus upstream's `serpantinum volume raise`). Keep volume and media keys in `coveredByUpstream`.
-- **A shortcut you moved or disabled has no effect.** `hl.unbind` needs exactly the same string as the original binding, including upper case. `hyprctl binds` does not show commands under Lua: read the generated `~/.config/hypr/config/keybinds.lua` ([shortcuts](shortcuts.md#check-what-is-bound)).
+- **A shortcut you moved or disabled has no effect.** `hl.unbind` needs exactly the same string as the original binding, including upper case. `hyprctl binds` does not show commands under Lua: read the generated `~/.config/hypr/config/keybinds.lua` ([shortcuts](user/shortcuts.md#check-what-is-bound)).
 - **Hyprland does not start in a virtual machine.** Observed on a virtual machine where GNOME worked. Hyprland generally needs 3D acceleration from the virtual graphics card; the cause was not established.
-- **A service started by systemd (for example `easyeffects`) lacks the graphical environment.** Home Manager's Hyprland module used to export the session variables to systemd, and it is no longer used here. See [status](status.md#not-verified).
+- **A service started by systemd (for example `easyeffects`) lacks the graphical environment.** Home Manager's Hyprland module used to export the session variables to systemd, and it is no longer used here. See [status](dev/status.md#not-verified).
 
 ### Applications
 

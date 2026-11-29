@@ -1,0 +1,83 @@
+# Reference
+
+One page per file in the repository: what it is for, what it reads and
+produces, who depends on it, how to change it safely, known traps. Written
+strictly from reading each file — anything uncertain goes to
+[status](../status.md), not into the page.
+
+`users/layouts/` and `users/features/` are the exception: their design is
+being reworked (see [maintainer notes](../maintainer-notes.md)), so each gets
+a short stub instead of a page per file.
+
+Pages land in batches; unchecked items below don't exist yet.
+
+## Root
+
+- [ ] `flake.nix` → `flake.nix.md`
+- [ ] `configuration.nix` → `configuration.nix.md`
+- [ ] `install.sh` → `install.sh.md`
+- [ ] `add_user.sh` → `add_user.sh.md`
+
+## `hosts/nixos/`
+
+- [ ] `default.nix` → `hosts/nixos/default.nix.md`
+- [ ] `hardware-configuration.nix` → `hosts/nixos/hardware-configuration.nix.md` (no UUIDs or partition identifiers quoted — this file is public)
+- [ ] `users.nix` → `hosts/nixos/users.nix.md`
+
+## `modules/`
+
+- [ ] `cooling.nix` → `modules/cooling.nix.md`
+- [ ] `corsair.nix` → `modules/corsair.nix.md`
+- [ ] `docker.nix` → `modules/docker.nix.md`
+- [ ] `keyd.nix` → `modules/keyd.nix.md`
+- [ ] `monitoring.nix` → `modules/monitoring.nix.md`
+- [ ] `users.nix` → `modules/users.nix.md`
+- [ ] `virtualization.nix` → `modules/virtualization.nix.md`
+
+## `conf/`
+
+- [ ] `shortcuts.list.nix` → `conf/shortcuts.list.nix.md`
+- [ ] `hyprland-shortcuts.nix` → `conf/hyprland-shortcuts.nix.md`
+- [ ] `kitty/` (kitty.conf + 4 catppuccin-*.conf) → `conf/kitty.md`
+- [ ] `theme/` (wallpaper.jpg) → `conf/theme.md`
+- [ ] `fastfetch/` (fastfetch.jsonc + cat-logo.txt) → `conf/fastfetch.md`
+- [ ] `nbfc/` (hp-victus-custom.json) → `conf/nbfc.md`
+- [ ] `micro/` (micro-nix.yaml) → `conf/micro.md`
+
+## `users/templates/`
+
+- [ ] `home-flake.nix` → `users/templates/home-flake.nix.md`
+- [ ] `hypr-local.lua` → `users/templates/hypr-local.lua.md`
+
+## `users/layouts/`, `users/features/` (stubs only — see exception above)
+
+- [ ] `users/layouts/README.md`
+- [ ] `users/features/README.md`
+
+## `scripts/`
+
+- [ ] `copy_git_token.sh` → `scripts/copy_git_token.sh.md`
+- [ ] `pick_color.sh` → `scripts/pick_color.sh.md`
+- [ ] `set_opacity.sh` → `scripts/set_opacity.sh.md`
+- [ ] `setup_db.sh` → `scripts/setup_db.sh.md`
+- [ ] `setup_java.sh` → `scripts/setup_java.sh.md`
+- [ ] `setup_minecraft_server.sh` → `scripts/setup_minecraft_server.sh.md`
+- [ ] `setup_php.sh` → `scripts/setup_php.sh.md`
+- [ ] `switch_theme.sh` → `scripts/switch_theme.sh.md`
+- [ ] `toggle_prompt.sh` → `scripts/toggle_prompt.sh.md`
+
+## `templates/`
+
+- [ ] `java-kit.nix` → `templates/java-kit.nix.md`
+- [ ] `minecraft-server-kit.nix` → `templates/minecraft-server-kit.nix.md`
+- [ ] `minecraft-server-start.sh` → `templates/minecraft-server-start.sh.md`
+- [ ] `php-kit.nix` → `templates/php-kit.nix.md`
+- [ ] `postgres-kit.nix` → `templates/postgres-kit.nix.md`
+
+## Not covered here
+
+`flake.lock` (described inside `flake.nix.md`, machine-written, never
+hand-edited), `.gitignore` (one line, mentioned in `configuration.nix.md`),
+`docs/**`, `README.md`, `CONTRIBUTING.md`, `CLAUDE.md` (documentation about the
+project, not files it describes), and `.claude/settings.local.json` (local
+tooling config, not part of the NixOS project, and not tracked by Git).

@@ -4,7 +4,7 @@ Guidance for an AI assistant working in this repository.
 
 ## What this is
 
-A personal, declarative NixOS configuration for a machine shared by several accounts: GNOME for everyone, an optional Hyprland session running the [Serpantinum](https://github.com/ilyamiro/serpantinum) desktop shell, and one Home Manager environment per user that each user can edit and apply without `sudo`. The repository is **public**: never write personal data into it (UUIDs, partition identifiers, real names/accounts beyond the ones already committed). Note that `hosts/nixos/hardware-configuration.nix` already contains UUIDs and is an open question in `docs/maintainer-notes.md`; do not add more such data on top of it.
+A personal, declarative NixOS configuration for a machine shared by several accounts: GNOME for everyone, an optional Hyprland session running the [Serpantinum](https://github.com/ilyamiro/serpantinum) desktop shell, and one Home Manager environment per user that each user can edit and apply without `sudo`. The repository is **public**: never write personal data into it (UUIDs, partition identifiers, real names/accounts beyond the ones already committed). Note that `hosts/nixos/hardware-configuration.nix` already contains UUIDs and is an open question in `docs/dev/maintainer-notes.md`; do not add more such data on top of it.
 
 Primary branch under active work: `flake-migration` (not yet merged to `main`).
 
@@ -16,7 +16,7 @@ Primary branch under active work: `flake-migration` (not yet merged to `main`).
 
 **Host discovery.** `flake.nix` reads the directory names under `hosts/` at eval time (`builtins.readDir ./hosts`) and builds one `nixosConfigurations.<name>` per directory automatically. Adding a machine means adding `hosts/<name>/` (at least `default.nix` and `users.nix`); `flake.nix` itself does not need editing. The directory name must equal `networking.hostName`.
 
-**The `daily-driver` input.** Every user flake declares `daily-driver.url = "path:/etc/nixos"; daily-driver.flake = false;`: this repository read as a plain source tree, not as a flake. `path:` is used instead of `git+file:` — the stated reason is that `git+file:` can refuse an account that does not own `/etc/nixos`, but this has never actually been tested (`docs/status.md`'s "Not verified" list); treat it as a hypothesis, not a fact. The user's `flake.lock` pins the contents of `/etc/nixos`, including uncommitted changes — a change here reaches a user only after `nix flake update daily-driver` in their flake directory. Consequence: any change to `/etc/nixos`, committed or not, makes `home-manager build`/`switch` fail with `NAR hash mismatch in input 'path:/etc/nixos'` for every user until they run that update. The input name is historical and known to be misleading (see `docs/maintainer-notes.md`); do not assume renaming it is free — it appears in the template, in every already-created user flake, and in the docs.
+**The `daily-driver` input.** Every user flake declares `daily-driver.url = "path:/etc/nixos"; daily-driver.flake = false;`: this repository read as a plain source tree, not as a flake. `path:` is used instead of `git+file:` — the stated reason is that `git+file:` can refuse an account that does not own `/etc/nixos`, but this has never actually been tested (`docs/dev/status.md`'s "Not verified" list); treat it as a hypothesis, not a fact. The user's `flake.lock` pins the contents of `/etc/nixos`, including uncommitted changes — a change here reaches a user only after `nix flake update daily-driver` in their flake directory. Consequence: any change to `/etc/nixos`, committed or not, makes `home-manager build`/`switch` fail with `NAR hash mismatch in input 'path:/etc/nixos'` for every user until they run that update. The input name is historical and known to be misleading (see `docs/dev/maintainer-notes.md`); do not assume renaming it is free — it appears in the template, in every already-created user flake, and in the docs.
 
 **Layouts and features.** Everything a user can have lives under `users/`:
 - `users/features/*.nix` — Home Manager modules, one concern each.
@@ -57,8 +57,9 @@ Never go further than `build` (i.e. never run `nixos-rebuild switch`/`boot`/`tes
 - Never copy code from Serpantinum into this repository.
 - Commit messages in English, `type(scope): summary` (`feat`, `fix`, `chore`, `refactor`, `docs`), one subject per commit.
 - Comments explain *why*, not *what*.
-- `docs/status.md` is the only place that records what is unverified; the other doc pages state what is established. When you verify something listed there, update that page in the same commit and date the line.
+- `docs/dev/status.md` is the only place that records what is unverified; the other doc pages state what is established. When you verify something listed there, update that page in the same commit and date the line.
 - After any code change, check whether a page under `docs/` becomes false as a result, and flag it. Do not rewrite documentation unless asked to.
+- When a file changes, update its page under `docs/dev/reference/` in the same commit.
 - The user's shell is zsh: always quote glob patterns (`'*.nix'`, not `*.nix`).
 - A `hosts/<machine>/` generated by `install.sh` on a machine other than the maintainer's stays local: indexed with `git add` so the flake can see it, but never committed or pushed. Only `hosts/nixos` is versioned.
 - Never run `nix-collect-garbage -d`: `nix.gc` already deletes generations older than 14 days, and those are the only rollback points this setup has.

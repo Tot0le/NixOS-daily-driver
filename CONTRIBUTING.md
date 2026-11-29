@@ -6,7 +6,7 @@
 - Commit messages follow `type(scope): summary` (`feat`, `fix`, `chore`, `refactor`, `docs`), one subject per commit, for example `fix(kitty): stop restoring the last window state`.
 - Do not commit the `result` link left by a build. Do not use `git commit -a`.
 - Serpantinum is a flake input and is never copied into this repository.
-- If you check something listed as unverified in [docs/status.md](docs/status.md), update that page in the same commit and date the line. Doubt is written there and nowhere else; the other pages state what is established.
+- If you check something listed as unverified in [docs/dev/status.md](docs/dev/status.md), update that page in the same commit and date the line. Doubt is written there and nowhere else; the other pages state what is established.
 
 ## Serpantinum
 

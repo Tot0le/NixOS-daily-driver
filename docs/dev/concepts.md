@@ -1,6 +1,6 @@
 # Concepts
 
-*Read this first. Next: [install](install.md) to set up a machine, [how-to](how-to.md) to use your account, [maintenance](maintenance.md) to administer the machine.*
+*Read this first. Next: [install](../install.md) to set up a machine, [how-to](../how-to.md) to use your account, [maintenance](../maintenance.md) to administer the machine.*
 
 This page explains how the pieces fit together and why. It contains no procedures and no status: those live in the other pages.
 
@@ -32,10 +32,10 @@ One rule explains several oddities in these pages: **a flake that lives in a Git
 
 | What changed | Who is affected | How it is applied |
 | --- | --- | --- |
-| A layout, a feature or a catalog file in `/etc/nixos` | Each user, separately | The user, in their own flake: [how-to](how-to.md#apply-a-change-made-in-this-repository) |
-| `configuration.nix` or `flake.nix` | The whole system | An administrator: [maintenance](maintenance.md#build-and-activate-the-system) |
-| The Serpantinum version | One user, through their own pin | The user: [how-to](how-to.md#update-serpantinum) |
-| `~/.config/hypr/local.lua` | That user's Hyprland | `hyprctl reload`: [shortcuts](shortcuts.md#personal-shortcuts-locallua) |
+| A layout, a feature or a catalog file in `/etc/nixos` | Each user, separately | The user, in their own flake: [how-to](../how-to.md#apply-a-change-made-in-this-repository) |
+| `configuration.nix` or `flake.nix` | The whole system | An administrator: [maintenance](../maintenance.md#build-and-activate-the-system) |
+| The Serpantinum version | One user, through their own pin | The user: [how-to](../how-to.md#update-serpantinum) |
+| `~/.config/hypr/local.lua` | That user's Hyprland | `hyprctl reload`: [shortcuts](../user/shortcuts.md#personal-shortcuts-locallua) |
 
 ## Two levels, two flakes
 
@@ -52,7 +52,7 @@ One rule explains several oddities in these pages: **a flake that lives in a Git
 - Its inputs are `nixpkgs`, `home-manager` (following `nixpkgs` to avoid a second copy), `serpantinum`, and **`daily-driver`**.
 - `daily-driver` is this repository as checked out in `/etc/nixos`, declared as `path:/etc/nixos` with `flake = false`: it is read as a plain source tree, not as a flake. `path:` is used instead of `git+file:`, which can refuse users who do not own the repository. The name is historical and misleading.
 - The user's `flake.lock` pins the contents of `/etc/nixos`, so **a change in the repository reaches a user only after `nix flake update daily-driver`**. The snapshot includes uncommitted changes.
-- The first activation is started by a hook in `environment.interactiveShellInit` when a user opens a terminal and finds a flake but no `home-manager` command (see [how-to](how-to.md#first-time-on-an-account)).
+- The first activation is started by a hook in `environment.interactiveShellInit` when a user opens a terminal and finds a flake but no `home-manager` command (see [how-to](../how-to.md#first-time-on-an-account)).
 
 ## Layouts and features
 
@@ -79,11 +79,11 @@ Serpantinum is consumed as a flake input. Nothing of it is copied into this repo
 `users/features/hyprland-custom.nix` wires it in:
 
 1. **Enables the shell for the user:** `programs.serpantinum.enable = true` with `systemd.enable = false`. The default systemd unit is tied to `graphical-session.target` and would also start in a GNOME session; the Hyprland autostart (`serpantinumd start`) launches it instead.
-2. **Links the upstream compositor configuration.** `compositors/hyprland/config` is taken from the source tree the Serpantinum package was built from (`config.programs.serpantinum.package.src`, because the package itself does not install `compositors/`) and linked as `~/.config/hypr/config`. Its `keybinds.lua` is rewritten at build time according to `conf/hyprland-shortcuts.nix` (see [shortcuts](shortcuts.md)).
+2. **Links the upstream compositor configuration.** `compositors/hyprland/config` is taken from the source tree the Serpantinum package was built from (`config.programs.serpantinum.package.src`, because the package itself does not install `compositors/`) and linked as `~/.config/hypr/config`. Its `keybinds.lua` is rewritten at build time according to `conf/hyprland-shortcuts.nix` (see [shortcuts](../user/shortcuts.md)).
 3. **Generates `~/.config/hypr/hyprland.lua`:** the upstream entry point followed by this repository's overrides, so that they win:
    - `kb_layout = "fr"`: upstream defaults to a US layout. This stays until upstream offers a setting for it.
    - One `hl.unbind` followed by `hl.bind` for each entry of the shortcut catalog.
-   - Workspaces bound by **physical key code** (`code:10` to `code:19`) instead of digit names, because on an AZERTY keyboard the digit row needs Shift. They are bound straight to Hyprland (`hl.dsp.focus`, `hl.dsp.window.move`) and not through `serpantinum msg workspace N` (see [troubleshooting](troubleshooting.md#hyprland-serpantinum-and-shortcuts)). The upstream digit bindings are unbound first.
+   - Workspaces bound by **physical key code** (`code:10` to `code:19`) instead of digit names, because on an AZERTY keyboard the digit row needs Shift. They are bound straight to Hyprland (`hl.dsp.focus`, `hl.dsp.window.move`) and not through `serpantinum msg workspace N` (see [troubleshooting](../troubleshooting.md#hyprland-serpantinum-and-shortcuts)). The upstream digit bindings are unbound first.
    - `require("local")`, which loads the user's own overrides.
 4. **Seeds `~/.config/hypr/local.lua`** from `users/templates/hypr-local.lua` when it does not exist. The file belongs to the user afterwards.
 5. **Installs the tools the shell and the shortcuts call:** `cliphist`, `easyeffects` and `playerctl` (upstream autostart and keybindings), `pamixer` (the volume entries of the shared catalog, used by GNOME), `pulseaudio` (only for `pactl`, which `screenshot.sh` requires and the upstream Nix package does not put on its `PATH`; the server stays disabled), the command-line tools `jq`, `tree`, `ripgrep` and `fd`, and the Nerd Fonts used by the shell's icons.
@@ -96,7 +96,7 @@ The Serpantinum NixOS module is not used. It only enables NetworkManager, Blueto
 
 The system and each user have their own `flake.lock`. Nothing changes until one of them is updated on purpose, which is also why a newer Serpantinum release never reaches a desktop by surprise. The pin that matters for the desktop is in the **user** flake.
 
-The locks can drift apart: a user flake that locks a newer nixpkgs than the system may fail to build something the system builds. The procedure that keeps them aligned is in [maintenance](maintenance.md#move-to-a-newer-nixpkgs).
+The locks can drift apart: a user flake that locks a newer nixpkgs than the system may fail to build something the system builds. The procedure that keeps them aligned is in [maintenance](../maintenance.md#move-to-a-newer-nixpkgs).
 
 Home Manager's `home.stateVersion` is kept at `25.11` on purpose: it records the release the user's data was created with, and Home Manager warns about the defaults that change with 26.05 instead of applying them silently.
 
@@ -106,7 +106,7 @@ Some settings are deliberately not managed by Nix, because an application rewrit
 
 - `~/.config/serpantinum/settings.json`: written by the Home Manager module **only if it does not exist yet**. Changing `programs.serpantinum.settings` later has no effect while the file exists; use the application's settings window, or delete the file to apply the Nix values again.
 - `~/.config/hypr/local.lua`: a user's own Hyprland overrides, never overwritten.
-- `~/.config/shortcuts-override.json`: GNOME shortcut changes made in the GNOME settings (see [shortcuts](shortcuts.md#the-gnome-side)).
+- `~/.config/shortcuts-override.json`: GNOME shortcut changes made in the GNOME settings (see [shortcuts](../user/shortcuts.md#the-gnome-side)).
 - `~/.config/git/identity`: the Git name and e-mail, for accounts whose layout is `all-Feature`. The repository contains no identity; `user.useConfigOnly = true` makes Git refuse to commit without one instead of guessing.
 - `hardware-configuration.nix`: machine-specific, generated once by `nixos-generate-config`, then committed like any other file under `hosts/<host>/`. It is not listed in `.gitignore`, which only excludes the `result` link left by a build.
 

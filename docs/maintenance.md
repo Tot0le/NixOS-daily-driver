@@ -1,6 +1,6 @@
 # Maintenance
 
-*Before: [concepts](concepts.md). For whoever administers the machine: everything here needs `sudo`, or changes what every user gets. Per-user tasks are in the [how-to](how-to.md). If something goes wrong, read the [rollback ladder](troubleshooting.md#rollback-ladder) first.*
+*Before: [concepts](dev/concepts.md). For whoever administers the machine: everything here needs `sudo`, or changes what every user gets. Per-user tasks are in the [how-to](how-to.md). If something goes wrong, read the [rollback ladder](troubleshooting.md#rollback-ladder) first.*
 
 ## Build and activate the system
 
@@ -30,7 +30,7 @@ newname = { fullName = "New Name"; isAdmin = false; layout = "simple"; };
 
 Build and activate the system as above. The system creates the Linux account (without a password) and, at activation, the account's `~/.config/home-manager/flake.nix`. Then give it a password with `sudo passwd newname`. The account's first terminal starts its first activation (see [how-to](how-to.md#first-time-on-an-account)).
 
-`add_user.sh` automates adding the entry and rebuilding; see [status](status.md#not-verified) for what has and has not been checked on it.
+`add_user.sh` automates adding the entry and rebuilding; see [status](dev/status.md#not-verified) for what has and has not been checked on it.
 
 Changing an entry later has two different effects. `isAdmin` takes effect at the next system activation. `layout` is only used to **create** the account's flake, which is never overwritten: for an existing account, change the line `"${daily-driver}/users/layouts/<layout>.nix"` in its `~/.config/home-manager/flake.nix`, then apply the change as described in the [how-to](how-to.md#apply-a-change-made-in-this-repository).
 
