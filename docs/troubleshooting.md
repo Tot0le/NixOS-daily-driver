@@ -17,7 +17,7 @@ The system and the user environment roll back independently.
 | A commit removed something | Everything is in Git. `git log --diff-filter=D --oneline -- <path>` finds the commit that deleted a file, and `git show <commit>^:<path>` prints it as it was |
 | A local commit should disappear | Only if it was never pushed: `git reset --hard <hash>` (see the warning below). A `git revert` keeps both commits in the history |
 
-**Never run `nix-collect-garbage -d`** on a machine you may need to roll back: it deletes every old generation, which are the rollback points.
+**Rollback points do not last forever.** `configuration.nix` runs a garbage collection every week that deletes generations older than 14 days (`nix.gc`), so a generation you may want back must be younger than that. **Never run `nix-collect-garbage -d`** on a machine you may need to roll back: it deletes every old generation at once.
 
 **Before `git reset --hard`, `git status` must be empty.** It discards all uncommitted changes and nothing in Git can bring them back. A shell does not read comments: in a block of commands, a "must print nothing" comment does not stop the next line. Chain with `&&` when one command must gate the next.
 
@@ -25,10 +25,10 @@ The system and the user environment roll back independently.
 
 ### Flakes and Git
 
-- **`error: Path 'hardware-configuration.nix' ... is not tracked by Git`.** Flakes only see tracked files; the file is ignored on purpose. See [maintenance](maintenance.md#build-and-activate-the-system).
+- **`error: Path '...' in the repository "/etc/nixos" is not tracked by Git`.** Flakes only see tracked files, and a file that was just created is not tracked yet: `git add <file>`. The files of a machine, `hosts/<host>/`, are tracked like the rest.
 - **`daily-driver does not match any input`.** The update was run in `/etc/nixos`. Run it in `~/.config/home-manager`.
 - **A change in `/etc/nixos` has no effect in the user environment.** The user flake pins the repository: [how-to](how-to.md#apply-a-change-made-in-this-repository).
-- **A change of `layout` in `usersConfigs` has no effect on an existing account.** The layout is only written when the account's flake is created: [maintenance](maintenance.md#add-or-change-an-account).
+- **A change of `layout` in `hosts/<host>/users.nix` has no effect on an existing account.** The layout is only written when the account's flake is created: [maintenance](maintenance.md#add-or-change-an-account).
 - **`home-manager` or `nix flake` refuse to run: flakes are disabled.** After a reboot from a `test` activation, the system is back on a generation without flakes. Run `nixos-rebuild test` again, or enable them for one account in `~/.config/nix/nix.conf` (`experimental-features = nix-command flakes`).
 - **Evaluation fails with `path ... does not exist`.** A module references a file that was deleted. Search for leftovers before committing a deletion, for example `grep -rn 'conf/hypr' /etc/nixos --include='*.nix'`.
 - **A package fails the `noBrokenSymlinks` check** (it happened to `tela-circle-icon-theme` on a newer nixpkgs). Usually the user flake locked a newer nixpkgs than the system: [maintenance](maintenance.md#move-to-a-newer-nixpkgs). As a last resort, `overrideAttrs { dontCheckForBrokenSymlinks = true; }` silences the check at the price of missing icons.
@@ -48,8 +48,9 @@ The system and the user environment roll back independently.
     ```
 
     `dd` copies the EFI partition (it restores a failed bootloader repair), `sfdisk` dumps the partition table (it restores a resize that went wrong). **Neither backs up personal files:** copy those separately with `rsync`, checking sizes with `du -sh` first.
-- **USB devices misbehave after resuming from suspend (AMD A520 chipset).** `configuration.nix` installs a workaround, `/etc/systemd/system-sleep/xhci-fix`, which unbinds and rebinds the XHCI controller around suspend. The PCI address `0000:04:00.0` is written in it and it is installed on every host: adjust or remove it on other hardware.
-- **`nbfc_service` exits with status 4 after a switch or test.** `modules/cooling.nix` starts it on every host. On a machine without a supported fan controller it has no configuration to load, and the failure is harmless.
+- **A black screen, then the boot messages that never end, after a `switch` or `test` from the desktop.** Seen on a virtual machine, with `nixos-rebuild switch` run from a terminal inside the GNOME session: the activation stopped `org.gnome.Shell@wayland.service` and the session's target, the screen went black, and the machine stayed on its boot messages until it was restarted (a forced power-off if it does not respond). The cause is not established. Two things may have added up: the system moved to a newer NixOS release in the same switch, and the account in use was not declared in the new configuration. `nixos-rebuild boot` does not touch the running session, which is why `install.sh` uses it. The risk remains for a later `switch` under GNOME, mostly when the release changes, since the mechanism is the same. For a release upgrade, use `boot` then reboot; `switch` or `test` are for small changes. If the screen stays frozen, try a text console before cutting the power: `Ctrl+Alt+F3`, log in, `sudo reboot`. Whether the console answers in that state was not checked.
+- **USB devices misbehave after resuming from suspend (AMD A520 chipset).** The maintainer's machine installs a workaround, `/etc/systemd/system-sleep/xhci-fix`, in `hosts/nixos/default.nix`: it unbinds and rebinds the XHCI controller around suspend, with the PCI address `0000:04:00.0` written in it. Other machines do not have it. Copy it into the host of a machine with the same chipset and check the address (`lspci`).
+- **`switch` or `test` ends with `warning: the following units failed: nbfc_service.service` and exit status 4.** A host that imports `modules/cooling.nix` starts the fan-control service. On the maintainer's machine, when it did, the service itself exited with status 3 and systemd gave up after five restarts, which `switch-to-configuration` reports as status 4. The rest of the configuration was activated normally. Only import that module on a machine that has a supported fan controller.
 
 ### Home Manager
 
@@ -66,6 +67,7 @@ The system and the user environment roll back independently.
 - **A screenshot reports `missing dependencies`.** `pactl` is not on the `PATH`: the `pulseaudio` package must be installed for the user. Serpantinum's Nix package does not provide it.
 - **Two bars, or two volume pop-ups, or the volume moves by 10.** Two shells run (an old autostart line launching another `quickshell -p`: `pgrep -af 'quickshell -p'` must show one line), or two bindings act on the same key (a catalog entry such as `pamixer -i 5` plus upstream's `serpantinum volume raise`). Keep volume and media keys in `coveredByUpstream`.
 - **A shortcut you moved or disabled has no effect.** `hl.unbind` needs exactly the same string as the original binding, including upper case. `hyprctl binds` does not show commands under Lua: read the generated `~/.config/hypr/config/keybinds.lua` ([shortcuts](shortcuts.md#check-what-is-bound)).
+- **Hyprland does not start in a virtual machine.** Observed on a virtual machine where GNOME worked. Hyprland generally needs 3D acceleration from the virtual graphics card; the cause was not established.
 - **A service started by systemd (for example `easyeffects`) lacks the graphical environment.** Home Manager's Hyprland module used to export the session variables to systemd, and it is no longer used here. See [status](status.md#not-verified).
 
 ### Applications

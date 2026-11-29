@@ -86,6 +86,23 @@ The switch records the new input in your `flake.lock`. Update it later on its ow
 
 Nothing here changes the system flake, which only has `nixpkgs`: software for every account, or a system service, is an administrator's change in `/etc/nixos`.
 
+### A Flatpak application
+
+Flatpak is enabled system-wide (`services.flatpak.enable` in `configuration.nix`), so any user can install applications for their own account, without `sudo` and without touching the flake. Use the `--user` option, either with a `.flatpakref` file downloaded from the application's page:
+
+```bash
+flatpak --user install <file>.flatpakref
+```
+
+or from Flathub, after adding the repository to your account once:
+
+```bash
+flatpak --user remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpak
+flatpak --user install flathub <application id>
+```
+
+The command asks to add the application's own repository and the runtimes it needs; answer yes. Applications installed this way are not described in Nix, so they are not part of your Home Manager generations and a rollback does not remove them. `flatpak --user update` updates them and `flatpak --user uninstall <application id>` removes one. After the first installation, log out and back in so that the application appears in the launcher.
+
 ## Update Serpantinum
 
 Nothing changes in your desktop until you update your pin, so new upstream shortcuts never arrive by surprise. The pin that matters is the one in **your** flake.

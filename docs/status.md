@@ -1,12 +1,12 @@
 # Status
 
-*Last updated 27 October 2026. Before: [concepts](concepts.md). This page is the only place where doubt is written down: the other pages state what is established. When you check something listed here, update this page in the same commit and date the line.*
+*Last updated 6 November 2026. Before: [concepts](concepts.md). This page is the only place where doubt is written down: the other pages state what is established. When you check something listed here, update this page in the same commit and date the line.*
 
 Written against NixOS 26.05, Home Manager `release-26.05`, Hyprland 0.55 and Serpantinum v2.3.0.
 
 ## Checked against the sources
 
-On 27 October 2026, the file names, options, assertions, scripts and commands that these pages name were compared with the tip of the `flake-migration` branch and with Serpantinum's `master` (version 2.3.0). That covers what the code says. It does not cover how the programs behave when they run: the exit status of `hyprctl dispatch workspace` under a Lua configuration, or the output of `hyprctl binds`, come from tests made on the maintainer's machine.
+On 27 October 2026, the file names, options, assertions, scripts and commands that these pages name were compared with the `flake-migration` branch and with Serpantinum's `master` (version 2.3.0). The pages on `hosts/` and the installer were written on 6 November 2026 from the description of the changes, not compared with the code again. That covers what the code says. It does not cover how the programs behave when they run: the exit status of `hyprctl dispatch workspace` under a Lua configuration, or the output of `hyprctl binds`, come from tests made on the maintainer's machine.
 
 ## Verified
 
@@ -22,12 +22,30 @@ On 27 October 2026:
 
 - Moving a window to a workspace (`SUPER + SHIFT + <key code>`).
 
+On 30 October 2026:
+
+- Installing a Flatpak application from a `.flatpakref` file with `flatpak --user install`, once `services.flatpak.enable` was activated with `nixos-rebuild test`.
+
+On a virtual machine, early November 2026, with the earlier version of the installer (it ended with `switch`):
+
+- The installer generated `hosts/<machine>`, created the account and built the flake.
+- After a reboot the machine was configured as declared, the activation script created the account's flake, and the first terminal ran Home Manager.
+
 ## Not verified
 
+- The current `install.sh` (`nixos-rebuild boot`, reboot offer, warnings), reading the boot loader settings from `/etc/nixos.orig/configuration.nix` (the virtual machine fell back to systemd-boot), `add_user.sh`, and a second account.
+- A new account's flake being pinned to the system's nixpkgs revision: only evaluated, not run on a created account.
+- Hyprland on a freshly created account. The virtual machine test only validated GNOME, and Hyprland does not start in a virtual machine (see [troubleshooting](troubleshooting.md#hyprland-serpantinum-and-shortcuts)). It is to be tried on the maintainer's machine with a test account, activated with `nixos-rebuild test` (not `switch`, because of `/boot`).
+- The language of the installed system after the first reboot (English expected, see [install](install.md#4-review-what-is-shared-by-every-machine)).
+- A virtual-machine account that the configuration no longer declares was still offered by the login screen. Not investigated.
+
+- Flatpak applications appearing in the launcher after logging out and back in.
+- Adding Flathub system-wide: on 30 October 2026, `flatpak remote-add --if-not-exists flathub <url>` run without `--user` printed `GPG verification enabled, but no summary found`, and `flatpak remote-ls flathub` then failed with the same message. The cause is unknown. The `--user` installation above is not affected.
+
 - Moving or disabling a shortcut from `local.lua`. It follows Hyprland's documented `hl.unbind`; adding one works.
-- The first login of a freshly created account: the activation script, the first-shell hook, and the seeding of `local.lua`.
+- The seeding of `local.lua` on a freshly created account.
 - Adding a package from nixpkgs or an external flake to a user flake, as described in [how-to](how-to.md#add-software). The examples follow from the structure of `users/templates/home-flake.nix` and were not run. That the switch records a new input in `flake.lock` by itself is also not checked.
-- The installation sequence in [install](install.md), including `nixos-rebuild --flake` enabling flakes by itself on a system that does not have them yet.
+- The installation sequence on real hardware.
 - Choosing the Hyprland session with an account whose layout does not import `hyprland-custom.nix`, and what Hyprland shows then. No way is known to hide the session entry for some accounts only.
 - `home-manager build --flake . --override-input serpantinum <path>` (see [CONTRIBUTING](../CONTRIBUTING.md#serpantinum)).
 - Services started by systemd user units under Hyprland (for example `easyeffects`), now that Home Manager's Hyprland module no longer exports the session variables.
@@ -38,12 +56,13 @@ On 27 October 2026:
 
 ## Known gaps
 
-- **Installing on a new machine** is not supported: `install.sh` and `add_user.sh` predate the flake setup ([install](install.md#about-installsh-and-add_usersh)). `add_user.sh` has not been checked against it either.
-- **Per-host configurations.** `hardware-configuration.nix` and `local.nix` are ignored by Git and so invisible to the flake. A `hosts/` directory with one configuration per machine is planned. Until then, anything that `local.nix` sets is not applied unless the file is registered like `hardware-configuration.nix`. That includes its host name, and with it the model-specific fan curve of `modules/cooling.nix`, which is selected on the host name `nixos-victus`. This follows from how flakes read files and has not been checked.
-- **Fan control.** `modules/cooling.nix` starts `nbfc_service` on every host. The fan shortcuts (`fans` in the catalog) are bound for GNOME for every account and are not bound under Hyprland at all. Both are to be restricted to machines that have a fan controller.
-- **A suspend workaround for one chipset** (`xhci-fix`, AMD A520, fixed PCI address) is installed on every host.
+- **Locale, time zone and keyboard are fixed by `configuration.nix`** instead of following what the installer decided, as the boot loader lines do. They are to move into `hosts/<machine>/`.
+- **No per-user opt-out** of what a layout installs, and several things are system-wide: Steam, Lunar Client, LibreOffice, Flatpak, TCP port 25565, and the `docker` group for every account (equivalent to root). The chosen design is in the [maintainer notes](maintainer-notes.md); it is not implemented. To change an existing account's layout, edit its user flake ([maintenance](maintenance.md#add-or-change-an-account)).
+- **Activating from the desktop can freeze it.** On a virtual machine a `switch` from inside the GNOME session ended on a black screen ([troubleshooting](troubleshooting.md#system)). Cause not established.
+- **Fan control.** No host imports `modules/cooling.nix` at the moment. The fan shortcuts (`fans` in the catalog) are still bound for GNOME for every account and are not bound under Hyprland; what they call was not checked.
+- **A suspend workaround for one chipset** (`xhci-fix`, AMD A520, fixed PCI address) exists only in `hosts/nixos/default.nix`.
+- **Old generations are deleted after 14 days** by a weekly garbage collection, which limits rollback ([troubleshooting](troubleshooting.md#rollback-ladder)).
 - **A French keyboard is built in** under Hyprland: `kb_layout = "fr"` and the AZERTY key codes of the workspaces are written in `users/features/hyprland-custom.nix`, with no setting for them.
-- **No automatic screen lock under Hyprland.** This repository configures none: `conf/hypr/hypridle.nix` is not imported by any module, and Serpantinum's own idle module is not configured here (its default behaviour has not been checked).
+- **No automatic screen lock.** This repository configures none, under Hyprland or GNOME. Serpantinum's own idle module is not configured here (its default behaviour has not been checked).
 - **Six Serpantinum actions without a shortcut:** `settings`, `monitors`, `focustime`, `togglePerf`, `toggleDraw` and `toggleTimer`. `local.lua` can add them.
-- **No per-user opt-out** of what a layout installs. Splitting the long package list of `all-Feature.nix` into smaller features is planned.
 - **Adding another Quickshell theme** needs one more input in `users/templates/home-flake.nix` (existing accounts must add the line by hand), a feature file, and a choice in the layout.
