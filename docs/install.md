@@ -1,77 +1,60 @@
 # Install on a new machine
 
-*Before: [concepts](concepts.md). **Not supported yet.** The two scripts at the root of the repository, `install.sh` and `add_user.sh`, predate the flake setup and should not be used (see below). The sequence on this page follows from how the repository works, but it has never been run end to end on a fresh machine ([status](status.md)). Day-to-day use afterwards: [how-to](how-to.md).*
+*Before: [concepts](concepts.md). The installer has been run once on a virtual machine and the rest of the sequence follows from how the repository works, but it has not been run end to end on real hardware: see [status](status.md#not-verified). Day-to-day use afterwards: [how-to](how-to.md).*
 
 ## Requirements
 
-- A machine already running NixOS, with network access. The flake builds `x86_64-linux` only.
-- UEFI boot: the configuration uses GRUB with EFI support and `os-prober`.
+- A machine running a fresh NixOS, installed with the graphical installer, with network access. The flake builds `x86_64-linux` only.
+- **Use an installer image of the release the flake is built on** (NixOS 26.05, the `nixos-26.05` input of `flake.nix`). With an older image the installation also upgrades the system, and the script says so.
+- UEFI boot. The script copies the boot loader settings of the installer's own configuration; when it cannot read them, it falls back to systemd-boot, which only works in UEFI mode, and it stops on a machine that boots in legacy mode.
+- Log in to the fresh system as the account you want to use afterwards. Accounts that the new configuration does not declare are normally removed by NixOS (their files in `/home` stay), and the script warns when the account you are logged in as is not the one you choose.
 
 ## 1. Get the repository
 
-The configuration lives in `/etc/nixos`. Until the migration is merged, use the `flake-migration` branch. Keep the hardware profile of the machine: it is machine-specific and ignored by Git.
+The configuration lives in `/etc/nixos`. Move the installer's own configuration aside first: the script reads the boot loader settings and the first-install release from it.
 
 ```bash
 nix-shell -p git
 sudo mv /etc/nixos /etc/nixos.orig
-sudo git clone --branch flake-migration https://github.com/Tot0le/NixOS-daily-driver /etc/nixos
-sudo cp /etc/nixos.orig/hardware-configuration.nix /etc/nixos/
+sudo git clone --branch <branch> https://github.com/Tot0le/NixOS-daily-driver.git /etc/nixos
 ```
 
-If the machine has no `hardware-configuration.nix`, `sudo nixos-generate-config --show-hardware-config | sudo tee /etc/nixos/hardware-configuration.nix` creates one.
+`<branch>` is `main`, or `flake-migration` until the migration is merged. Check that `/etc/nixos.orig/configuration.nix` exists before the next step.
 
-## 2. Adapt it to your machine
-
-Open `/etc/nixos/configuration.nix` and go through what follows before the first build.
-
-- **Accounts.** `usersConfigs` lists the accounts. It ships with two accounts: `alice` (layout `simple`) and the maintainer's own (`isAdmin = true`, layout `all-Feature`). Replace them with yours:
-
-  ```nix
-  usersConfigs = {
-    yourname = { fullName = "Your Name"; isAdmin = true; layout = "all-Feature"; };
-  };
-  ```
-
-  `isAdmin` adds the account to `wheel` (it can use `sudo`), so keep at least one administrator. The layout decides what the account gets (see [concepts](concepts.md#layouts-and-features)): only `all-Feature` includes Hyprland and Serpantinum.
-- **Host name.** The flake exposes one configuration, `nixosConfigurations.nixos`, and the comment in `flake.nix` says its name must match `networking.hostName`. `configuration.nix` sets that to `nixos` by default. Keep it, or change both.
-- **Choices written for the maintainer's machine.** Review these and change what does not suit you:
-  - Time zone `Europe/Paris`, French console and X keyboard layout, `en_US` locale with `fr_FR` formats. Hyprland has its own French layout (`kb_layout = "fr"`) and AZERTY workspace key codes in `users/features/hyprland-custom.nix`.
-  - Steam, Lunar Client, LibreOffice and Firefox in the system packages; TCP port 25565 open in the firewall.
-  - A weekly garbage collection that deletes generations older than 14 days.
-  - A suspend workaround for an AMD A520 USB controller (`environment.etc."systemd/system-sleep/xhci-fix"`), with the PCI address `0000:04:00.0` written in it. It applies to every host: remove it unless it matches your hardware.
-  - The `modules/` listed in `imports`: `cooling.nix` drives a laptop fan controller (NBFC) and its fan curve is only selected on the host name `nixos-victus`.
-
-## 3. Build the system
-
-Flakes only see Git-tracked files, and `hardware-configuration.nix` is ignored on purpose, so register it without its content for the build:
+## 2. Run the installer
 
 ```bash
 cd /etc/nixos
-sudo git add -f -N hardware-configuration.nix
-sudo nixos-rebuild test --flake .#nixos
+sudo ./install.sh
 ```
 
-`test` activates the system until the next reboot, so a reboot undoes it. When the result is what you want, run `sudo nixos-rebuild switch --flake .#nixos` to make it permanent, then `sudo git reset -- hardware-configuration.nix` before committing anything. If `switch` fails with `No space left on device`, see [troubleshooting](troubleshooting.md#system).
+It asks for a username, a full name, a layout (see [concepts](concepts.md#layouts-and-features)) and a machine name, then:
 
-## 4. Set up the accounts
+- creates `hosts/<machine>/` from what the NixOS installer decided for this machine: `hardware-configuration.nix` (generated by `nixos-generate-config`), the boot loader lines and `system.stateVersion` read from `/etc/nixos.orig/configuration.nix`, and `users.nix` with your account as administrator. The machine name becomes the host name;
+- creates the system account and asks for its password;
+- stages `hosts/<machine>/` in Git (a flake only sees tracked files; the directory is staged, not committed) and builds the system with `nixos-rebuild boot`.
 
-The system activation creates `~/.config/home-manager/flake.nix` for every account of `usersConfigs` that does not have one yet.
+It uses `boot`, not `switch`: the new system becomes the one that starts at the next boot, and the session you are working in is left alone. At the end the script offers to reboot. If the build fails, fix the cause and run `sudo nixos-rebuild boot --flake /etc/nixos#<machine>`.
 
-```bash
-sudo passwd yourname
-sudo chown -R yourname:users /etc/nixos
-```
+A warning `Git tree '/etc/nixos' is dirty` during the build is expected: the new directory is staged but not committed.
 
-The first command gives the account a password (the accounts are created without one). The second lets the administrator use Git in `/etc/nixos`.
+## 3. First login
 
-Then log in through GDM and open a terminal. The first activation of the user environment starts by itself (see [how-to](how-to.md#first-time-on-an-account)); close and reopen the terminal when it says so. For an account whose layout includes Hyprland, the gear icon on the login screen offers the Hyprland session next to GNOME.
+After the reboot, the login screen lists your account. Log in with GNOME and open a terminal: the first activation of your user environment starts by itself (see [how-to](how-to.md#first-time-on-an-account)), needs the network and takes a few minutes. Close and reopen the terminal when it says so.
 
-## About `install.sh` and `add_user.sh`
+For an account whose layout includes Hyprland, the gear icon on the login screen offers the Hyprland session next to GNOME. Hyprland generally needs 3D acceleration, so it may not start in a virtual machine.
 
-They are interactive scripts written before the flake setup, and several of their steps no longer fit:
+## 4. Review what is shared by every machine
 
-- `install.sh` edits the line `mainuser = {` of `configuration.nix`, which no longer exists, so the account you type is not added to `usersConfigs`.
-- It writes the host name to `local.nix`, an ignored file that a flake cannot see, and it stages files with `git add .`, which skips ignored files.
-- Both scripts finish with a plain `nixos-rebuild switch` instead of building the flake explicitly.
+`configuration.nix` and `modules/` apply to every machine and were written for the maintainer's. Go through them before relying on the result, and change what does not suit you:
 
-To add an account to an installed machine, see [maintenance](maintenance.md#add-or-change-an-account).
+- Time zone `Europe/Paris`, French console and X keyboard layout, `en_US` locale with `fr_FR` formats. These are fixed by `configuration.nix`, not copied from what you chose in the installer: the installer's own language (including the one `passwd` speaks during the script) does not carry over, and the installed system should be in English. This was not checked on the virtual machine. Hyprland has its own French layout (`kb_layout = "fr"`) and AZERTY workspace key codes in `users/features/hyprland-custom.nix`.
+- Steam, Lunar Client, LibreOffice and Firefox in the system packages; TCP port 25565 open in the firewall.
+- Docker: every account of the machine is added to the `docker` group, which is equivalent to giving it root access.
+- A weekly garbage collection that deletes generations older than 14 days (see the [rollback ladder](troubleshooting.md#rollback-ladder)).
+
+What is specific to one machine belongs in `hosts/<machine>/default.nix` (see [concepts](concepts.md#machines)).
+
+## Add another account later
+
+`sudo ./add_user.sh` in `/etc/nixos`, or see [maintenance](maintenance.md#add-or-change-an-account).
