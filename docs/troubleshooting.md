@@ -1,6 +1,6 @@
 # Troubleshooting and rollback
 
-*Read the rollback ladder **before** a risky change. The first rung that applies is usually enough. Background: [concepts](dev/concepts.md). Procedures: [updating](user/updating.md), [maintenance](maintenance.md).*
+*Read the rollback ladder **before** a risky change. The first rung that applies is usually enough. Background: [concepts](dev/concepts.md). Procedures: [updating](user/updating.md), [maintenance](dev/maintenance.md).*
 
 ## Rollback ladder
 
@@ -29,10 +29,10 @@ The system and the user environment roll back independently.
 - **`daily-driver does not match any input`.** The update was run in `/etc/nixos`. Run it in `~/.config/home-manager`.
 - **A change in `/etc/nixos` has no effect in the user environment.** The user flake pins the repository: [updating](user/updating.md#apply-a-change-made-in-this-repository).
 - **`error: NAR hash mismatch in input 'path:/etc/nixos'`.** The repository changed on disk since the user's lock was last updated. A `path:` input pins a content hash of the whole directory, not a revision, so building or activating the user flake (`home-manager build`/`switch`) fails until the pin catches up — `nix flake update daily-driver` itself is unaffected, since updating the pin is exactly what makes it match again. Run it in `~/.config/home-manager`: [updating](user/updating.md#apply-a-change-made-in-this-repository).
-- **A change of `layout` in `hosts/<host>/users.nix` has no effect on an existing account.** The layout is only written when the account's flake is created: [maintenance](maintenance.md#add-or-change-an-account).
+- **A change of `layout` in `hosts/<host>/users.nix` has no effect on an existing account.** The layout is only written when the account's flake is created: [add an account](user/add-account.md).
 - **`home-manager` or `nix flake` refuse to run: flakes are disabled.** This only happens when the system's default generation predates the flake setup: a reboot from a `test` activation returns to that default, not to the generation you just tried. Run `nixos-rebuild test` again, or enable flakes for one account in `~/.config/nix/nix.conf` (`experimental-features = nix-command flakes`).
 - **Evaluation fails with `path ... does not exist`.** A module references a file that was deleted. Search for leftovers before committing a deletion, for example `grep -rn 'conf/hypr' /etc/nixos --include='*.nix'`.
-- **A package fails the `noBrokenSymlinks` check** (it happened to `tela-circle-icon-theme` on a newer nixpkgs). Usually the user flake locked a newer nixpkgs than the system: [maintenance](maintenance.md#move-to-a-newer-nixpkgs). As a last resort, `overrideAttrs { dontCheckForBrokenSymlinks = true; }` silences the check at the price of missing icons.
+- **A package fails the `noBrokenSymlinks` check** (it happened to `tela-circle-icon-theme` on a newer nixpkgs). Usually the user flake locked a newer nixpkgs than the system: [maintenance](dev/maintenance.md#move-to-a-newer-nixpkgs). As a last resort, `overrideAttrs { dontCheckForBrokenSymlinks = true; }` silences the check at the price of missing icons.
 - **zsh expands a glob before the command runs.** `sudo du -sh /boot/EFI/*` fails for lack of permission, and `grep --include=*.qml` fails with `no matches found`. Quote the pattern (`--include='*.qml'`) or use `sudo sh -c '...'`.
 
 ### System

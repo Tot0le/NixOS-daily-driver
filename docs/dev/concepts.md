@@ -1,6 +1,6 @@
 # Concepts
 
-*Read this first. Next: [install](../user/install.md) to set up a machine, [updating](../user/updating.md) to use your account, [maintenance](../maintenance.md) to administer the machine.*
+*Read this first. Next: [install](../user/install.md) to set up a machine, [updating](../user/updating.md) to use your account, [maintenance](maintenance.md) to administer the machine.*
 
 This page explains how the pieces fit together and why. It contains no procedures and no status: those live in the other pages.
 
@@ -33,7 +33,7 @@ One rule explains several oddities in these pages: **a flake that lives in a Git
 | What changed | Who is affected | How it is applied |
 | --- | --- | --- |
 | A layout, a feature or a catalog file in `/etc/nixos` | Each user, separately | The user, in their own flake: [updating](../user/updating.md#apply-a-change-made-in-this-repository) |
-| `configuration.nix` or `flake.nix` | The whole system | An administrator: [maintenance](../maintenance.md#build-and-activate-the-system) |
+| `configuration.nix` or `flake.nix` | The whole system | An administrator: [maintenance](maintenance.md#build-and-activate-the-system) |
 | The Serpantinum version | One user, through their own pin | The user: [updating](../user/updating.md#update-serpantinum) |
 | `~/.config/hypr/local.lua` | That user's Hyprland | `hyprctl reload`: [shortcuts](../user/shortcuts.md#personal-shortcuts-locallua) |
 
@@ -96,7 +96,7 @@ The Serpantinum NixOS module is not used. It only enables NetworkManager, Blueto
 
 The system and each user have their own `flake.lock`. Nothing changes until one of them is updated on purpose, which is also why a newer Serpantinum release never reaches a desktop by surprise. The pin that matters for the desktop is in the **user** flake.
 
-The locks can drift apart: a user flake that locks a newer nixpkgs than the system may fail to build something the system builds. The procedure that keeps them aligned is in [maintenance](../maintenance.md#move-to-a-newer-nixpkgs).
+The locks can drift apart: a user flake that locks a newer nixpkgs than the system may fail to build something the system builds. The procedure that keeps them aligned is in [maintenance](maintenance.md#move-to-a-newer-nixpkgs).
 
 Home Manager's `home.stateVersion` is kept at `25.11` on purpose: it records the release the user's data was created with, and Home Manager warns about the defaults that change with 26.05 instead of applying them silently.
 

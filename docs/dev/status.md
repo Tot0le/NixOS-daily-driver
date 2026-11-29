@@ -63,7 +63,7 @@ This removes the cause of the `No space left on device` failure described in [tr
 
 ## Known gaps
 
-- **No per-user opt-out** of what a layout installs, and several things are system-wide: Steam, Lunar Client, LibreOffice, Flatpak, TCP port 25565, and the `docker` group for every account (equivalent to root). The chosen design is in the [maintainer notes](maintainer-notes.md); it is not implemented. To change an existing account's layout, edit its user flake ([maintenance](../maintenance.md#add-or-change-an-account)).
+- **No per-user opt-out** of what a layout installs, and several things are system-wide: Steam, Lunar Client, LibreOffice, Flatpak, TCP port 25565, and the `docker` group for every account (equivalent to root). The chosen design is in the [maintainer notes](maintainer-notes.md); it is not implemented. To change an existing account's layout, edit its user flake ([add an account](../user/add-account.md)).
 - **Activating from the desktop can freeze it.** On a virtual machine a `switch` from inside the GNOME session ended on a black screen ([troubleshooting](../troubleshooting.md#system)). Cause not established.
 - **Fan control.** No host imports `modules/cooling.nix` at the moment. The fan shortcuts (`fans` in the catalog) are still bound for GNOME for every account and are not bound under Hyprland; what they call was not checked.
 - **A suspend workaround for one chipset** (`xhci-fix`, AMD A520, fixed PCI address) exists only in `hosts/nixos/default.nix`.

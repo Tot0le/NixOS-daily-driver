@@ -53,4 +53,4 @@ What is specific to one machine belongs in `hosts/<machine>/default.nix` (see [c
 
 ## Add another account later
 
-`sudo ./add_user.sh` in `/etc/nixos`, or see [maintenance](../maintenance.md#add-or-change-an-account).
+See [add an account](add-account.md).
