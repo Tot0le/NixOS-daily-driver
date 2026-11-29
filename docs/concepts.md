@@ -61,7 +61,7 @@ Everything a user can have lives in this repository, under `users/`:
 - `users/features/*.nix`: Home Manager modules, one concern each (`curseforge`, `gnome-custom`, `hyprland-custom`, `kathara`, `kitty-terminal`, `zsh-shell`).
 - `users/layouts/*.nix`: bundles of features. `all-Feature.nix` imports everything, `simple.nix` the basics.
 - `users/templates/`: files copied once, not modules: the skeleton of the user flake (`home-flake.nix`) and the starting point of a user's Hyprland overrides (`hypr-local.lua`).
-- Each account is mapped to a layout in `usersConfigs` (`configuration.nix`), which is also what fills `@LAYOUT@`.
+- Each account is declared in `hosts/<host>/users.nix` (the `my.users` option) and mapped to a layout there, which is also what fills `@LAYOUT@`; `configuration.nix` only reads it, as `usersConfigs`.
 
 A feature only exists for a user if their layout imports it. In particular **only layouts that import `hyprland-custom.nix` get the Hyprland configuration and Serpantinum**. Home Manager's own Hyprland module is not used. The Hyprland *session* is registered at system level (`programs.hyprland.enable`, which also provides polkit and portals), so it appears in the GDM login screen for every account.
 
@@ -108,6 +108,6 @@ Some settings are deliberately not managed by Nix, because an application rewrit
 - `~/.config/hypr/local.lua`: a user's own Hyprland overrides, never overwritten.
 - `~/.config/shortcuts-override.json`: GNOME shortcut changes made in the GNOME settings (see [shortcuts](shortcuts.md#the-gnome-side)).
 - `~/.config/git/identity`: the Git name and e-mail, for accounts whose layout is `all-Feature`. The repository contains no identity; `user.useConfigOnly = true` makes Git refuse to commit without one instead of guessing.
-- `hardware-configuration.nix` and `local.nix`: machine-specific, listed in `.gitignore`.
+- `hardware-configuration.nix`: machine-specific, generated once by `nixos-generate-config`, then committed like any other file under `hosts/<host>/`. It is not listed in `.gitignore`, which only excludes the `result` link left by a build.
 
 What is verified and what is not: [status](status.md).

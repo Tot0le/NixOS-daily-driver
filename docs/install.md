@@ -48,7 +48,7 @@ For an account whose layout includes Hyprland, the gear icon on the login screen
 
 `configuration.nix` and `modules/` apply to every machine and were written for the maintainer's. Go through them before relying on the result, and change what does not suit you:
 
-- Time zone `Europe/Paris`, French console and X keyboard layout, `en_US` locale with `fr_FR` formats. These are fixed by `configuration.nix`, not copied from what you chose in the installer: the installer's own language (including the one `passwd` speaks during the script) does not carry over, and the installed system should be in English. This was not checked on the virtual machine. Hyprland has its own French layout (`kb_layout = "fr"`) and AZERTY workspace key codes in `users/features/hyprland-custom.nix`.
+- Time zone, locale and keyboard are **not** fixed by `configuration.nix`: the script reads them from the running installer session (`timedatectl`, `localectl`) and writes them into `hosts/<machine>/default.nix`, each setting only when it could read a value — anything it could not read is left out, so NixOS applies its own default. Check what was captured in `hosts/<machine>/default.nix` once the machine is up. Hyprland has its own French layout (`kb_layout = "fr"`) and AZERTY workspace key codes in `users/features/hyprland-custom.nix`, independent of what is captured here.
 - Steam, Lunar Client, LibreOffice and Firefox in the system packages; TCP port 25565 open in the firewall.
 - Docker: every account of the machine is added to the `docker` group, which is equivalent to giving it root access.
 - A weekly garbage collection that deletes generations older than 14 days (see the [rollback ladder](troubleshooting.md#rollback-ladder)).

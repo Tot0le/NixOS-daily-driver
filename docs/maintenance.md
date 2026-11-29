@@ -4,31 +4,25 @@
 
 ## Build and activate the system
 
-Flakes only see Git-tracked files, and `hardware-configuration.nix` is ignored on purpose. Until a `hosts/` directory exists, register the file without its content for the duration of the commands, and unregister it **before committing**:
+`hardware-configuration.nix` is a normally tracked file under `hosts/<host>/`, like the rest of that directory, so a new one just needs `git add` before the flake can see it (flakes only see Git-tracked files).
 
 ```bash
 cd /etc/nixos
-git add -f -N hardware-configuration.nix
 nixos-rebuild build --flake .#nixos
 nix store diff-closures /run/current-system ./result
-sudo nixos-rebuild test --flake .#nixos    # optional: activate until the next reboot
-git reset -- hardware-configuration.nix
+sudo nixos-rebuild switch --flake .#nixos
 rm -f result
 ```
 
-Keep the file registered until every command that evaluates the flake has finished, `test` included.
-
 - `build` changes nothing.
-- `test` activates the result until the next reboot; a reboot returns to the previous generation.
-- `switch` (`sudo nixos-rebuild switch --flake .#nixos`) makes it permanent. It can fail when `/boot` is too small: see [troubleshooting](troubleshooting.md#system).
+- `switch` makes the result the default generation; the previous one stays available for a rollback (see the [rollback ladder](troubleshooting.md#rollback-ladder)). For a change that moves to a different NixOS release, use `sudo nixos-rebuild boot --flake .#nixos` followed by a reboot instead of `switch` from a graphical session: switching under a desktop session during a release change has frozen it before, see [troubleshooting](troubleshooting.md#system).
+- `test` (`sudo nixos-rebuild test --flake .#nixos`) activates the result only until the next reboot, without making it the default: useful to try something riskier first. After a reboot from a `test` activation, the system returns to the previous default generation, whatever that is — see [troubleshooting](troubleshooting.md#flakes-and-git) if that generation predates the flake setup.
 
-After a reboot from a `test` activation, the system is back on a generation without flakes: see [troubleshooting](troubleshooting.md#flakes-and-git).
-
-Do not use `git commit -a`: it would take the registered hardware file with it.
+Do not use `git commit -a`.
 
 ## Add or change an account
 
-Accounts are the entries of `usersConfigs` in `configuration.nix`:
+Accounts are the entries of `my.users` in `hosts/<host>/users.nix`:
 
 ```nix
 newname = { fullName = "New Name"; isAdmin = false; layout = "simple"; };
@@ -36,7 +30,7 @@ newname = { fullName = "New Name"; isAdmin = false; layout = "simple"; };
 
 Build and activate the system as above. The system creates the Linux account (without a password) and, at activation, the account's `~/.config/home-manager/flake.nix`. Then give it a password with `sudo passwd newname`. The account's first terminal starts its first activation (see [how-to](how-to.md#first-time-on-an-account)).
 
-`add_user.sh` automates the first step; it has not been checked against the flake setup ([status](status.md#known-gaps)).
+`add_user.sh` automates adding the entry and rebuilding; see [status](status.md#not-verified) for what has and has not been checked on it.
 
 Changing an entry later has two different effects. `isAdmin` takes effect at the next system activation. `layout` is only used to **create** the account's flake, which is never overwritten: for an existing account, change the line `"${daily-driver}/users/layouts/<layout>.nix"` in its `~/.config/home-manager/flake.nix`, then apply the change as described in the [how-to](how-to.md#apply-a-change-made-in-this-repository).
 
