@@ -13,6 +13,10 @@
   boot.loader.grub.device = "nodev";
   boot.loader.grub.efiSupport = true;
   boot.loader.efi.canTouchEfiVariables = true;
+  # The 96 MB ESP is shared with Windows and cannot hold two kernel sets.
+  # Mounting it on /boot/efi keeps /boot (kernels, grub.cfg) on the root
+  # partition, so the ESP only holds the GRUB EFI binary.
+  boot.loader.efi.efiSysMountPoint = "/boot/efi";
   boot.loader.grub.useOSProber = true;
 
   environment.etc."systemd/system-sleep/xhci-fix" = {
