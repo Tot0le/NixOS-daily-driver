@@ -84,6 +84,50 @@ then
     echo "ℹ️  Boot loader settings not found: using systemd-boot (UEFI)."
 fi
 
+# --- Time zone, locale and keyboard of the running system -----------------------
+
+# The installer already asked for these: keep them instead of imposing others.
+# Anything unset is left out, so that NixOS applies its own default.
+clean() {
+    case "$1" in
+        "n/a" | "(unset)") echo "" ;;
+        *) echo "$1" ;;
+    esac
+}
+
+declare timeZone=""
+timeZone="$(timedatectl show --property=Timezone --value 2> /dev/null || true)"
+declare localeStatus=""
+localeStatus="$(localectl status 2> /dev/null || true)"
+declare localeSettings=""
+localeSettings="$(grep -oE '(LANG|LC_[A-Z_]+)=[^[:space:]]+' <<< "$localeStatus" || true)"
+declare lang=""
+lang="$(sed -n 's/^LANG=//p' <<< "$localeSettings" | head -n 1)"
+declare extraLocales=""
+extraLocales="$(grep '^LC_' <<< "$localeSettings" | sed 's/^\(LC_[A-Z_]*\)=\(.*\)$/    \1 = "\2";/' || true)"
+declare consoleKeymap=""
+consoleKeymap="$(clean "$(sed -n 's/^[[:space:]]*VC Keymap:[[:space:]]*//p' <<< "$localeStatus" | head -n 1)")"
+declare xkbLayout=""
+xkbLayout="$(clean "$(sed -n 's/^[[:space:]]*X11 Layout:[[:space:]]*//p' <<< "$localeStatus" | head -n 1)")"
+declare xkbVariant=""
+xkbVariant="$(clean "$(sed -n 's/^[[:space:]]*X11 Variant:[[:space:]]*//p' <<< "$localeStatus" | head -n 1)")"
+
+declare localeLines=""
+[ -z "$timeZone" ] || localeLines+="  time.timeZone = \"$timeZone\";"$'\n'
+[ -z "$lang" ] || localeLines+="  i18n.defaultLocale = \"$lang\";"$'\n'
+if [ -n "$extraLocales" ]
+then
+    localeLines+="  i18n.extraLocaleSettings = {"$'\n'"$extraLocales"$'\n'"  };"$'\n'
+fi
+[ -z "$consoleKeymap" ] || localeLines+="  console.keyMap = \"$consoleKeymap\";"$'\n'
+if [ -n "$xkbLayout" ]
+then
+    localeLines+="  services.xserver.xkb = { layout = \"$xkbLayout\"; variant = \"$xkbVariant\"; };"$'\n'
+fi
+echo "✅ Time zone, locale and keyboard read from the running system:"
+printf '%s' "$localeLines"
+echo ""
+
 # --- Warnings -------------------------------------------------------------------
 
 # The flake is built on the nixpkgs release it declares: an older installer image
@@ -140,10 +184,18 @@ cat > "$staging/default.nix" <<EOF
   # Boot loader, as chosen by the NixOS installer for this machine
 $bootLines
 
+  # Time zone, locale and keyboard, as chosen in the NixOS installer
+$localeLines
   # Release this machine was first installed with: never change it
   system.stateVersion = "$stateVersion";
 }
 EOF
+
+# Everything written above comes from the running system: check it is valid Nix
+for generated in "$staging"/*.nix
+do
+    nix-instantiate --parse "$generated" > /dev/null || die "$(basename "$generated") was generated with invalid Nix: nothing was installed."
+done
 
 chmod 755 "$staging"
 mv "$staging" "hosts/$host"
