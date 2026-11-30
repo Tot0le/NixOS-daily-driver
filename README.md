@@ -2,19 +2,22 @@
 
 A shared NixOS setup: one machine, several accounts. Everyone gets GNOME; anyone who wants it can also use Hyprland with the [Serpantinum](https://github.com/ilyamiro/serpantinum) desktop shell. Each account has its own space to add software and change settings, without needing administrator access.
 
+The maintainer uses this setup day to day, but it has not yet been installed on another machine. Details are in [docs/dev/status.md](docs/dev/status.md).
+
 ## Where to start
 
-- **Setting up a machine, or adding an account:** [install](docs/user/install.md).
+- **Setting up a machine, or adding an account:** [install](docs/user/install.md) or [add an account](docs/user/add-account.md).
 - **Using your own account day to day:** [docs/user](docs/user/README.md) — first login, GNOME or Hyprland, adding software, shortcuts, updating.
-- **Something not working?** [troubleshooting](docs/user/troubleshooting.md), starting with its rollback ladder.
+- **Something not working?** [troubleshooting](docs/user/troubleshooting.md), including how to undo a change.
 - **Contributing, or administering this repository:** [CONTRIBUTING](CONTRIBUTING.md) and [docs/dev](docs/dev/concepts.md) (architecture, status, maintenance).
 
-## Repository layout
+## For developers
 
 ```text
-flake.nix, flake.lock    system flake (input: nixpkgs 26.05)
-configuration.nix        accounts, services, GNOME, the Hyprland session entry
-modules/                 system modules (cooling, docker, keyd, monitoring, ...)
+flake.nix, flake.lock    system flake (input: nixpkgs 26.05); discovers one host per hosts/<name>/
+configuration.nix        services, GNOME, the Hyprland session entry, shared by every host
+hosts/<host>/            one machine: hardware, accounts (the my.users option), boot loader, locale
+modules/                 system modules (cooling, corsair, docker, keyd, monitoring, users, virtualization)
 users/layouts/           what each kind of account gets
 users/features/          building blocks the layouts import
 users/templates/         files copied once into a new user's home
