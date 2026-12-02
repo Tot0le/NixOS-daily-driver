@@ -1,19 +1,23 @@
 # First login
 
-*Before: [install](install.md) or [concepts](../dev/concepts.md). Applies the first time an account logs in, whether it was just created by the installer or by `add_user.sh`.*
+*Before: [install](install.md). This page applies the first time any account logs in, whether it was created by the installer or by `add_user.sh`.*
 
-After the reboot, the login screen lists your account. Log in with GNOME and open a terminal.
-
-For an account whose layout includes Hyprland, the gear icon on the login screen offers the Hyprland session next to GNOME. Hyprland generally needs 3D acceleration, so it may not start in a virtual machine.
+After the restart, the login screen lists your account. Log in with GNOME: the gear icon at the bottom right of the login screen is where you choose between GNOME and Hyprland (see [GNOME or Hyprland](desktop.md)). Then open a terminal.
 
 ## The first terminal
 
-When your flake exists but the `home-manager` command does not, a hook starts the first activation for you. It needs the network and takes a few minutes; close and reopen the terminal when it says so.
+The first time you log in, your account's own environment (its applications, its shell, its settings) is not installed yet. It is set up the first time you open a terminal. A message says `Initializing personal workspace environment...`, the setup downloads what your account needs, which takes a few minutes and needs the internet, and it ends with `Workspace ready`. Close the terminal and open a new one, as the message asks.
 
-If it does not start by itself, run it yourself:
+If it ends with `ERROR: Installation failed!` instead, read the error printed above it, then open a new terminal: the setup starts again by itself until it has succeeded once.
+
+If nothing happens when you open a terminal, start the setup yourself:
 
 ```bash
 nix run github:nix-community/home-manager/release-26.05 -- switch --flake ~/.config/home-manager -b bak
 ```
 
-The run ends without an error, and `home-manager generations | head -1` then shows the new generation.
+The `-b bak` at the end means that if a file the setup wants to write already exists in your home folder, the old one is kept with `.bak` added to its name instead of stopping everything.
+
+To check that it worked, run `home-manager generations | head -1`: the command exists now, and it shows the version of your environment that was just created.
+
+Why your environment is set up from a terminal rather than with the rest of the system: [how this works](../dev/concepts.md#two-levels-two-flakes).
