@@ -8,7 +8,7 @@
 set -euo pipefail
 
 readonly REPO="/etc/nixos"
-# The installer's own configuration, moved aside before cloning (see the README)
+# The installer's own configuration, moved aside before cloning (see docs/user/install.md)
 readonly ORIGINAL="/etc/nixos.orig"
 
 die() {
@@ -78,7 +78,7 @@ fi
 
 if [ -z "$bootLines" ]
 then
-    [ -d /sys/firmware/efi ] || die "Could not read the boot loader settings and this machine does not boot in UEFI mode. Put the installer's configuration back as $ORIGINAL (see the README) and run this script again."
+    [ -d /sys/firmware/efi ] || die "Could not read the boot loader settings and this machine does not boot in UEFI mode. Put the installer's configuration back as $ORIGINAL (see docs/user/install.md) and run this script again."
     bootLines='  boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;'
     echo "ℹ️  Boot loader settings not found: using systemd-boot (UEFI)."
