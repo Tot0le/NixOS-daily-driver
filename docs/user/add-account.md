@@ -1,15 +1,26 @@
 # Add or change an account
 
-*Needs `sudo`: this changes the machine, not just your own account. Before: [concepts](../dev/concepts.md).*
+*Needs `sudo`: this changes the whole machine, not just your own account, so it is the administrator's job. Afterwards, the new person follows [first login](first-login.md).*
 
-Accounts are the entries of `my.users` in `hosts/<host>/users.nix`:
+## With the script
+
+From the folder `/etc/nixos`, run `sudo ./add_user.sh`. It asks four questions: the username, the full name, whether the person is an administrator (an administrator can use `sudo`; the default is no), and the layout, the set of applications and features the account starts with (`simple` by default, or `all-Feature`, the only one that includes Hyprland). It then creates the account, asks you to choose its password, adds the account to this machine's list, and applies the change straight away. What has been tested of this script: [status](../dev/status.md#not-verified).
+
+Whatever you answer to the administrator question, every account on this machine can in practice act as an administrator (see [what is shared by every machine](install.md#3-review-what-is-shared-by-every-machine)).
+
+## By hand
+
+The machine's accounts are listed in `hosts/<host>/users.nix`, under `my.users`, one line per account:
 
 ```nix
 newname = { fullName = "New Name"; isAdmin = false; layout = "simple"; };
 ```
 
-Build and activate the system (see [maintenance](../dev/maintenance.md#build-and-activate-the-system)). The system creates the Linux account (without a password) and, at activation, the account's `~/.config/home-manager/flake.nix`. Then give it a password with `sudo passwd newname`. The account's first terminal starts its first activation (see [first login](first-login.md)).
+After adding a line, apply the change to the system (see [maintenance](../dev/maintenance.md#build-and-activate-the-system)). The account then exists, without a password, along with its own configuration file, `~/.config/home-manager/flake.nix`. Give it a password with `sudo passwd newname`. Its own environment is set up the first time it opens a terminal (see [first login](first-login.md)).
 
-`sudo ./add_user.sh` in `/etc/nixos` automates adding the entry and rebuilding; see [status](../dev/status.md#not-verified) for what has and has not been checked on it.
+## Changing an account later
 
-Changing an entry later has two different effects. `isAdmin` takes effect at the next system activation. `layout` is only used to **create** the account's flake, which is never overwritten: for an existing account, change the line `"${daily-driver}/users/layouts/<layout>.nix"` in its `~/.config/home-manager/flake.nix`, then apply the change as described in [updating](updating.md#apply-a-change-made-in-this-repository).
+The two settings do not behave the same way:
+
+- `isAdmin` can be changed in `hosts/<host>/users.nix` at any time; it takes effect the next time the system change is applied.
+- `layout` is only used once, when the account is created. Changing it in `hosts/<host>/users.nix` afterwards does nothing for an existing account, because its configuration file is never overwritten. Instead, in that account's `~/.config/home-manager/flake.nix`, change the line `"${daily-driver}/users/layouts/<layout>.nix"`, then apply as described in [updating](updating.md#apply-a-change-made-in-this-repository). Why it works this way: [how this works](../dev/concepts.md#layouts-and-features).
