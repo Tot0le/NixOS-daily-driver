@@ -9,14 +9,22 @@ This page turns a freshly installed NixOS into a machine running this configurat
 - A computer freshly installed with the graphical NixOS installer and connected to the internet. Only standard 64-bit PCs (`x86_64-linux`) are supported.
 - **An installer of the same NixOS version as this configuration: 26.05.** With an older installer, the installation also upgrades the whole system to 26.05; the script tells you when that happens.
 - A computer that starts in UEFI mode. The script reuses the start-up settings the NixOS installer chose; if it cannot find them, it falls back to a setting that only works in UEFI mode, and stops on a computer that starts in the older "legacy" (BIOS) mode.
+- **If this machine already has its own NixOS configuration**, not just the one the installer wrote: the script keeps only two things from it, both read from `/etc/nixos.orig/configuration.nix`. These are the start-up settings (the `boot.loader` lines, and only those written on a single line and not commented out) and `system.stateVersion`, the release the machine was first installed with. Time zone, language and keyboard come from the running system, and the hardware description is generated again. Nothing else is carried over: not your packages, not your services, not your other settings. Only the account you give the script is declared; any other account is normally removed, though its files in `/home` stay. If your configuration has no `configuration.nix` at that place, for example a flake organised differently, the script reads neither setting: it records the NixOS version currently running as the first-install release, and uses systemd-boot on a UEFI machine or stops on a legacy one. What has been tested: [status](../dev/status.md#not-verified).
 - Be logged in as the person who will use the machine. An account that this configuration does not list is normally removed from the system (its files in `/home` are kept), and the script warns you if the name you give is not the account you are logged in as.
 
 ## 1. Get the repository
 
-The configuration lives in the folder `/etc/nixos`. The NixOS installer has already put its own configuration there. Move it aside to `/etc/nixos.orig` instead of deleting it: the script reads two things from it, how the machine starts and which NixOS version it was first installed with. The first command opens a temporary shell where `git` is available, which a fresh NixOS may not have yet; run the other two inside it.
+The configuration lives in the folder `/etc/nixos`. The NixOS installer has already put its own configuration there. Move it aside to `/etc/nixos.orig` instead of deleting it: the script reads two things from it, how the machine starts and which NixOS version it was first installed with.
+
+First, open a temporary shell where `git` is available, which a fresh NixOS may not have yet. If `git --version` already prints a version number, `git` is installed and you can skip this command.
 
 ```bash
 nix-shell -p git
+```
+
+Then, in the shell that command just opened (or in your usual terminal if you skipped it), move the installer's configuration aside and download this repository in its place:
+
+```bash
 sudo mv /etc/nixos /etc/nixos.orig
 sudo git clone --branch <branch> https://github.com/Tot0le/NixOS-daily-driver.git /etc/nixos
 ```

@@ -1,6 +1,6 @@
 # Status
 
-*Last updated 29 November 2026. Before: [concepts](concepts.md). This page is the only place where doubt is written down: the other pages state what is established. When you check something listed here, update this page in the same commit and date the line.*
+*Last updated 2 December 2026. Before: [concepts](concepts.md). This page is the only place where doubt is written down: the other pages state what is established. When you check something listed here, update this page in the same commit and date the line.*
 
 Written against NixOS 26.05, Home Manager `release-26.05`, Hyprland 0.55 and Serpantinum v2.3.0.
 
@@ -53,6 +53,7 @@ This removes the cause of the `No space left on device` failure described in [tr
 - The seeding of `local.lua` on a freshly created account.
 - Adding a package from nixpkgs or an external flake to a user flake, as described in [add software](../user/add-software.md). The examples follow from the structure of `users/templates/home-flake.nix` and were not run. That the switch records a new input in `flake.lock` by itself is also not checked.
 - The installation sequence on real hardware.
+- Installing over a machine that already had its own NixOS configuration. What `install.sh` keeps from `/etc/nixos.orig/configuration.nix` (single-line, uncommented `boot.loader` settings and the first `system.stateVersion`) and what it does when that file is missing (the running release recorded as `system.stateVersion`, systemd-boot on UEFI, a stop on legacy BIOS) comes from reading the script, not from a run. See [install](../user/install.md#requirements).
 - Choosing the Hyprland session with an account whose layout does not import `hyprland-custom.nix`, and what Hyprland shows then. No way is known to hide the session entry for some accounts only.
 - `home-manager build --flake . --override-input serpantinum <path>` (see [CONTRIBUTING](../../CONTRIBUTING.md#serpantinum)).
 - Services started by systemd user units under Hyprland (for example `easyeffects`), now that Home Manager's Hyprland module no longer exports the session variables.
