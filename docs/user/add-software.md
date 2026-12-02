@@ -17,7 +17,7 @@ nixpkgs is the big collection of software that NixOS draws from. This is the usu
           { home.packages = [ pkgs.htop pkgs.btop ]; }
 ```
 
-Here `htop` and `btop` are the package names; put yours instead, separated by spaces, not commas. Applications that are free of charge but not open source are allowed too. You can add several such lines; they all add to what your layout already installs.
+Here `htop` and `btop` are the package names; put yours instead, separated by spaces, not commas. Applications whose licence is not open source are allowed too. You can add several such lines; they all add to what your layout already installs.
 
 ## An application that only exists as a flake
 

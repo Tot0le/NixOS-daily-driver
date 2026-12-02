@@ -1,12 +1,12 @@
 # Updating
 
-*Before: [concepts](../dev/concepts.md). Everything here runs as your own user, without `sudo`.*
+*Before: [add software](add-software.md). Everything here only affects your own account and needs no `sudo`.*
 
-Run commands as they are, in the directory shown. A command that only builds changes nothing on the machine until you run a `switch`.
+Your account does not pick up changes by itself: it keeps exactly the versions it was last set up with until you ask for newer ones. That is deliberate, so nothing changes under your feet. Updating is always two steps, fetching the newer version and then applying it, and you can check that it builds in between without changing anything. Why it works this way: [how this works](../dev/concepts.md#version-pinning).
 
 ## Apply a change made in this repository
 
-Your flake pins the contents of `/etc/nixos` in its own `flake.lock`, so after any change there, run in **your flake directory** (not in `/etc/nixos`):
+When the administrator changes the shared configuration in `/etc/nixos`, for example a layout or the shortcut list, your account sees nothing until you run:
 
 ```bash
 cd ~/.config/home-manager
@@ -14,13 +14,15 @@ nix flake update daily-driver
 home-manager switch --flake . -b bak
 ```
 
-`daily-driver` is the input that points at `/etc/nixos`; the first command moves only that pin, so `nixpkgs` stays where it was. `-b bak` renames a file Home Manager would overwrite to `<name>.bak` instead of failing. Run from `/etc/nixos`, the first command fails with `daily-driver does not match any input`, because the system flake has no such input.
+The first line moves to your own configuration folder; the commands only work from there. The second fetches the current state of `/etc/nixos` (`daily-driver` is the name your configuration gives to that folder) without updating anything else. The third applies it. If you run the second one from `/etc/nixos` by mistake, it fails with `daily-driver does not match any input`. The `-b bak` at the end keeps any file it would overwrite under the same name with `.bak` added, instead of stopping.
 
-If the change touches the Hyprland configuration, run `hyprctl reload` afterwards.
+Until you run these commands after a change in `/etc/nixos`, applying any change to your own account fails with `NAR hash mismatch in input 'path:/etc/nixos'`. Running them is also the fix for that message (see [troubleshooting](troubleshooting.md#flakes-and-git)).
+
+If the change concerns Hyprland, run `hyprctl reload` afterwards so that the running session reads it.
 
 ## Check a change without applying it
 
-Replace the last command with a build, and delete the link it leaves:
+To make sure a change builds before applying it, replace the last command with these two. The first builds everything but changes nothing on your account; the second deletes the `result` link it leaves in the folder:
 
 ```bash
 home-manager build --flake .
@@ -29,9 +31,15 @@ rm -f result
 
 ## Update Serpantinum
 
-Nothing changes in your desktop until you update your pin, so new upstream shortcuts never arrive by surprise. The pin that matters is the one in **your** flake.
+Serpantinum, the desktop shell around Hyprland, only changes on your account when you update it, so new shortcuts or a redesigned panel never arrive by surprise. This only concerns accounts with Hyprland (see [GNOME or Hyprland](desktop.md)).
 
-1. **Read what changed.** Use a clone of the upstream repository, only to read code: `git pull` there does not change what is installed. Set `clone` to its path:
+1. **Read what changed.** This needs a copy of Serpantinum's own repository in your home folder. It is only used to read what changed; updating that copy does not change what is installed. Download it once, here into `~/serpantinum`:
+
+   ```bash
+   git clone https://github.com/ilyamiro/serpantinum.git ~/serpantinum
+   ```
+
+   Then, each time you update, replace `<path to your clone of ilyamiro/serpantinum>` below with where you put it (`~/serpantinum` with the command above):
 
    ```bash
    clone=<path to your clone of ilyamiro/serpantinum>
@@ -41,9 +49,9 @@ Nothing changes in your desktop until you update your pin, so new upstream short
    git -C "$clone" diff "$old" origin/master -- CHANGELOG.md compositors/hyprland/config/keybinds.lua
    ```
 
-   Look for shortcuts that appeared, moved or were renamed, and check that none of the keys listed in `conf/hyprland-shortcuts.nix` changed meaning. The build also fails by itself if a key you moved was renamed or removed upstream.
+   The first two lines remember where the copy is and which version you have now; the next three update the copy and show what changed since your version, then the changes to its changelog and to its shortcuts. Look for shortcuts that appeared, moved or were renamed, and check that none of the keys listed in `conf/hyprland-shortcuts.nix` now does something else. If a shortcut that this configuration moves was renamed or removed, the next step fails with a message saying so.
 
-2. **Update the pin and only build:**
+2. **Fetch the new version and only build it:**
 
    ```bash
    cd ~/.config/home-manager
@@ -52,14 +60,20 @@ Nothing changes in your desktop until you update your pin, so new upstream short
    rm -f result
    ```
 
-3. **Note your current generation** (see the [rollback ladder](troubleshooting.md#rollback-ladder)), then apply from a session that is **not** the Hyprland session (a console with `Ctrl+Alt+F3`, or GNOME), because a faulty Lua configuration can leave Hyprland without shortcuts:
+3. **Note your current version** so you can go back to it. This command shows it:
+
+   ```bash
+   home-manager generations | head -1
+   ```
+
+   It prints one line such as `2026-12-02 11:49 : id 167 -> /nix/store/…-home-manager-generation (current)`. Copy the path after `->`, from `/nix/store/` to `-home-manager-generation`, somewhere you can find it again: it is what lets you go back (see [undoing a change](troubleshooting.md#rollback-ladder)). Then apply the update from somewhere other than the Hyprland session: a text console (`Ctrl+Alt+F3`) or a GNOME session. A broken Hyprland configuration can leave you without any shortcut to recover with.
 
    ```bash
    home-manager switch --flake ~/.config/home-manager -b bak
    ```
 
-4. **Log out and back in to Hyprland.** A running shell keeps the version it was started with, and a `serpantinum` command from a newer version may not find it. Then run `hyprctl configerrors`: it must print nothing.
+4. **Log out and back in to Hyprland.** The panels that are running were started with the old version, and the new `serpantinum` command may not be able to talk to them. Then run `hyprctl configerrors`: it must print nothing.
 
-To know which version is installed, read the store path: `readlink -f "$(command -v serpantinum)"` contains it. `serpantinum -V` is not reliable here, because it reads a state file written at first launch.
+To see which version is installed, run `readlink -f "$(command -v serpantinum)"`: the path it prints contains the version number. Do not rely on `serpantinum -V`, which repeats what it recorded the first time Serpantinum started.
 
-If upstream adds a module to `hyprland.lua`, nothing needs to change: the file is read from the pinned source, not retyped. A shortcut or settings target you use may be renamed in a release (`guide` became `settings` in v2.3.0), so test your own shortcuts by hand after an update.
+A release can rename an action that a shortcut calls (`guide` became `settings` in v2.3.0), so after an update, try your own shortcuts by hand.
