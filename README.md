@@ -2,7 +2,7 @@
 
 A shared NixOS setup: one machine, several accounts. Everyone gets GNOME; anyone who wants it can also use Hyprland with the [Serpantinum](https://github.com/ilyamiro/serpantinum) desktop shell. Each account has its own space to add software and change settings, without needing administrator access.
 
-The maintainer uses this setup day to day, but it has not yet been installed on another machine. Details are in [docs/dev/status.md](docs/dev/status.md).
+The maintainer uses this setup day to day, but it has not yet been installed on another real machine. Details are in [docs/dev/status.md](docs/dev/status.md).
 
 ## Where to start
 

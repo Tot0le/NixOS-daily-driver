@@ -49,7 +49,7 @@ After the reboot, continue at [first login](first-login.md).
 - Docker: every account of the machine is added to the `docker` group, which is equivalent to giving it root access.
 - A weekly garbage collection that deletes generations older than 14 days (see the [rollback ladder](troubleshooting.md#rollback-ladder)).
 
-What is specific to one machine belongs in `hosts/<machine>/default.nix` (see [concepts](../dev/concepts.md#machines)).
+What is specific to one machine belongs in `hosts/<machine>/default.nix` (see [concepts](../dev/concepts.md#two-levels-two-flakes)).
 
 ## Add another account later
 
