@@ -50,7 +50,7 @@ One rule explains several oddities in these pages: **a flake that lives in a Git
 
 - It is created **once**, at system activation, by `system.activationScripts.setupUserHomes` in `configuration.nix`, from `users/templates/home-flake.nix` (the placeholders `@USERNAME@` and `@LAYOUT@` are filled in). After that the file belongs to the user and is never overwritten. Anything personal goes below the line `Personal additions go below this line`.
 - Its inputs are `nixpkgs`, `home-manager` (following `nixpkgs` to avoid a second copy), `serpantinum`, and **`daily-driver`**.
-- `daily-driver` is this repository as checked out in `/etc/nixos`, declared as `path:/etc/nixos` with `flake = false`: it is read as a plain source tree, not as a flake. `path:` is used instead of `git+file:`, which can refuse users who do not own the repository. The name is historical and misleading.
+- `daily-driver` is this repository as checked out in `/etc/nixos`, declared as `path:/etc/nixos` with `flake = false`: it is read as a plain source tree, not as a flake. `path:` is used instead of `git+file:`; why that choice was made, and what is still unchecked about it, is in [status](status.md#not-verified). The name is historical and misleading.
 - The user's `flake.lock` pins the contents of `/etc/nixos`, so **a change in the repository reaches a user only after `nix flake update daily-driver`**. The snapshot includes uncommitted changes.
 - The first activation is started by a hook in `environment.interactiveShellInit` when a user opens a terminal and finds a flake but no `home-manager` command (see [first login](../user/first-login.md)).
 
