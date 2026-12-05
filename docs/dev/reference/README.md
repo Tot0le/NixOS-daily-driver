@@ -36,13 +36,13 @@ Pages land in batches; unchecked items below don't exist yet.
 
 ## `conf/`
 
-- [ ] `shortcuts.list.nix` → `conf/shortcuts.list.nix.md`
-- [ ] `hyprland-shortcuts.nix` → `conf/hyprland-shortcuts.nix.md`
-- [ ] `kitty/` (kitty.conf + 4 catppuccin-*.conf) → `conf/kitty.md`
-- [ ] `theme/` (wallpaper.jpg) → `conf/theme.md`
-- [ ] `fastfetch/` (fastfetch.jsonc + cat-logo.txt) → `conf/fastfetch.md`
-- [ ] `nbfc/` (hp-victus-custom.json) → `conf/nbfc.md`
-- [ ] `micro/` (micro-nix.yaml) → `conf/micro.md`
+- [x] `shortcuts.list.nix` → [`conf/shortcuts.list.nix.md`](conf/shortcuts.list.nix.md)
+- [x] `hyprland-shortcuts.nix` → [`conf/hyprland-shortcuts.nix.md`](conf/hyprland-shortcuts.nix.md)
+- [x] `kitty/` (kitty.conf + 4 catppuccin-*.conf) → [`conf/kitty.md`](conf/kitty.md)
+- [x] `theme/` (wallpaper.jpg) → [`conf/theme.md`](conf/theme.md)
+- [x] `fastfetch/` (fastfetch.jsonc + cat-logo.txt) → [`conf/fastfetch.md`](conf/fastfetch.md)
+- [x] `nbfc/` (hp-victus-custom.json) → [`conf/nbfc.md`](conf/nbfc.md)
+- [x] `micro/` (micro-nix.yaml) → [`conf/micro.md`](conf/micro.md)
 
 ## `users/templates/`
 
