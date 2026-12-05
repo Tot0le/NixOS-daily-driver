@@ -1,0 +1,45 @@
+# `install.sh`
+
+*Back to the [reference index](README.md). Written from reading `install.sh`; the script has not been re-run for this page (see [status](../status.md#not-verified)).*
+
+## What it is for
+
+The first installation of this configuration on a machine that already runs a fresh NixOS. It asks a few questions, creates `hosts/<machine>/` from what the NixOS installer decided for this machine, declares the first account, builds the system, and makes it the one that starts at the next boot. How to run it, step by step, is in [install](../../user/install.md).
+
+## Why it exists
+
+A machine other than the maintainer's needs its own hardware description, boot loader, release and accounts. Writing them by hand is error-prone, and the installer has already decided most of it. The script reuses those decisions rather than imposing others. How machines are discovered is in [concepts](../concepts.md#machines).
+
+## What it reads
+
+- **Questions:** primary username (default: the user who ran `sudo`), full name, layout (the `*.nix` files in `users/layouts`, default `all-Feature`), machine name (default `<username>-pc`, underscores turned into `-`).
+- **`/etc/nixos.orig/configuration.nix`**, the installer's own configuration moved aside before cloning: the first `system.stateVersion` line, and every single-line, uncommented `boot.loader.*` setting. If the file is missing, it uses the running release as `stateVersion` and, on a UEFI machine, systemd-boot; on legacy BIOS without that file it stops.
+- **The running system:** `timedatectl` for the time zone, `localectl status` for the locale (`LANG` and `LC_*`), the console keymap and the X11 layout and variant; `nixos-version` for the running release; `nixos-generate-config --show-hardware-config` for the hardware. Values reported as `n/a` or `(unset)` are left out so that NixOS applies its own default.
+- **`flake.nix`**, only to read the release it is built on.
+
+## What it produces
+
+- `hosts/<machine>/hardware-configuration.nix`, `users.nix` (the first account, as administrator) and `default.nix` (the boot loader lines, the time zone, locale and keyboard lines, and `system.stateVersion`). The directory is written under `hosts/.new.XXXXXX` first, every generated `.nix` is checked with `nix-instantiate --parse`, and only then it is renamed. An exit trap removes the temporary directory.
+- The system account (`useradd -m` and `passwd`) if it does not exist.
+- `git config --global --add safe.directory /etc/nixos` for root, then `git add hosts/<machine>`, so the flake sees the new directory. It does not commit: on any machine but the maintainer's, that directory stays local.
+- `nixos-rebuild boot --flake /etc/nixos#<machine>`, then an offer to reboot.
+
+## Who depends on it
+
+[`docs/user/install.md`](../../user/install.md) tells people to run it, and the script's own messages point back to that page. It relies on [`flake.nix`](flake.nix.md) (the release pattern, the `hosts/` directory). The `default.nix` it generates has the same shape as [`hosts/nixos/default.nix`](hosts/nixos/default.nix.md), without the machine-specific parts of that one.
+
+## How to change it safely
+
+- It must be run with `sudo`, from the clone in `/etc/nixos`; it refuses otherwise.
+- Test changes on a virtual machine, not on a machine you depend on: it builds and activates a new system for the next boot. Only a version of the script that ended with `switch` has been tested that way; the current one, with `boot`, has not ([not verified](../status.md#not-verified)).
+- Whatever goes into the generated files comes from the running system or from your answers and ends up inside Nix strings. Keep the checks: the username and machine name patterns, the refusal of `"`, `\`, `$` and backticks in the full name, and the `nix-instantiate --parse` pass.
+- If you change what the generated `default.nix` contains, update [`hosts/nixos/default.nix.md`](hosts/nixos/default.nix.md) and [concepts](../concepts.md#machines).
+
+## Known traps
+
+- **`boot`, not `switch`, on purpose.** In an earlier test, switching live restarted the installing person's desktop session, left a black screen and killed the terminal running the script ([troubleshooting](../troubleshooting.md#system)).
+- **If the build fails**, the script has already created `hosts/<machine>` and staged it. The message gives the command to run again after fixing the cause: `sudo nixos-rebuild boot --flake /etc/nixos#<machine>`. Running `install.sh` again asks the questions again and refuses a machine name whose directory exists, so give another name or remove the directory first.
+- **Boot loader lines are matched by a pattern.** `^[[:space:]]*boot\.loader\.[^#]*;` copies single lines only; a setting spread over several lines, or a line with a `#` comment after it, is not copied. The script prints what it copied; check it.
+- **The upgrade warning depends on the text of `flake.nix`** (`nixpkgs/nixos-<digits>.<digits>`); a different URL shape skips it without a message.
+- **Declared accounts only.** If the person running `sudo` is not the primary username, the script warns that NixOS "normally removes" accounts the configuration does not declare, and asks for confirmation. That claim is the script's, not something checked here.
+- **The time zone, locale and keyboard it captures** have not been compared with what ends up written in `default.nix` ([not verified](../status.md#not-verified)).

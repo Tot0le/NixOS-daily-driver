@@ -1,6 +1,6 @@
 # Status
 
-*Last updated 2 December 2026. Before: [concepts](concepts.md). This page is the only place where doubt is written down: the other pages state what is established. When you check something listed here, update this page in the same commit and date the line.*
+*Last updated 5 December 2026. Before: [concepts](concepts.md). This page is the only place where doubt is written down: the other pages state what is established. When you check something listed here, update this page in the same commit and date the line.*
 
 Written against NixOS 26.05, Home Manager `release-26.05`, Hyprland 0.55 and Serpantinum v2.3.0.
 
@@ -67,6 +67,7 @@ This removes the cause of the `No space left on device` failure described in [tr
 - **No per-user opt-out** of what a layout installs, and several things are system-wide: Steam, Lunar Client, LibreOffice, Flatpak, TCP port 25565, and the `docker` group for every account (equivalent to root). The chosen design is in the [maintainer notes](maintainer-notes.md); it is not implemented. To change an existing account's layout, edit its user flake ([add an account](../user/add-account.md)).
 - **Activating from the desktop can freeze it.** On a virtual machine a `switch` from inside the GNOME session ended on a black screen ([troubleshooting](troubleshooting.md#system)). Cause not established.
 - **Fan control.** No host imports `modules/cooling.nix` at the moment. The fan shortcuts (`fans` in the catalog) are still bound for GNOME for every account and are not bound under Hyprland; what they call was not checked.
+- **The modules that `configuration.nix` says each host imports are imported by nobody.** The comment above its `imports` says the machine-specific modules (cooling, corsair, virtualization) are imported by `hosts/<host>/default.nix`. `hosts/nixos/default.nix` imports only its hardware file and `users.nix`, and no `.nix` file of the repository references `modules/cooling.nix`, `modules/corsair.nix` or `modules/virtualization.nix`. Either the comment is outdated or the imports are missing; not decided (found on 5 December 2026, reading the files).
 - **A suspend workaround for one chipset** (`xhci-fix`, AMD A520, fixed PCI address) exists only in `hosts/nixos/default.nix`.
 - **Old generations are deleted after 14 days** by a weekly garbage collection, which limits rollback ([troubleshooting](../user/troubleshooting.md#rollback-ladder)).
 - **A French keyboard is built in** under Hyprland: `kb_layout = "fr"` and the AZERTY key codes of the workspaces are written in `users/features/hyprland-custom.nix`, with no setting for them.
