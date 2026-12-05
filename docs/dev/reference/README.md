@@ -68,11 +68,11 @@ Pages land in batches; unchecked items below don't exist yet.
 
 ## `templates/`
 
-- [ ] `java-kit.nix` → `templates/java-kit.nix.md`
-- [ ] `minecraft-server-kit.nix` → `templates/minecraft-server-kit.nix.md`
-- [ ] `minecraft-server-start.sh` → `templates/minecraft-server-start.sh.md`
-- [ ] `php-kit.nix` → `templates/php-kit.nix.md`
-- [ ] `postgres-kit.nix` → `templates/postgres-kit.nix.md`
+- [x] `java-kit.nix` → [`templates/java-kit.nix.md`](templates/java-kit.nix.md)
+- [x] `minecraft-server-kit.nix` → [`templates/minecraft-server-kit.nix.md`](templates/minecraft-server-kit.nix.md)
+- [x] `minecraft-server-start.sh` → [`templates/minecraft-server-start.sh.md`](templates/minecraft-server-start.sh.md)
+- [x] `php-kit.nix` → [`templates/php-kit.nix.md`](templates/php-kit.nix.md)
+- [x] `postgres-kit.nix` → [`templates/postgres-kit.nix.md`](templates/postgres-kit.nix.md)
 
 ## Not covered here
 

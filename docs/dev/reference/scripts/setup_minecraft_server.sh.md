@@ -1,6 +1,6 @@
 # `scripts/setup_minecraft_server.sh`
 
-*Back to the [reference index](../README.md). Written from reading `scripts/setup_minecraft_server.sh`, `users/layouts/all-Feature.nix`, `templates/minecraft-server-kit.nix` and `templates/minecraft-server-start.sh`.*
+*Back to the [reference index](../README.md). Written from reading `scripts/setup_minecraft_server.sh`, `users/layouts/all-Feature.nix`, `templates/minecraft-server-kit.nix` and [`templates/minecraft-server-start.sh`](../templates/minecraft-server-start.sh.md).*
 
 ## What it is for
 
@@ -20,7 +20,7 @@ It does its work only if `shell.nix` does not exist in the current directory. It
 4. `Minecraft 1.8 to 1.16`: JDK 8
 5. `Other (enter JDK number manually)`: it asks for the number
 
-It copies `/etc/nixos/templates/minecraft-server-kit.nix` to `./shell.nix` and, with `sed`, replaces `targetJava = pkgs.jdk<digits>` in it with `targetJava = pkgs.jdk<number>`. The script has a second `sed` expression, for a line `# Using JDK ...`; the template has no such line ([status](../../status.md#known-gaps)). If `start.sh` does not exist, it copies `/etc/nixos/templates/minecraft-server-start.sh` to it and makes it executable. It then always runs `nano shell.nix` and `nix-shell`.
+It copies `/etc/nixos/templates/minecraft-server-kit.nix` ([page](../templates/minecraft-server-kit.nix.md)) to `./shell.nix` and, with `sed`, replaces `targetJava = pkgs.jdk<digits>` in it with `targetJava = pkgs.jdk<number>`. The script has a second `sed` expression, for a line `# Using JDK ...`; the template has no such line ([status](../../status.md#known-gaps)). If `start.sh` does not exist, it copies `/etc/nixos/templates/minecraft-server-start.sh` to it and makes it executable. It then always runs `nano shell.nix` and `nix-shell`.
 
 ## Who depends on it
 
@@ -34,4 +34,4 @@ Keep the `sed` pattern `targetJava = pkgs\.jdk[0-9]*` in step with the line `tar
 
 - The number typed for "Other" is written into `shell.nix` as `pkgs.jdk<number>` without any check.
 - `shell.nix` and `start.sh` are copied only if absent, but the editor and `nix-shell` run every time.
-- The copied `start.sh` is described in `templates/minecraft-server-start.sh`.
+- The copied `start.sh` is described in [`templates/minecraft-server-start.sh`](../templates/minecraft-server-start.sh.md).

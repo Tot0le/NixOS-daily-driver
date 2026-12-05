@@ -12,7 +12,7 @@ The file does not state a reason.
 
 ## What it reads and what it produces
 
-It reads `/etc/nixos/templates/java-kit.nix`, and, in the current directory, tests for `shell.nix`. If the file is missing it copies the template and prints `Java template copied to current directory.` It then always runs `nano shell.nix` and `nix-shell`.
+It reads `/etc/nixos/templates/java-kit.nix` ([page](../templates/java-kit.nix.md)), and, in the current directory, tests for `shell.nix`. If the file is missing it copies the template and prints `Java template copied to current directory.` It then always runs `nano shell.nix` and `nix-shell`.
 
 ## Who depends on it
 
