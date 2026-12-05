@@ -1,6 +1,6 @@
 # `users/templates/home-flake.nix`
 
-*Back to the [reference index](../../README.md). Written from reading `users/templates/home-flake.nix` and the activation script in `configuration.nix`.*
+*Back to the [reference index](../../README.md). Written from reading `users/templates/home-flake.nix`, `users/render.nix` and the activation script in `configuration.nix`.*
 
 ## What it is for
 
@@ -12,7 +12,7 @@ The file does not state a reason beyond its header comment. Each account has its
 
 ## What it reads and what it produces
 
-Three placeholders are replaced by `sed` in `configuration.nix`: `@USERNAME@` (the account name), `@LAYOUT@` (its layout) and `@NIXPKGS_REV@` (the revision of the system's nixpkgs, `inputs.nixpkgs.rev`).
+Three placeholders are replaced by [`users/render.nix`](../render.nix.md), called from `configuration.nix`: `@USERNAME@` (the account name), `@NIXPKGS_REV@` (the revision of the system's nixpkgs, `inputs.nixpkgs.rev`) and the comment line `# @MODULES@` (replaced by the account's feature lines and package list, from its layout). The header comment, which every account's flake keeps, says it was written by `users/render.nix` from the layout, without naming the placeholders, since a placeholder written there would be replaced too.
 
 Inputs of the resulting flake:
 
@@ -21,11 +21,11 @@ Inputs of the resulting flake:
 - `daily-driver` at `path:/etc/nixos` with `flake = false`: the local checkout, used as a plain source tree. The comment gives the refresh command, `nix flake update daily-driver`.
 - `serpantinum` at `github:ilyamiro/serpantinum`, with no revision in the address.
 
-Output: `homeConfigurations."@USERNAME@"`, built with `home-manager.lib.homeManagerConfiguration` on a `pkgs` for `x86_64-linux` with `allowUnfree`. Its modules are, in order: `serpantinum.homeManagerModules.default`; `"${daily-driver}/users/layouts/@LAYOUT@.nix"`; a small module setting `home.username`, `home.homeDirectory` (`/home/@USERNAME@`) and `programs.home-manager.enable`. A comment after them marks where personal additions go.
+Output: `homeConfigurations."@USERNAME@"`, built with `home-manager.lib.homeManagerConfiguration` on a `pkgs` for `x86_64-linux` with `allowUnfree`. Its modules are, in order: `serpantinum.homeManagerModules.default`; the line `# @MODULES@`, which becomes a comment, one `"${daily-driver}/users/features/<name>.nix"` line per feature, a comment and an inline module listing the packages under `with pkgs;`; a small module setting `home.username`, `home.homeDirectory` (`/home/@USERNAME@`) and `programs.home-manager.enable`. A comment after them marks where personal additions go.
 
 ## Who depends on it
 
-`configuration.nix`: the `setupUserHomes` script, which, for an account whose `flake.nix` does not exist, creates the directory with `mkdir -p`, writes the substituted template and runs `chown -R <user>:users` on the whole `/home/<user>/.config`; and the first-terminal hook, which runs `home-manager switch` on this flake when a terminal is opened, `~/.config/home-manager/flake.nix` exists and no `home-manager` command is found. See also [add software](../../../../user/add-software.md) and [updating](../../../../user/updating.md).
+`configuration.nix`: the `setupUserHomes` script, which, for an account whose `flake.nix` does not exist, creates the directory with `mkdir -p`, copies the rendered flake with mode 644 and runs `chown -R <user>:users` on the whole `/home/<user>/.config`; and the first-terminal hook, which runs `home-manager switch` on this flake when a terminal is opened, `~/.config/home-manager/flake.nix` exists and no `home-manager` command is found. See also [add software](../../../../user/add-software.md) and [updating](../../../../user/updating.md).
 
 ## How to change it safely
 

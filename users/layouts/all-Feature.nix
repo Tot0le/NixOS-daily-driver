@@ -1,35 +1,37 @@
-# Transitional: still a module, so that existing flakes keep building
-{ pkgs, ... }:
-
+# What a new account's flake starts with, read once when the account is
+# created (users/render.nix). Afterwards the account's own flake is what counts.
 {
-  imports = [
-    ../features/base.nix
-    ../features/git.nix
-    ../features/gnome-custom.nix
-    ../features/kitty-terminal.nix
-    ../features/zsh-shell.nix
-    ../features/hyprland-custom.nix
-    ../features/kathara.nix
-    ../features/pick-color.nix
-    ../features/git-token.nix
-    ../features/setup-db.nix
-    ../features/setup-php.nix
-    ../features/setup-java.nix
-    ../features/setup-minecraft-server.nix
-    ../features/fan-shortcuts.nix
+  # Names of files in users/features/, without .nix. curseforge is left out:
+  # its feature is unfinished.
+  features = [
+    "base"
+    "git"
+    "gnome-custom"
+    "kitty-terminal"
+    "zsh-shell"
+    "hyprland-custom"
+    "kathara"
+    "pick-color"
+    "git-token"
+    "setup-db"
+    "setup-php"
+    "setup-java"
+    "setup-minecraft-server"
+    "fan-shortcuts"
   ];
 
-  home.packages = with pkgs; [
-    gitkraken
-    vscode
-    obsidian
-    pinta
-    jdk21
-    eclipses.eclipse-java
-    scenebuilder
-    plantuml
-    graphviz
-    sonar-scanner-cli
-    dbeaver-bin
+  # nixpkgs attribute names; a dot reaches into a package set
+  packages = [
+    "gitkraken"
+    "vscode"
+    "obsidian"
+    "pinta"
+    "jdk21"
+    "eclipses.eclipse-java"
+    "scenebuilder"
+    "plantuml"
+    "graphviz"
+    "sonar-scanner-cli"
+    "dbeaver-bin"
   ];
 }

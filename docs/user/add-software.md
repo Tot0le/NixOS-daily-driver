@@ -2,22 +2,28 @@
 
 *Before: [first login](first-login.md). Everything here only affects your own account and needs no `sudo`.*
 
-Your account has its own configuration file, `~/.config/home-manager/flake.nix`. It was written once when your account was created and is never overwritten afterwards: it is yours to edit. Anything you add goes below the line `Personal additions go below this line`. Your own Hyprland shortcuts go in a different file, `~/.config/hypr/local.lua` (see [shortcuts](shortcuts.md#personal-shortcuts-locallua)).
+Your account has its own configuration file, `~/.config/home-manager/flake.nix`. It was written once when your account was created and is never overwritten afterwards: it is yours to edit. Your own Hyprland shortcuts go in a different file, `~/.config/hypr/local.lua` (see [shortcuts](shortcuts.md#personal-shortcuts-locallua)).
 
-You can add to what your account has, but you cannot remove something your layout installs: that changes every account with the same layout, so it is the administrator's job. Software for every account works the same way. Why: [how this works](../dev/concepts.md#layouts-and-features).
+The file lists what your account has, in two lists written from your layout when the account was created: the **features** (one line each, such as `"${daily-driver}/users/features/hyprland-custom.nix"` for Hyprland) and the **applications** (one nixpkgs name per line, under `home.packages = with pkgs; [`). Everything else you add goes below the line `Personal additions go below this line`. Why it is laid out this way: [how this works](../dev/concepts.md#layouts-and-features).
 
 After any edit below, apply it by running `home-manager switch --flake . -b bak` from the folder `~/.config/home-manager`.
 
+## Remove or add a feature or an application
+
+To remove a feature or an application, delete its line, then apply. Keep the line of `base.nix`: the other features need it. A feature's keyboard shortcuts go with it. The features that exist are the files in `/etc/nixos/users/features/`; to add one, copy one of the feature lines and change the name before `.nix`. A feature that the administrator adds later does not appear in your file by itself: you add its line.
+
 ## A package from nixpkgs
 
-nixpkgs is the big collection of software that NixOS draws from. This is the usual case, even for an application that also offers another way to install it. Find the package's exact name with `nix search nixpkgs <word>` or on <https://search.nixos.org/packages>. Then add a line like this one below `Personal additions go below this line`, before the `];` that closes the list:
+nixpkgs is the big collection of software that NixOS draws from. This is the usual case, even for an application that also offers another way to install it. Find the package's exact name with `nix search nixpkgs <word>` or on <https://search.nixos.org/packages>. Then add it to the list of applications, one name per line, before the `];` that closes it:
 
 ```nix
-          # Personal additions go below this line
-          { home.packages = [ pkgs.htop pkgs.btop ]; }
+            home.packages = with pkgs; [
+              htop
+              btop
+            ];
 ```
 
-Here `htop` and `btop` are the package names; put yours instead, separated by spaces, not commas. Applications whose licence is not open source are allowed too. You can add several such lines; they all add to what your layout already installs.
+Here `htop` and `btop` are the package names; put yours instead, without commas. Applications whose licence is not open source are allowed too.
 
 ## An application that only exists as a flake
 

@@ -1,5 +1,7 @@
 # Seeded once into ~/.config/home-manager/flake.nix by the system activation
 # script, then owned by the user: it is never overwritten afterwards.
+# Written from /etc/nixos/users/templates/home-flake.nix by users/render.nix,
+# with the features and applications of the account's layout.
 {
   description = "Home Manager configuration for @USERNAME@";
 
@@ -12,7 +14,7 @@
       # Same nixpkgs everywhere, to avoid downloading a second copy
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    # Shared layouts and features: the local checkout, i.e. the code the
+    # Shared features: the local checkout, i.e. the code the
     # administrator maintains. Refresh with: nix flake update daily-driver
     daily-driver = {
       url = "path:/etc/nixos";
@@ -33,7 +35,7 @@
         inherit pkgs;
         modules = [
           serpantinum.homeManagerModules.default
-          "${daily-driver}/users/layouts/@LAYOUT@.nix"
+          # @MODULES@
           {
             home.username = "@USERNAME@";
             home.homeDirectory = "/home/@USERNAME@";

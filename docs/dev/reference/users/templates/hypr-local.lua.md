@@ -16,7 +16,7 @@ It reads nothing and does nothing as it stands. `hyprland-custom.nix` ends the g
 
 ## Who depends on it
 
-The home activation step `ensureHyprLocalLua` in `hyprland-custom.nix` copies it to `~/.config/hypr/local.lua` with `install -Dm644`, only if that path does not exist, and runs after `linkGeneration`. Only accounts whose layout imports `hyprland-custom.nix` get it: today, `all-Feature.nix`.
+The home activation step `ensureHyprLocalLua` in `hyprland-custom.nix` copies it to `~/.config/hypr/local.lua` with `install -Dm644`, only if that path does not exist, and runs after `linkGeneration`. Only accounts whose flake lists `hyprland-custom.nix` get it.
 
 ## How to change it safely
 

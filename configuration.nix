@@ -16,6 +16,30 @@ let
   
   # Extract names for module propagation
   userList = builtins.attrNames usersConfigs;
+
+  # Each account's flake as it is written at creation, from its layout.
+  # Rendered here rather than in the activation script so that a mistake in a
+  # layout fails the build (see the assertions below) instead of a first login.
+  render = import ./users/render.nix;
+  layoutFile = name: ./users/layouts + "/${name}.nix";
+  homeFlakes = lib.mapAttrs (userName: userInfo: pkgs.writeText "home-flake-${userName}.nix" (render.flake {
+    template = builtins.readFile ./users/templates/home-flake.nix;
+    username = userName;
+    nixpkgsRev = inputs.nixpkgs.rev;
+    layout = import (layoutFile userInfo.layout);
+  })) usersConfigs;
+
+  # What is wrong with a layout, as messages: an older layout written as a
+  # module, a missing base, names that do not exist
+  layoutProblems = layoutName:
+    let layout = import (layoutFile layoutName);
+    in if !(builtins.isAttrs layout && layout ? features && layout ? packages)
+    then [ "format: expected { features = [ ... ]; packages = [ ... ]; }" ]
+    else lib.optional (!builtins.elem "base" layout.features) "feature list: 'base' is missing, and the other features need it"
+      ++ map (f: "feature '${f}' (no users/features/${f}.nix)")
+         (builtins.filter (f: !builtins.pathExists (./users/features + "/${f}.nix")) layout.features)
+      ++ map (p: "package '${p}' (not in nixpkgs)")
+         (builtins.filter (p: !lib.hasAttrByPath (lib.splitString "." p) pkgs) layout.packages);
 in
 {
   imports = [
@@ -31,6 +55,19 @@ in
   
   # Global arguments for modules
   _module.args = { inherit userList usersConfigs; };
+
+  # Layouts are only read when an account is created, so check the ones this
+  # machine's accounts use at every build rather than let a typo surface on
+  # someone's first login. A layout no account uses is not checked.
+  assertions = lib.concatLists (lib.mapAttrsToList (userName: userInfo:
+    if !builtins.pathExists (layoutFile userInfo.layout) then [ {
+      assertion = false;
+      message = "Account '${userName}': layout '${userInfo.layout}' does not exist (no users/layouts/${userInfo.layout}.nix).";
+    } ] else map (problem: {
+      assertion = false;
+      message = "Layout '${userInfo.layout}' (account '${userName}'), wrong ${problem}.";
+    }) (layoutProblems userInfo.layout)
+  ) usersConfigs);
 
 
   services.flatpak.enable = true;
@@ -164,17 +201,14 @@ in
   # create a new account's home and its owner could not log in
   system.activationScripts.setupUserHomes.deps = [ "users" ];
   system.activationScripts.setupUserHomes.text = ''
-    ${builtins.concatStringsSep "\n" (pkgs.lib.mapAttrsToList (userName: userInfo: ''
+    ${builtins.concatStringsSep "\n" (pkgs.lib.mapAttrsToList (userName: _: ''
       declare hmConfigDir="/home/${userName}/.config/home-manager"
 
       if [ ! -f "$hmConfigDir/flake.nix" ]
       then
           ${pkgs.coreutils}/bin/mkdir -p "$hmConfigDir"
-          ${pkgs.gnused}/bin/sed \
-              -e 's|@USERNAME@|${userName}|g' \
-              -e 's|@LAYOUT@|${userInfo.layout}|g' \
-              -e 's|@NIXPKGS_REV@|${inputs.nixpkgs.rev}|g' \
-              ${./users/templates/home-flake.nix} > "$hmConfigDir/flake.nix"
+          # Mode 644: the copy from the store would be read-only for its owner
+          ${pkgs.coreutils}/bin/install -m 644 ${homeFlakes.${userName}} "$hmConfigDir/flake.nix"
           ${pkgs.coreutils}/bin/chown -R ${userName}:users "/home/${userName}/.config"
       fi
     '') usersConfigs)}

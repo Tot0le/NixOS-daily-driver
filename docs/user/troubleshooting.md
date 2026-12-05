@@ -33,7 +33,7 @@ Going back to an earlier state of the repository in `/etc/nixos`, with Git: [dev
 
 ### Home Manager
 
-- **`xdg.configFile."<path>".source` has conflicting definition values.** The same file is set in two places, for example in your personal additions and by your layout. Keep it in one place only.
+- **`xdg.configFile."<path>".source` has conflicting definition values.** The same file is set in two places, for example in your personal additions and by one of your features. Keep it in one place only.
 - **A setting changed in `programs.serpantinum.settings` does nothing.** Serpantinum's `settings.json` is only written when it does not exist yet. Change the setting in Serpantinum's own settings window, or delete the file so that your value is written again.
 - **An error bar appears for a few seconds while a change is applied.** Probably Hyprland reloading while its files are being replaced. `hyprctl configerrors` must print nothing afterwards.
 

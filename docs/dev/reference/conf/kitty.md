@@ -8,7 +8,7 @@ The configuration of the kitty terminal and its four colour themes (the Catppucc
 
 ## Why it exists
 
-Every account whose layout imports `users/features/kitty-terminal.nix` gets the same terminal. The files do not state a reason for being kept as plain kitty files.
+Every account whose flake lists `users/features/kitty-terminal.nix` gets the same terminal. The files do not state a reason for being kept as plain kitty files.
 
 ## What it reads and what it produces
 

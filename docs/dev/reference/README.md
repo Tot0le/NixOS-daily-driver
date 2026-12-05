@@ -5,9 +5,8 @@ produces, who depends on it, how to change it safely, known traps. Written
 strictly from reading each file — anything uncertain goes to
 [status](../status.md), not into the page.
 
-`users/layouts/` and `users/features/` are the exception: their design is
-being reworked (see [maintainer notes](../maintainer-notes.md)), so each gets
-a short stub instead of a page per file.
+`users/layouts/` and `users/features/` have one folder page each instead of
+a page per file: the files are many, short and alike.
 
 Pages land in batches; unchecked items below don't exist yet.
 
@@ -49,7 +48,11 @@ Pages land in batches; unchecked items below don't exist yet.
 - [x] `home-flake.nix` → [`users/templates/home-flake.nix.md`](users/templates/home-flake.nix.md)
 - [x] `hypr-local.lua` → [`users/templates/hypr-local.lua.md`](users/templates/hypr-local.lua.md)
 
-## `users/layouts/`, `users/features/` (stubs only — see exception above)
+## `users/`
+
+- [x] `render.nix` → [`users/render.nix.md`](users/render.nix.md)
+
+## `users/layouts/`, `users/features/` (folder pages — see above)
 
 - [x] [`users/layouts/README.md`](users/layouts/README.md)
 - [x] [`users/features/README.md`](users/features/README.md)

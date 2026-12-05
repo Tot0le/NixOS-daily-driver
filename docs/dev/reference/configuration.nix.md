@@ -1,6 +1,6 @@
 # `configuration.nix`
 
-*Back to the [reference index](README.md). Written from reading `configuration.nix` and the files it imports or reads: `modules/users.nix`, `modules/docker.nix`, `modules/keyd.nix`, `users/templates/home-flake.nix`.*
+*Back to the [reference index](README.md). Written from reading `configuration.nix` and the files it imports or reads: `modules/users.nix`, `modules/docker.nix`, `modules/keyd.nix`, `users/templates/home-flake.nix`, `users/render.nix`, `users/layouts/*.nix`.*
 
 ## What it is for
 
@@ -14,7 +14,7 @@ Everything that is true of **every** machine built from this repository: desktop
 
 - **The machine's account list**, `config.my.users`, an option defined by [`modules/users.nix`](../../../modules/users.nix) and filled by `hosts/<name>/users.nix`. Each account has `fullName`, `isAdmin` and `layout`.
 - **`inputs`**, passed by `flake.nix`, only for `inputs.nixpkgs.rev`.
-- **`users/templates/home-flake.nix`**, copied into each account's home (see below).
+- **`users/templates/home-flake.nix`** and **`users/layouts/<layout>.nix`**, turned into each account's flake by [`users/render.nix`](users/render.nix.md) (see below).
 
 ## What it produces
 
@@ -32,11 +32,13 @@ Everything that is true of **every** machine built from this repository: desktop
 - Keyring: the GNOME keyring is unlocked at a text-console login (`security.pam.services.login.enableGnomeKeyring`).
 - Nix itself: `nix-command` and `flakes` enabled; a weekly garbage collection that deletes versions older than 14 days; `auto-optimise-store` on.
 
+**Layout checks.** For each account of the machine, `assertions` stop the build, with a message naming the account, when its layout file does not exist, is not an attribute set with `features` and `packages` (a layout still written as a module), does not list `base`, names a feature with no file in `users/features/`, or names a package that is not an attribute of the system's nixpkgs (`lib.hasAttrByPath` on the name split at dots). A layout no account uses is not checked. A layout is otherwise only read when an account is created, so a mistake would surface at someone's first login.
+
 **System users.** One normal user per account, with the description taken from `fullName`, in the `networkmanager` group, plus `wheel` only when `isAdmin` is true.
 
 **The first-terminal hook (`environment.interactiveShellInit`).** In an interactive shell, if `~/.config/home-manager/flake.nix` exists, `home-manager` is not yet on the `PATH` and `HM_IS_INSTALLING` is not set, it runs `nix run github:nix-community/home-manager/release-26.05 -- switch --flake ~/.config/home-manager -b bak`, then asks the user to reopen the terminal. This is how an account gets its personal environment the first time it opens a terminal ([first login](../../user/first-login.md)).
 
-**The activation script `setupUserHomes`.** It runs after the `users` activation step, so the accounts and homes exist. For each account whose `~/.config/home-manager/flake.nix` is missing, it creates the directory, writes the template with `@USERNAME@`, `@LAYOUT@` and `@NIXPKGS_REV@` replaced (by the account name, its layout and the revision of the system's nixpkgs), and gives `~/.config` to the account. An existing file is never touched, so the file belongs to the user after the first time and changing `layout` in `users.nix` later has no effect on it ([add an account](../../user/add-account.md#changing-an-account-later)).
+**The activation script `setupUserHomes`.** It runs after the `users` activation step, so the accounts and homes exist. For each account whose `~/.config/home-manager/flake.nix` is missing, it creates the directory, copies that account's flake into it with mode 644 (the copy in the store is read-only), and gives `~/.config` to the account. The flake is rendered at build time, in the `let` block, by `users/render.nix` from the template, the account name, the revision of the system's nixpkgs and the account's layout; it appears in the system closure as `home-flake-<name>.nix`. An existing file is never touched, so the file belongs to the user after the first time and changing `layout` in `users.nix` later has no effect on it ([add an account](../../user/add-account.md#changing-an-account-later)).
 
 ## Who depends on it
 

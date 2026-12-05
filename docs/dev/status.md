@@ -42,10 +42,16 @@ On the maintainer's machine, 5 December 2026:
 
 - Going back after a failed Serpantinum update: once the build had failed, `nix flake lock --override-input serpantinum` to the previous revision restored the whole lock (Serpantinum, its own nixpkgs, its wallpapers input, and the removal of `ski`), and `home-manager build` passed again. This is the way back described in [updating](../user/updating.md#update-serpantinum).
 
+On the maintainer's machine, 5 December 2026, in a separate working tree:
+
+- The layout checks of `configuration.nix`: a layout naming an unknown feature or an unknown package, a layout without `base`, a layout still written as a module, and a layout file that does not exist each stopped the evaluation with its own message.
+
 ## Not verified
 
 - The current `install.sh` (`nixos-rebuild boot`, reboot offer, warnings), reading the boot loader settings from `/etc/nixos.orig/configuration.nix` (the virtual machine fell back to systemd-boot), `add_user.sh`, and a second account.
 - A new account's flake being pinned to the system's nixpkgs revision: only evaluated, not run on a created account.
+- A package name that nixpkgs keeps as an alias of a removed package passes the layout check (`lib.hasAttrByPath` only sees that the name exists) and would only fail at the account's first `home-manager switch`. Read from the code, not tried (5 December 2026).
+- A new account's flake written from its layout's lists (5 December 2026): the flake `configuration.nix` renders was built with `home-manager` from a copy, and gave the same environment as the former layouts (same packages in another order; only the corrected wallpaper tutorial differs). The activation script copying it into a real account's home has not run.
 - Hyprland on a freshly created account. The virtual machine test only validated GNOME, and Hyprland does not start in a virtual machine (see [troubleshooting](../user/troubleshooting.md#hyprland-serpantinum-and-shortcuts)). It is to be tried on the maintainer's machine with a test account, activated with `nixos-rebuild test` so a throwaway account does not become the default generation.
 - Whether the time zone, locale and keyboard that `install.sh` captures from the running installer session actually match it once written into `hosts/<machine>/default.nix` (see [install](../user/install.md#3-review-what-is-shared-by-every-machine)).
 - A virtual-machine account that the configuration no longer declares was still offered by the login screen. Not investigated.
@@ -58,7 +64,7 @@ On the maintainer's machine, 5 December 2026:
 - Adding a package from nixpkgs or an external flake to a user flake, as described in [add software](../user/add-software.md). The examples follow from the structure of `users/templates/home-flake.nix` and were not run. That the switch records a new input in `flake.lock` by itself is also not checked.
 - The installation sequence on real hardware.
 - Installing over a machine that already had its own NixOS configuration. What `install.sh` keeps from `/etc/nixos.orig/configuration.nix` (single-line, uncommented `boot.loader` settings and the first `system.stateVersion`) and what it does when that file is missing (the running release recorded as `system.stateVersion`, systemd-boot on UEFI, a stop on legacy BIOS) comes from reading the script, not from a run. See [install](../user/install.md#requirements).
-- Choosing the Hyprland session with an account whose layout does not import `hyprland-custom.nix`, and what Hyprland shows then. No way is known to hide the session entry for some accounts only.
+- Choosing the Hyprland session with an account whose flake does not list `hyprland-custom.nix`, and what Hyprland shows then. No way is known to hide the session entry for some accounts only.
 - `home-manager build --flake . --override-input serpantinum <path>` (see [CONTRIBUTING](../../CONTRIBUTING.md#serpantinum)).
 - What the `modules/` files do when they run, which the reference pages do not claim: for `modules/keyd.nix`, what `ids = [ "*" ]`, `overload(navigation, capslock)` and the `navigation` section do, for which keyboards and under which session; for `modules/monitoring.nix`, when `init-gnome-monitoring` runs, what the Argos extension and the script show, in particular under Hyprland, whether `thermal_zone0` is the CPU sensor on the maintainer's machine, and what `rm -f "$argosDir"/*` leaves behind; for `modules/cooling.nix`, whether the sudo rule that names the `nbfc` binary alone covers every argument, and what `fan_control.sh` does at runtime; for `modules/docker.nix`, what membership of the `docker` group allows (the known gap above says it is equivalent to root: general knowledge, not read from a file); and the whole of `modules/corsair.nix` and `modules/virtualization.nix`, which no host imports.
 - Read from the scripts and the files, not run (found on 5 December 2026): that a `hosts/.new.*` directory left behind by `install.sh` would be evaluated by `flake.nix` as a machine; what `xhci-fix` does on a board whose USB controller sits at another PCI address; what `hardware-configuration.nix` and `efiSysMountPoint` do when they disagree.
@@ -75,7 +81,9 @@ On the maintainer's machine, 5 December 2026:
 
 ## Known gaps
 
-- **No per-user opt-out** of what a layout installs, and several things are system-wide: Steam, Lunar Client, LibreOffice, Flatpak, TCP port 25565, and the `docker` group for every account (equivalent to root). The chosen design is in the [maintainer notes](maintainer-notes.md); it is not implemented. To change an existing account's layout, edit its user flake ([add an account](../user/add-account.md)).
+- **Some things are system-wide**, with no per-account opt-out: Steam, Lunar Client, LibreOffice, Flatpak, TCP port 25565, and the `docker` group for every account (equivalent to root). What an account's flake lists, on the other hand, it can drop line by line ([add software](../user/add-software.md)).
+- **A feature added to a layout later does not reach existing accounts** (5 December 2026, by design): the layout is only read when an account is created, so each existing account adds the line to its own flake.
+- **`users/features/curseforge.nix` is in no layout** (5 December 2026): the feature is unfinished. An account can still add its line.
 - **Activating from the desktop can freeze it.** On a virtual machine a `switch` from inside the GNOME session ended on a black screen ([troubleshooting](troubleshooting.md#system)). Cause not established.
 - **Fan control.** No host imports `modules/cooling.nix` at the moment. Two fan shortcuts (`fanMinus10`, `fanPlus10`) are still bound for GNOME for every account by `users/features/base.nix`, the six others for the accounts that have `users/features/fan-shortcuts.nix`, and none under Hyprland; they call `fan_control.sh` from `modules/cooling.nix`, and what that script does at runtime was not checked.
 - **Three optional modules are imported by no host.** `modules/cooling.nix`, `modules/corsair.nix` and `modules/virtualization.nix` are meant to be imported from a host's `default.nix` by a machine that needs them (the comment in `configuration.nix` now says so). `hosts/nixos/default.nix` imports only its hardware file and `users.nix`, and no `.nix` file of the repository references them (found on 5 December 2026, reading the files).

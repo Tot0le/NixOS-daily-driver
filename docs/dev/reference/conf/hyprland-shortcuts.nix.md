@@ -24,7 +24,7 @@ Four active entries today: `SUPER + Q` moved to `SUPER + X` (comment: `hl.dsp.wi
 
 Three build assertions use it: two shortcuts on the same key; a key listed here that upstream no longer binds; and a shortcut moved onto a key upstream already uses without that key being moved or disabled too.
 
-Only accounts whose layout imports `hyprland-custom.nix` are affected: today, `all-Feature`.
+Only accounts whose flake lists `hyprland-custom.nix` are affected: those created with the `all-Feature` layout, unless they removed the line, and any account that added it.
 
 ## How to change it safely
 

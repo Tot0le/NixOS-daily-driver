@@ -6,7 +6,7 @@ Your account does not pick up changes by itself: it keeps exactly the versions i
 
 ## Apply a change made in this repository
 
-When the administrator changes the shared configuration in `/etc/nixos`, for example a layout or the shortcut list, your account sees nothing until you run:
+When the administrator changes the shared configuration in `/etc/nixos`, for example a feature or the shortcut list, your account sees nothing until you run:
 
 ```bash
 cd ~/.config/home-manager

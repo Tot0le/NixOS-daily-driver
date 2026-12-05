@@ -6,11 +6,11 @@ Under Hyprland, the shortcuts you start with are Serpantinum's own. On top of th
 
 | You want to | Edit | Applies to | Then |
 | --- | --- | --- | --- |
-| Move or disable a Serpantinum shortcut | `conf/hyprland-shortcuts.nix` | every user whose layout imports `hyprland-custom.nix` | apply the change ([updating](updating.md#apply-a-change-made-in-this-repository)), then `hyprctl reload` |
+| Move or disable a Serpantinum shortcut | `conf/hyprland-shortcuts.nix` | every user whose flake lists `hyprland-custom.nix` | apply the change ([updating](updating.md#apply-a-change-made-in-this-repository)), then `hyprctl reload` |
 | Change an application shortcut that GNOME shows too | `conf/shortcuts.list.nix` | every account that has the feature bringing it, under GNOME and Hyprland | apply the change, then `hyprctl reload` |
 | Add, move or disable a shortcut for one user only | `~/.config/hypr/local.lua` | that user | `hyprctl reload` |
 
-In that table, "every user whose layout imports `hyprland-custom.nix`" means every account created with the `all-Feature` layout. For a change that only concerns you, go straight to [personal shortcuts](#personal-shortcuts-locallua).
+In that table, "every user whose flake lists `hyprland-custom.nix`" means every account created with the `all-Feature` layout that kept that line, plus any account that added it ([GNOME or Hyprland](desktop.md)). For a change that only concerns you, go straight to [personal shortcuts](#personal-shortcuts-locallua).
 
 ## Move or disable a Serpantinum shortcut
 

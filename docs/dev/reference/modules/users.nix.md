@@ -16,7 +16,7 @@ It reads nothing. It produces `options.my.users`, typed as a set of accounts (`a
 
 - `fullName`: a string, no default.
 - `isAdmin`: a boolean, default `false`.
-- `layout`: a string, default `"simple"`. The type does not check that a file `users/layouts/<layout>.nix` exists.
+- `layout`: a string, default `"simple"`, the name of a file in `users/layouts/`. The type does not check that the file exists; `configuration.nix` does, with an assertion.
 
 ## Who depends on it
 
@@ -28,5 +28,5 @@ A new field has no effect until something reads it: `configuration.nix` today re
 
 ## Known traps
 
-- The type is a plain string: nothing here checks that a layout of that name exists under `users/layouts/`.
+- The type is a plain string: the check that a layout of that name exists is in [`configuration.nix`](../configuration.nix.md), not here.
 - The default layout is `simple` here, while `install.sh` proposes `all-Feature` for the first account and `add_user.sh` proposes `simple`.

@@ -18,8 +18,8 @@ flake.nix, flake.lock    system flake (input: nixpkgs 26.05); discovers one host
 configuration.nix        services, GNOME, the Hyprland session entry, shared by every host
 hosts/<host>/            one machine: hardware, accounts (the my.users option), boot loader, locale
 modules/                 system modules (cooling, corsair, docker, keyd, monitoring, users, virtualization)
-users/layouts/           what each kind of account gets
-users/features/          building blocks the layouts import
+users/layouts/           what a new account starts with
+users/features/          building blocks an account's flake lists
 users/templates/         files copied once into a new user's home
 conf/                    shortcut catalog, Hyprland shortcut remaps, application settings
 scripts/                 helper commands installed for users

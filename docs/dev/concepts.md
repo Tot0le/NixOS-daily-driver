@@ -26,13 +26,14 @@ One rule explains several oddities in these pages: **a flake that lives in a Git
             |
             `-- home-manager switch --------> that user's home    (no sudo)
                   |-- packages, dotfiles, zsh, kitty, ...
-                  `-- if the layout imports hyprland-custom.nix:
+                  `-- if the flake lists hyprland-custom.nix:
                         Serpantinum and ~/.config/hypr/
 ```
 
 | What changed | Who is affected | How it is applied |
 | --- | --- | --- |
-| A layout, a feature or a catalog file in `/etc/nixos` | Each user, separately | The user, in their own flake: [updating](../user/updating.md#apply-a-change-made-in-this-repository) |
+| A feature or a catalog file in `/etc/nixos` | Each user whose flake lists that feature, separately | The user, in their own flake: [updating](../user/updating.md#apply-a-change-made-in-this-repository) |
+| A layout | Only accounts created afterwards | Nothing to apply: an existing account adds the line itself ([add software](../user/add-software.md)) |
 | `configuration.nix` or `flake.nix` | The whole system | An administrator: [maintenance](maintenance.md#build-and-activate-the-system) |
 | The Serpantinum version | One user, through their own pin | The user: [updating](../user/updating.md#update-serpantinum) |
 | `~/.config/hypr/local.lua` | That user's Hyprland | `hyprctl reload`: [shortcuts](../user/shortcuts.md#personal-shortcuts-locallua) |
@@ -48,7 +49,7 @@ One rule explains several oddities in these pages: **a flake that lives in a Git
 
 **User flake.** Home Manager is *not* a NixOS module here, on purpose: with that design a user could edit their configuration but could not apply it without `sudo`. Instead each user owns a small flake:
 
-- It is created **once**, at system activation, by `system.activationScripts.setupUserHomes` in `configuration.nix`, from `users/templates/home-flake.nix` (the placeholders `@USERNAME@` and `@LAYOUT@` are filled in). After that the file belongs to the user and is never overwritten. Anything personal goes below the line `Personal additions go below this line`.
+- It is created **once**, at system activation, by `system.activationScripts.setupUserHomes` in `configuration.nix`, from `users/templates/home-flake.nix`, whose placeholders `users/render.nix` fills with the account name, the system's nixpkgs revision and the lines of the account's layout (see [layouts and features](#layouts-and-features)). After that the file belongs to the user and is never overwritten. Anything personal goes below the line `Personal additions go below this line`.
 - Its inputs are `nixpkgs`, `home-manager` (following `nixpkgs` to avoid a second copy), `serpantinum`, and **`daily-driver`**.
 - `daily-driver` is this repository as checked out in `/etc/nixos`, declared as `path:/etc/nixos` with `flake = false`: it is read as a plain source tree, not as a flake. `path:` is used instead of `git+file:`; why that choice was made, and what is still unchecked about it, is in [status](status.md#not-verified). The name is historical and misleading.
 - The user's `flake.lock` pins the contents of `/etc/nixos`, so **a change in the repository reaches a user only after `nix flake update daily-driver`**. The snapshot includes uncommitted changes. That command moves only the `daily-driver` pin: `nixpkgs`, `home-manager` and `serpantinum` stay locked where they were. Because `daily-driver` is a `path:` input, the lock records a content hash of the whole directory, not a revision: once anything in `/etc/nixos` changes on disk, building or activating the user flake fails with `NAR hash mismatch in input 'path:/etc/nixos'` until that command runs, while the command itself is unaffected, since updating the pin is exactly what makes it match again.
@@ -77,13 +78,13 @@ Only `hosts/nixos`, the maintainer's machine, is versioned. On any other machine
 Everything a user can have lives in this repository, under `users/`:
 
 - `users/features/*.nix`: Home Manager modules, one concern each: `base` (required by every account), `git`, `gnome-custom`, `kitty-terminal`, `zsh-shell`, `hyprland-custom`, `kathara`, `curseforge`, one small feature per script (`pick-color`, `git-token`, `setup-db`, `setup-php`, `setup-java`, `setup-minecraft-server`) and `fan-shortcuts`. Each feature brings the shortcuts that call its own commands.
-- `users/layouts/*.nix`: bundles of features. `all-Feature.nix` imports everything, `simple.nix` the basics.
+- `users/layouts/*.nix`: starting lists, not modules: a list of features and a list of nixpkgs package names. `all-Feature.nix` names every feature but `curseforge` and eleven packages, `simple.nix` only `base`.
 - `users/templates/`: files copied once, not modules: the skeleton of the user flake (`home-flake.nix`) and the starting point of a user's Hyprland overrides (`hypr-local.lua`).
-- Each account is declared in `hosts/<host>/users.nix` (the `my.users` option) and mapped to a layout there, which is also what fills `@LAYOUT@`; `configuration.nix` only reads it, as `usersConfigs`.
+- Each account is declared in `hosts/<host>/users.nix` (the `my.users` option) and mapped to a layout there; `configuration.nix` reads it, as `usersConfigs`, and checks at every build that each layout names features and packages that exist.
 
-A feature only exists for a user if their layout imports it. In particular **only layouts that import `hyprland-custom.nix` get the Hyprland configuration and Serpantinum**. Home Manager's own Hyprland module is not used. The Hyprland *session* is registered at system level (`programs.hyprland.enable`, which also provides polkit and portals), so it appears in the GDM login screen for every account.
+A new account's flake gets **one line per feature** and **one name per package** from its layout, written once by `users/render.nix`. From then on the account's own flake is what counts: a feature exists for a user only if their flake lists it, and deleting a line drops that feature or package. In particular **only accounts whose flake lists `hyprland-custom.nix` get the Hyprland configuration and Serpantinum**. Home Manager's own Hyprland module is not used. The Hyprland *session* is registered at system level (`programs.hyprland.enable`, which also provides polkit and portals), so it appears in the GDM login screen for every account.
 
-Modules only add up: a user cannot remove something a layout already installs without editing that layout.
+This is why each feature is its own line rather than part of a bundle: Nix modules only add up, and a module imported by another cannot be removed. The cost is that a feature added to a layout later does not reach existing accounts; each adds the line itself. `base` is required: other features need the option `my.shortcuts` it declares.
 
 ## The desktop shell
 
@@ -125,7 +126,7 @@ Some settings are deliberately not managed by Nix, because an application rewrit
 - `~/.config/serpantinum/settings.json`: written by the Home Manager module **only if it does not exist yet**. Changing `programs.serpantinum.settings` later has no effect while the file exists; use the application's settings window, or delete the file to apply the Nix values again.
 - `~/.config/hypr/local.lua`: a user's own Hyprland overrides, never overwritten.
 - `~/.config/shortcuts-override.json`: GNOME shortcut changes made in the GNOME settings (see [shortcuts](../user/shortcuts.md#the-gnome-side)).
-- `~/.config/git/identity`: the Git name and e-mail, for accounts whose layout is `all-Feature`. The repository contains no identity; `user.useConfigOnly = true` makes Git refuse to commit without one instead of guessing.
+- `~/.config/git/identity`: the Git name and e-mail, for accounts whose flake lists `users/features/git.nix`. The repository contains no identity; `user.useConfigOnly = true` makes Git refuse to commit without one instead of guessing.
 - `hardware-configuration.nix`: machine-specific, generated once by `nixos-generate-config`, then committed like any other file under `hosts/<host>/`. It is not listed in `.gitignore`, which only excludes the `result` link left by a build.
 
 What is verified and what is not: [status](status.md).

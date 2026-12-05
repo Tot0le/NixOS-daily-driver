@@ -1,7 +1,43 @@
 # `users/features/`
 
-*Back to the [reference index](../../README.md). A stub, not a per-file page.*
+*Back to the [reference index](../../README.md). Folder page for the Home Manager modules in `users/features/`. Written from reading each file.*
 
-This folder holds the Home Manager modules, one concern each: `base.nix` (required: state version and GNOME shortcut bridge), `git.nix`, `gnome-custom.nix`, `kitty-terminal.nix`, `zsh-shell.nix`, `hyprland-custom.nix`, `kathara.nix`, `curseforge.nix`, one file per script (`pick-color.nix`, `git-token.nix`, `setup-db.nix`, `setup-php.nix`, `setup-java.nix`, `setup-minecraft-server.nix`) and `fan-shortcuts.nix` at the time of writing. Each feature adds its own shortcuts to the option `my.shortcuts` declared in `base.nix` ([`conf/shortcuts.list.nix`](../../conf/shortcuts.list.nix.md)). They have no page of their own on purpose: the way features are chosen is going to change (the per-user opt-out, item 3 of the [maintainer notes](../../../maintainer-notes.md), design decided and not written), so no page is written for them for now.
+## What it is for
 
-What is documented today is in [concepts](../../../concepts.md#layouts-and-features) and, for the files in `conf/` that features install, in the pages of [`conf/kitty/`](../../conf/kitty.md) and [`conf/fastfetch/`](../../conf/fastfetch.md).
+Each file is a Home Manager module with one concern. An account has a feature when its own flake lists the file, one line per feature, written from its [layout](../layouts/README.md) when the account was created ([`users/render.nix`](../render.nix.md)).
+
+## Why it exists
+
+One file per concern is what lets an account drop a feature: Nix cannot un-import a module, so the account's flake has to import each one itself. Shortcuts follow the same rule: a feature adds to `my.shortcuts` only the catalog entries that call its own commands, so that dropping it does not leave a shortcut that calls nothing.
+
+## What it reads and what it produces
+
+| File | What it adds |
+| --- | --- |
+| `base.nix` | Required by every account. `home.stateVersion`; the option `my.shortcuts` with `commonApps`, `fanMinus10` and `fanPlus10`; the GNOME shortcut bridge ([`conf/shortcuts.list.nix`](../../conf/shortcuts.list.nix.md)). |
+| `git.nix` | Git with the identity read from `~/.config/git/identity` and `user.useConfigOnly`; `micro` as Git's editor and as `EDITOR`/`VISUAL`; `GIT_ASKPASS` and `SSH_ASKPASS` set empty. |
+| `gnome-custom.nix` | GNOME theme, extensions, wallpaper and the wallpaper tutorial in `~/Pictures`, with the options `my.gnome.wallpaper`, `my.gnome.desktopIcons` and `my.gnome.taskbar` ([`conf/theme/`](../../conf/theme.md)). |
+| `kitty-terminal.nix` | kitty and fastfetch with their files ([`conf/kitty/`](../../conf/kitty.md), [`conf/fastfetch/`](../../conf/fastfetch.md)); the `terminal` shortcut. |
+| `zsh-shell.nix` | zsh with oh-my-zsh, Starship and `toggle_prompt`; the `togglePrompt` shortcut. |
+| `hyprland-custom.nix` | Serpantinum and the Hyprland configuration ([concepts](../../../concepts.md#the-desktop-shell)). |
+| `kathara.nix` | Kathará, built from PyPI. |
+| `curseforge.nix` | CurseForge as an AppImage. No layout lists it. |
+| `pick-color.nix` | `pick_color.sh` and the `picker` shortcut ([page](../../scripts/pick_color.sh.md)). |
+| `git-token.nix` | `copyGitToken` ([page](../../scripts/copy_git_token.sh.md)). |
+| `setup-db.nix`, `setup-php.nix`, `setup-java.nix`, `setup-minecraft-server.nix` | One `setup-*` command each ([`scripts/setup_db.sh`](../../scripts/setup_db.sh.md) and its neighbours). |
+| `fan-shortcuts.nix` | The six `fans` shortcuts `base.nix` leaves out. |
+
+## Who depends on it
+
+Each account's `~/.config/home-manager/flake.nix`, through the `daily-driver` input. `configuration.nix` checks that every feature named by a layout an account of the machine uses has a file here.
+
+## How to change it safely
+
+- A new feature is a new file here; it reaches an account once that account adds its line and runs `nix flake update daily-driver` ([updating](../../../../user/updating.md#apply-a-change-made-in-this-repository)).
+- Renaming or deleting a file breaks every account that lists it, until the account removes the line.
+- A feature that sets `my.shortcuts` needs `base.nix`: without it, the evaluation stops because the option is not declared.
+
+## Known traps
+
+- The same shortcut name may be defined only once: within a group the option type refuses a second definition, and across groups an assertion in `base.nix` stops the build.
+- `hyprland-custom.nix` binds every group of `my.shortcuts` except `fans`, so a new group would be bound under Hyprland as well.
