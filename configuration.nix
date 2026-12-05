@@ -21,8 +21,9 @@ in
   imports = [
     ./modules/users.nix
 
-    # System-level modules shared by every machine. Machine-specific ones
-    # (cooling, corsair, virtualization) are imported by hosts/<host>/default.nix.
+    # System-level modules shared by every machine. The optional ones (cooling,
+    # corsair, virtualization) are imported from hosts/<host>/default.nix by a
+    # machine that needs them; no host imports them at the moment.
     ./modules/monitoring.nix
     ./modules/docker.nix
     ./modules/keyd.nix

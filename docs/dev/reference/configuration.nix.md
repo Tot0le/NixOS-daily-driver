@@ -20,7 +20,7 @@ Everything that is true of **every** machine built from this repository: desktop
 
 **Module arguments.** `_module.args` gives every other module two values: `usersConfigs` (the account set) and `userList` (the account names). `modules/docker.nix` uses `userList` to put every account in the `docker` group, which is equivalent to root access ([known gaps](../status.md#known-gaps)).
 
-**Imports.** `modules/users.nix`, `modules/monitoring.nix`, `modules/docker.nix`, `modules/keyd.nix`. The comment above them says the machine-specific modules (cooling, corsair, virtualization) are imported by `hosts/<host>/default.nix`; that is not what `hosts/nixos/default.nix` does today, see below.
+**Imports.** `modules/users.nix`, `modules/monitoring.nix`, `modules/docker.nix`, `modules/keyd.nix`. The comment above them says the optional modules (cooling, corsair, virtualization) are imported from a host's `default.nix` by a machine that needs them, and that no host imports them at the moment, which is what `hosts/nixos/default.nix` does today.
 
 **System settings**, grouped by purpose:
 
@@ -51,7 +51,7 @@ Every machine, through `flake.nix`. [`install.sh`](install.sh.md) and [`add_user
 
 ## Known traps
 
-- **The imports comment and the host disagree.** The comment says cooling, corsair and virtualization are imported by `hosts/<host>/default.nix`. `hosts/nixos/default.nix` imports only its hardware file and `users.nix`, and nothing else in the repository imports those three modules. Noted in [status](../status.md#known-gaps).
+- **Three modules are imported by nobody.** `modules/cooling.nix`, `modules/corsair.nix` and `modules/virtualization.nix` exist for machines that need them, but `hosts/nixos/default.nix` imports only its hardware file and `users.nix`, and nothing else in the repository imports them. Noted in [status](../status.md#known-gaps).
 - **`release-26.05` appears twice**, here (the first-terminal hook) and in `users/templates/home-flake.nix` (the `home-manager` input). Moving to a newer release needs both.
 - **The hook only runs once `flake.nix` exists in the home folder**, which the activation script creates. An account created with `useradd` but not declared in `users.nix` gets no flake.
 - **Accounts are the whole list.** `users.users` is built from `config.my.users` alone, and an account that exists on the machine without being declared gets neither a flake nor the groups set here. `install.sh` warns that NixOS "normally removes" such an account; whether that happens was not checked, and one account no longer declared was still offered by a login screen ([status](../status.md#not-verified)).
