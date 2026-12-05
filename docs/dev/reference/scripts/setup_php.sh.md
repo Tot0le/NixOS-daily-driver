@@ -25,4 +25,4 @@ The template path is absolute, `/etc/nixos/templates/...`. A change here reaches
 ## Known traps
 
 - It always opens `nano` and runs `nix-shell`, even when `shell.nix` already existed.
-- No `.nix` file of the repository installs `nano` ([status](../../status.md#known-gaps)).
+- No `.nix` file of the repository installs `nano`; the script relies on a NixOS default ([status](../../status.md#known-gaps)).
