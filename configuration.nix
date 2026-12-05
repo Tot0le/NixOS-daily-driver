@@ -177,22 +177,53 @@ in
 
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
 
+  # The first terminal shows what the account's flake will install and waits:
+  # Enter alone installs, anything else typed does not, and Ctrl+C leaves time
+  # to edit the file first. Tested in a pty with bash 5.3: trapping INT would
+  # not end `read` (the next line typed became the answer and installed
+  # anyway), so Ctrl+C is left to abort the start-up files, and what to do next
+  # is said before the question.
   environment.interactiveShellInit = ''
-    if [ -f "$HOME/.config/home-manager/flake.nix" ] && ! command -v home-manager &> /dev/null && [ -z "$HM_IS_INSTALLING" ]
+    # -t 0: without a terminal nobody can answer, so nothing is printed or set.
+    # -O: a root shell that kept the user's HOME must not install into it.
+    if [ -t 0 ] && [ -O "$HOME/.config/home-manager/flake.nix" ] && ! command -v home-manager &> /dev/null && [ -z "$HM_IS_INSTALLING" ]
     then
+        # Set before asking, so that a shell started from this one does not ask again
         export HM_IS_INSTALLING=1
-        echo "🚀 Initializing personal workspace environment..."
-
-        if nix run github:nix-community/home-manager/release-26.05 -- switch --flake "$HOME/.config/home-manager" -b bak
+        echo "🚀 Your personal environment is not installed yet. What it will contain is listed in"
+        echo "   $HOME/.config/home-manager/flake.nix"
+        echo "   one line per feature and one name per application."
+        echo "   To leave something out: press Ctrl+C, delete its line (keep base.nix) with"
+        echo "   micro ~/.config/home-manager/flake.nix, then open a new terminal."
+        echo ""
+        # A variable rather than $REPLY, unset afterwards, so the answer does not
+        # stay in the user's shell; only an empty line installs, so that text
+        # typed ahead of the question is not taken as a yes
+        if read -r -p "Press Enter to install now, or Ctrl+C to edit the file first. " hmFirstAnswer
         then
-            echo ""
-            echo "✅ Workspace ready. Tools and shortcuts deployed."
-            echo "🔄 Please close and reopen this terminal to activate Zsh."
+            if [ -z "$hmFirstAnswer" ]
+            then
+                echo "Installing (a few minutes, needs the network)..."
+                if nix run github:nix-community/home-manager/release-26.05 -- switch --flake "$HOME/.config/home-manager" -b bak
+                then
+                    echo ""
+                    echo "✅ Workspace ready. Tools and shortcuts deployed."
+                    echo "🔄 Please close and reopen this terminal to activate Zsh."
+                else
+                    echo ""
+                    echo "❌ ERROR: Installation failed!"
+                    echo "Please fix the configuration errors above, then open a new terminal to try again."
+                fi
+            else
+                echo "Not installed: only Enter alone installs. Open a new terminal to be asked again."
+            fi
         else
+            # Ctrl+D ends input without Ctrl+C's abort, so this branch can say why
+            # nothing happened
             echo ""
-            echo "❌ ERROR: Installation failed!"
-            echo "Please fix the configuration errors above, then open a new terminal to try again."
+            echo "Not installed. Open a new terminal when you are ready."
         fi
+        unset hmFirstAnswer
     fi
   '';
 
