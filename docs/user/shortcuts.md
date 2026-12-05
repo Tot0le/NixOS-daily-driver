@@ -7,7 +7,7 @@ Under Hyprland, the shortcuts you start with are Serpantinum's own. On top of th
 | You want to | Edit | Applies to | Then |
 | --- | --- | --- | --- |
 | Move or disable a Serpantinum shortcut | `conf/hyprland-shortcuts.nix` | every user whose layout imports `hyprland-custom.nix` | apply the change ([updating](updating.md#apply-a-change-made-in-this-repository)), then `hyprctl reload` |
-| Add or change an application shortcut that GNOME shows too | `conf/shortcuts.list.nix` | GNOME and Hyprland | apply the change, then `hyprctl reload` |
+| Change an application shortcut that GNOME shows too | `conf/shortcuts.list.nix` | every account that has the feature bringing it, under GNOME and Hyprland | apply the change, then `hyprctl reload` |
 | Add, move or disable a shortcut for one user only | `~/.config/hypr/local.lua` | that user | `hyprctl reload` |
 
 In that table, "every user whose layout imports `hyprland-custom.nix`" means every account created with the `all-Feature` layout. For a change that only concerns you, go straight to [personal shortcuts](#personal-shortcuts-locallua).
@@ -35,11 +35,13 @@ This list is not updated by itself when Serpantinum is. A shortcut that a new ve
 
 ## Application shortcuts: the catalog
 
-*This changes the shortcut for every account, under GNOME and under Hyprland.*
+*This changes the shortcut for every account that has it, under GNOME and under Hyprland.*
 
 `conf/shortcuts.list.nix` lists shortcuts that open applications, in groups (`commonApps`, `terminalTools`, `graphicTools`, `fans`). Each entry reads `name = [ "Display name" "command" "binding" ]`. The binding is written the way GNOME writes it: `<Super>f`, `<Ctrl><Shift>o`, and `, XF86AudioStop` (a comma and a space first) for a key used without any modifier.
 
 GNOME reads each entry when you log in; under Hyprland, an entry replaces any Serpantinum shortcut on the same key. Two kinds of entry only work under GNOME: the volume and media keys, which keep Serpantinum's own behaviour under Hyprland, and the `fans` group. How an entry is turned into a Hyprland shortcut: [how this works](../dev/concepts.md#the-desktop-shell).
+
+An account only gets the entries its features bring: the `commonApps` group and two fan keys for everyone, the terminal shortcut with kitty, the prompt switch with zsh, the colour picker with its own feature, the other fan keys with `fan-shortcuts`. So a shortcut disappears with the feature whose command it calls. A **new** entry in the catalog reaches no account until a feature in `/etc/nixos/users/features/` adds it, which is a change for the administrator ([how the catalog is read](../dev/reference/conf/shortcuts.list.nix.md)); the exception is a new entry in `commonApps`, which every account gets.
 
 ## Personal shortcuts: `local.lua`
 

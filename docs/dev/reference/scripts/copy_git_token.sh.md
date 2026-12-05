@@ -1,6 +1,6 @@
 # `scripts/copy_git_token.sh`
 
-*Back to the [reference index](../README.md). Written from reading `scripts/copy_git_token.sh` and `users/layouts/all-Feature.nix`.*
+*Back to the [reference index](../README.md). Written from reading `scripts/copy_git_token.sh` and `users/features/git-token.nix`.*
 
 ## What it is for
 
@@ -19,11 +19,11 @@ The file does not state a reason.
 
 ## Who depends on it
 
-`all-Feature.nix` packages it as the command `copyGitToken`. No other file calls it. It calls `wl-copy` and `notify-send`; `configuration.nix` installs the packages `wl-clipboard` and `libnotify` system-wide.
+The feature `users/features/git-token.nix` packages it as the command `copyGitToken`. No other file calls it. It calls `wl-copy` and `notify-send`; `configuration.nix` installs the packages `wl-clipboard` and `libnotify` system-wide.
 
 ## How to change it safely
 
-It deletes or overwrites `~/.config/git-secret` and `~/.config/git-pass` (with `-r`, or when either is missing), so run it with care in an account that already has them. A change reaches accounts through the layout, after `nix flake update daily-driver` ([updating](../../../user/updating.md#apply-a-change-made-in-this-repository)).
+It deletes or overwrites `~/.config/git-secret` and `~/.config/git-pass` (with `-r`, or when either is missing), so run it with care in an account that already has them. A change reaches the accounts that have the feature, after `nix flake update daily-driver` ([updating](../../../user/updating.md#apply-a-change-made-in-this-repository)).
 
 ## Known traps
 

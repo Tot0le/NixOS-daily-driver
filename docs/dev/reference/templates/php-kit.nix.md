@@ -1,6 +1,6 @@
 # `templates/php-kit.nix`
 
-*Back to the [reference index](../README.md). Written from reading `templates/php-kit.nix`, `scripts/setup_php.sh` and `users/layouts/all-Feature.nix`.*
+*Back to the [reference index](../README.md). Written from reading `templates/php-kit.nix`, `scripts/setup_php.sh`, `users/features/setup-php.nix` and `users/layouts/all-Feature.nix`.*
 
 ## What it is for
 
@@ -23,7 +23,7 @@ It takes `pkgs`. The shell contains PHP with the extensions `pdo_mysql` and `mys
 
 ## Who depends on it
 
-[`scripts/setup_php.sh`](../scripts/setup_php.sh.md) copies it to `./shell.nix`; the command is `setup-php`. `all-Feature.nix` installs `dbeaver-bin`, the client the last message mentions.
+[`scripts/setup_php.sh`](../scripts/setup_php.sh.md) copies it to `./shell.nix`; the command is `setup-php`, installed by the feature `setup-php.nix`. The `all-Feature` layout installs `dbeaver-bin`, the client the last message mentions.
 
 ## How to change it safely
 

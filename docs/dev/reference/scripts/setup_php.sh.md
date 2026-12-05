@@ -1,6 +1,6 @@
 # `scripts/setup_php.sh`
 
-*Back to the [reference index](../README.md). Written from reading `scripts/setup_php.sh`, `users/layouts/all-Feature.nix` and `templates/php-kit.nix`.*
+*Back to the [reference index](../README.md). Written from reading `scripts/setup_php.sh`, `users/features/setup-php.nix` and `templates/php-kit.nix`.*
 
 ## What it is for
 
@@ -16,11 +16,11 @@ It reads `/etc/nixos/templates/php-kit.nix` ([page](../templates/php-kit.nix.md)
 
 ## Who depends on it
 
-`all-Feature.nix` installs it as the command `setup-php`. Nothing else calls it.
+The feature `users/features/setup-php.nix` installs it as the command `setup-php`, for the accounts whose flake lists that feature. Nothing else calls it.
 
 ## How to change it safely
 
-The template path is absolute, `/etc/nixos/templates/...`. A change here reaches accounts through the layout.
+The template path is absolute, `/etc/nixos/templates/...`. A change here reaches accounts through that feature.
 
 ## Known traps
 

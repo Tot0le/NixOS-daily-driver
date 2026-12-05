@@ -1,6 +1,6 @@
 # `scripts/pick_color.sh`
 
-*Back to the [reference index](../README.md). Written from reading `scripts/pick_color.sh`, `users/layouts/all-Feature.nix` and `conf/shortcuts.list.nix`.*
+*Back to the [reference index](../README.md). Written from reading `scripts/pick_color.sh`, `users/features/pick-color.nix` and `conf/shortcuts.list.nix`.*
 
 ## What it is for
 
@@ -16,11 +16,11 @@ It calls `gdbus call --session --dest org.gnome.Shell.Screenshot --object-path /
 
 ## Who depends on it
 
-`all-Feature.nix` installs it as the command `pick_color.sh`, and `conf/shortcuts.list.nix` lists it as `picker` with the binding `<Super>ugrave` in `graphicTools`. `hyprland-custom.nix` reads `graphicTools`, so the shortcut is bound under Hyprland as well; `simple.nix` does not read that group.
+The feature `users/features/pick-color.nix` installs it as the command `pick_color.sh` and adds the catalog entry `picker` (binding `<Super>ugrave`, group `graphicTools` of `conf/shortcuts.list.nix`) to the account's shortcuts, so the shortcut exists exactly where the command does, under GNOME and, when the account also has `hyprland-custom.nix`, under Hyprland.
 
 ## How to change it safely
 
-Keep the command name, since the catalog calls it by that name. A change reaches accounts through the layout, after `nix flake update daily-driver`.
+Keep the command name, since the catalog calls it by that name. A change reaches the accounts that have the feature, after `nix flake update daily-driver`.
 
 ## Known traps
 

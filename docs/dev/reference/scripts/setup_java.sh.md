@@ -1,6 +1,6 @@
 # `scripts/setup_java.sh`
 
-*Back to the [reference index](../README.md). Written from reading `scripts/setup_java.sh`, `users/layouts/all-Feature.nix` and `templates/java-kit.nix`.*
+*Back to the [reference index](../README.md). Written from reading `scripts/setup_java.sh`, `users/features/setup-java.nix` and `templates/java-kit.nix`.*
 
 ## What it is for
 
@@ -16,11 +16,11 @@ It reads `/etc/nixos/templates/java-kit.nix` ([page](../templates/java-kit.nix.m
 
 ## Who depends on it
 
-`all-Feature.nix` installs it as the command `setup-java`. Nothing else calls it.
+The feature `users/features/setup-java.nix` installs it as the command `setup-java`, for the accounts whose flake lists that feature. Nothing else calls it.
 
 ## How to change it safely
 
-The template path is absolute, `/etc/nixos/templates/...`. A change here reaches accounts through the layout.
+The template path is absolute, `/etc/nixos/templates/...`. A change here reaches accounts through that feature.
 
 ## Known traps
 

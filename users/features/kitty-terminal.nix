@@ -1,7 +1,13 @@
 # /etc/nixos/users/features/kitty-terminal.nix
 { pkgs, lib, ... }:
 
+let
+  shortcutCatalog = import ../../conf/shortcuts.list.nix;
+in
 {
+  # Super+C opens kitty, so it only exists where kitty does
+  my.shortcuts.terminalTools.terminal = shortcutCatalog.terminalTools.terminal;
+
   # Core terminal and system information packages
   home.packages = [
     pkgs.kitty

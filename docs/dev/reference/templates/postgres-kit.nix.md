@@ -1,6 +1,6 @@
 # `templates/postgres-kit.nix`
 
-*Back to the [reference index](../README.md). Written from reading `templates/postgres-kit.nix`, `scripts/setup_db.sh` and `users/layouts/all-Feature.nix`.*
+*Back to the [reference index](../README.md). Written from reading `templates/postgres-kit.nix`, `scripts/setup_db.sh` and `users/features/setup-db.nix`.*
 
 ## What it is for
 

@@ -32,6 +32,6 @@ Importing it means adding `../../modules/cooling.nix` to the `imports` of a `hos
 - The custom curve is gated on the host name `nixos-victus`, and the only host in the repository is `nixos`. Imported there as it is, the module would install the stock package without the curve. The comment above the gate speaks of a `local.nix` that does not exist in the repository ([status](../../status.md#known-gaps)).
 - [`configuration.nix`](../configuration.nix.md) already installs `nbfc-linux` for everyone; this module adds its own package to the system profile too.
 - The rule for `nbfc` names the binary path alone, with `NOPASSWD`, for every account of `userList` ([status](../../status.md#not-verified)).
-- The `fan*` entries of the catalog are bound for GNOME for every account whether or not this module is imported ([status](../../status.md#known-gaps)).
+- Two `fan*` entries of the catalog (`fanMinus10`, `fanPlus10`) are bound for GNOME for every account, and the six others for the accounts that have the feature `fan-shortcuts.nix`, whether or not this module is imported ([status](../../status.md#known-gaps)).
 - The fan state file is in `/tmp`. When it does not exist, `fan_control.sh` reads the current speed from `nbfc status`, and uses 20 if that gives nothing.
 - How the service behaves at runtime is in [troubleshooting](../../troubleshooting.md#system).

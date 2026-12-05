@@ -1,6 +1,6 @@
 # `templates/minecraft-server-kit.nix`
 
-*Back to the [reference index](../README.md). Written from reading `templates/minecraft-server-kit.nix`, `scripts/setup_minecraft_server.sh` and `users/layouts/all-Feature.nix`.*
+*Back to the [reference index](../README.md). Written from reading `templates/minecraft-server-kit.nix`, `scripts/setup_minecraft_server.sh` and `users/features/setup-minecraft-server.nix`.*
 
 ## What it is for
 

@@ -1,6 +1,6 @@
 # `scripts/setup_db.sh`
 
-*Back to the [reference index](../README.md). Written from reading `scripts/setup_db.sh`, `users/layouts/all-Feature.nix` and `templates/postgres-kit.nix`.*
+*Back to the [reference index](../README.md). Written from reading `scripts/setup_db.sh`, `users/features/setup-db.nix` and `templates/postgres-kit.nix`.*
 
 ## What it is for
 
@@ -16,11 +16,11 @@ It reads `/etc/nixos/templates/postgres-kit.nix` ([page](../templates/postgres-k
 
 ## Who depends on it
 
-`all-Feature.nix` installs it as the command `setup-db`. Nothing else calls it.
+The feature `users/features/setup-db.nix` installs it as the command `setup-db`, for the accounts whose flake lists that feature. Nothing else calls it.
 
 ## How to change it safely
 
-The template path is absolute, `/etc/nixos/templates/...`. A change here reaches accounts through the layout.
+The template path is absolute, `/etc/nixos/templates/...`. A change here reaches accounts through that feature.
 
 ## Known traps
 

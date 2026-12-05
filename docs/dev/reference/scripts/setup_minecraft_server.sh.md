@@ -1,6 +1,6 @@
 # `scripts/setup_minecraft_server.sh`
 
-*Back to the [reference index](../README.md). Written from reading `scripts/setup_minecraft_server.sh`, `users/layouts/all-Feature.nix`, `templates/minecraft-server-kit.nix` and [`templates/minecraft-server-start.sh`](../templates/minecraft-server-start.sh.md).*
+*Back to the [reference index](../README.md). Written from reading `scripts/setup_minecraft_server.sh`, `users/features/setup-minecraft-server.nix`, `templates/minecraft-server-kit.nix` and [`templates/minecraft-server-start.sh`](../templates/minecraft-server-start.sh.md).*
 
 ## What it is for
 
@@ -24,7 +24,7 @@ It copies `/etc/nixos/templates/minecraft-server-kit.nix` ([page](../templates/m
 
 ## Who depends on it
 
-`all-Feature.nix` installs it as the command `setup-minecraft-server`. The template's comment points back to this script by that name.
+The feature `users/features/setup-minecraft-server.nix` installs it as the command `setup-minecraft-server`, for the accounts whose flake lists that feature. The template's comment points back to this script by that name.
 
 ## How to change it safely
 

@@ -1,6 +1,6 @@
 # `conf/theme/`
 
-*Back to the [reference index](../README.md). Folder page for `wallpaper.jpg`. Written from reading `users/features/gnome-custom.nix`, `users/layouts/all-Feature.nix` and `users/templates/home-flake.nix`.*
+*Back to the [reference index](../README.md). Folder page for `wallpaper.jpg`. Written from reading `users/features/gnome-custom.nix` and `users/templates/home-flake.nix`.*
 
 ## What it is for
 
@@ -8,7 +8,7 @@ The default desktop wallpaper: a single `.jpg` image of about 24 KB.
 
 ## Why it exists
 
-`gnome-custom.nix` calls it "Default fallback wallpaper" and uses it as the default value of the option `my.gnome.wallpaper`.
+`gnome-custom.nix` copies it into the account's home the first time, so that every account starts with a wallpaper it can replace without Nix.
 
 ## What it reads and what it produces
 
@@ -16,7 +16,7 @@ It is a binary file; it reads nothing. `gnome-custom.nix` refers to it as `defau
 
 ## Who depends on it
 
-`gnome-custom.nix`, and through it the `all-Feature` layout, which sets `my.gnome.wallpaper` to `~/Pictures/default_wallpaper.jpg`, so that account gets a copy of this image there.
+`gnome-custom.nix`, whose option `my.gnome.wallpaper` defaults to `~/Pictures/default_wallpaper.jpg`: every account that has the feature gets a copy of this image there, unless its flake sets the option to another path.
 
 ## How to change it safely
 
@@ -24,4 +24,4 @@ The path `conf/theme/wallpaper.jpg` is written in `gnome-custom.nix`; if the fil
 
 ## Known traps
 
-- The tutorial `~/Pictures/README-wallpaper.txt` written by `gnome-custom.nix` tells the account to edit `~/.config/home-manager/home.nix`; the file the template creates is `flake.nix` ([status](../../status.md#known-gaps)).
+- To use another image, the account adds `{ my.gnome.wallpaper = "<path>"; }` below the personal line of its flake, as the tutorial `~/Pictures/README-wallpaper.txt` written by `gnome-custom.nix` explains.

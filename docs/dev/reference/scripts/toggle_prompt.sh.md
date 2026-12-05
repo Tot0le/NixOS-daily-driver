@@ -26,4 +26,4 @@ The state names (`starship`, `omz`) are written in this script and in `zsh-shell
 
 - Whether running zsh sessions switch prompt when they receive the signal is in [status](../../status.md#not-verified).
 - The signal goes to every process `pgrep zsh` finds; each zsh session that handles it runs `exec zsh`, per `TRAPUSR2` in `zsh-shell.nix`.
-- Only `all-Feature` reads `terminalTools` for GNOME, and `hyprland-custom.nix` for Hyprland; `simple.nix` does not.
+- The shortcut comes with the feature: `zsh-shell.nix` adds `togglePrompt` to the account's shortcuts, which GNOME reads and, when the account has it, `hyprland-custom.nix`.

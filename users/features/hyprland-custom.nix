@@ -6,18 +6,16 @@ let
   upstream = config.programs.serpantinum.package.src;
   upstreamConfig = "${upstream}/compositors/hyprland/config";
 
-  # Shortcut catalog shared with the GNOME layer
-  shortcutCatalog = import ../../conf/shortcuts.list.nix;
-
   # Catalog entries upstream already covers: volume and media keys go through
   # the shell so its on-screen display stays in sync. They stay in the catalog
   # for GNOME but are not pushed to Hyprland.
   coveredByUpstream = [ "volUp" "volDown" "mute" "play" "next" "prev" ];
 
+  # The shortcuts the account's features declared (see base.nix), so that a
+  # dropped feature takes its shortcut with it. Fans were never bound here.
   hyprlandShortcuts = removeAttrs (
-    shortcutCatalog.commonApps
-    // shortcutCatalog.terminalTools
-    // shortcutCatalog.graphicTools
+    lib.foldl' (acc: group: acc // group) { }
+      (lib.attrValues (removeAttrs config.my.shortcuts [ "fans" ]))
   ) coveredByUpstream;
 
   # Upstream shortcuts moved (new key) or disabled (null): see conf/hyprland-shortcuts.nix

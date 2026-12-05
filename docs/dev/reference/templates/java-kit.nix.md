@@ -1,6 +1,6 @@
 # `templates/java-kit.nix`
 
-*Back to the [reference index](../README.md). Written from reading `templates/java-kit.nix`, `scripts/setup_java.sh` and `users/layouts/all-Feature.nix`.*
+*Back to the [reference index](../README.md). Written from reading `templates/java-kit.nix`, `scripts/setup_java.sh`, `users/features/setup-java.nix` and `users/layouts/all-Feature.nix`.*
 
 ## What it is for
 
@@ -16,7 +16,7 @@ It takes `pkgs` (default `import <nixpkgs> {}`). It sets the JDK to `pkgs.jdk21`
 
 ## Who depends on it
 
-[`scripts/setup_java.sh`](../scripts/setup_java.sh.md) copies it to `./shell.nix` and runs `nix-shell`. The command is `setup-java`, installed by `all-Feature.nix`, which also installs `eclipses.eclipse-java`.
+[`scripts/setup_java.sh`](../scripts/setup_java.sh.md) copies it to `./shell.nix` and runs `nix-shell`. The command is `setup-java`, installed by the feature `setup-java.nix`; the `all-Feature` layout also installs `eclipses.eclipse-java`.
 
 ## How to change it safely
 
