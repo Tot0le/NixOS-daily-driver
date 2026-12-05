@@ -33,6 +33,7 @@ Going back to an earlier state of the repository in `/etc/nixos`, with Git: [dev
 
 ### Home Manager
 
+- **``The option `home.stateVersion' was accessed but has no value defined``.** Your `flake.nix` still names a whole layout (`"${daily-driver}/users/layouts/<name>.nix"`), a format the current `/etc/nixos` no longer reads: [move it to one line per feature](updating.md#move-an-older-flake-to-one-line-per-feature).
 - **`xdg.configFile."<path>".source` has conflicting definition values.** The same file is set in two places, for example in your personal additions and by one of your features. Keep it in one place only.
 - **A setting changed in `programs.serpantinum.settings` does nothing.** Serpantinum's `settings.json` is only written when it does not exist yet. Change the setting in Serpantinum's own settings window, or delete the file so that your value is written again.
 - **An error bar appears for a few seconds while a change is applied.** Probably Hyprland reloading while its files are being replaced. `hyprctl configerrors` must print nothing afterwards.

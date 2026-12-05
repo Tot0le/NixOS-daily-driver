@@ -80,6 +80,7 @@ Pages land in batches; unchecked items below don't exist yet.
 ## `tools/`
 
 - [x] `check-docs.py` → [`tools/check-docs.py.md`](tools/check-docs.py.md)
+- [x] `migrate-home-flake.sh` → [`tools/migrate-home-flake.sh.md`](tools/migrate-home-flake.sh.md)
 
 ## Not covered here
 

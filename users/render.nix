@@ -1,6 +1,7 @@
 # Writes a new account's flake from users/templates/home-flake.nix and a
-# layout, for configuration.nix. Builtins only, so that it can also be
-# evaluated outside a NixOS build, without nixpkgs.
+# layout, for configuration.nix. tools/migrate-home-flake.sh uses modulesBlock
+# too, so that an older flake moved to this format gets the same lines as a
+# new account. Builtins only: the script evaluates it without nixpkgs.
 let
   # Indentation of the module list in the template
   indent = "          ";

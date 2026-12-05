@@ -45,11 +45,13 @@ On the maintainer's machine, 5 December 2026:
 On the maintainer's machine, 5 December 2026, in a separate working tree:
 
 - The layout checks of `configuration.nix`: a layout naming an unknown feature or an unknown package, a layout without `base`, a layout still written as a module, and a layout file that does not exist each stopped the evaluation with its own message.
+- `tools/migrate-home-flake.sh` on a copy of the maintainer's own flake, which has its own inputs and additions: only the layout line changed, `flake.nix.bak` was identical to the original and `flake.lock` untouched; after `nix flake update daily-driver`, the result built the same environment as the original (only the wallpaper tutorial, corrected on purpose, differs). A second run, an existing `flake.nix.bak`, a read-only `flake.nix`, an unknown layout and unknown arguments each stopped without writing; a repository path containing a space gave the same result.
 
 ## Not verified
 
 - The current `install.sh` (`nixos-rebuild boot`, reboot offer, warnings), reading the boot loader settings from `/etc/nixos.orig/configuration.nix` (the virtual machine fell back to systemd-boot), `add_user.sh`, and a second account.
 - A new account's flake being pinned to the system's nixpkgs revision: only evaluated, not run on a created account.
+- `tools/migrate-home-flake.sh` on the maintainer's real flake: only tried on copies of it (5 December 2026).
 - A package name that nixpkgs keeps as an alias of a removed package passes the layout check (`lib.hasAttrByPath` only sees that the name exists) and would only fail at the account's first `home-manager switch`. Read from the code, not tried (5 December 2026).
 - A new account's flake written from its layout's lists (5 December 2026): the flake `configuration.nix` renders was built with `home-manager` from a copy, and gave the same environment as the former layouts (same packages in another order; only the corrected wallpaper tutorial differs). The activation script copying it into a real account's home has not run.
 - Hyprland on a freshly created account. The virtual machine test only validated GNOME, and Hyprland does not start in a virtual machine (see [troubleshooting](../user/troubleshooting.md#hyprland-serpantinum-and-shortcuts)). It is to be tried on the maintainer's machine with a test account, activated with `nixos-rebuild test` so a throwaway account does not become the default generation.

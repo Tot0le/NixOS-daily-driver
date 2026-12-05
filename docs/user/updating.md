@@ -29,6 +29,25 @@ home-manager build --flake .
 rm -f result
 ```
 
+## Move an older flake to one line per feature
+
+An older account has a single line for its whole layout in its `flake.nix`, such as `"${daily-driver}/users/layouts/all-Feature.nix"`, instead of one line per feature and application. Once `/etc/nixos` has the current code, that file no longer builds (see [troubleshooting](troubleshooting.md#home-manager)). A command replaces that one line with the lists, and leaves everything else in the file as it is, your own additions included. First, see what it would change:
+
+```bash
+/etc/nixos/tools/migrate-home-flake.sh
+```
+
+It prints the change and writes nothing. If it looks right, run it again with `--apply`: it keeps your current file as `flake.nix.bak` next to it, then writes the new one. Then fetch the current `/etc/nixos` and check that it builds, as above:
+
+```bash
+cd ~/.config/home-manager
+nix flake update daily-driver
+home-manager build --flake .
+rm -f result
+```
+
+Run it as yourself, not with `sudo`. It stops without writing anything if `flake.nix.bak` already exists, if `flake.nix` cannot be written, if the file has no layout line or more than one, if its layout no longer exists in `/etc/nixos`, or if the result would not be valid Nix. To go back, put `flake.nix.bak` back in place of `flake.nix`. The lists it writes are the layout's lists as they are today. From then on, removing or adding a feature works as in [add software](add-software.md#remove-or-add-a-feature-or-an-application).
+
 ## Update Serpantinum
 
 Serpantinum, the desktop shell around Hyprland, only changes on your account when you update it, so new shortcuts or a redesigned panel never arrive by surprise. This only concerns accounts with Hyprland (see [GNOME or Hyprland](desktop.md)).

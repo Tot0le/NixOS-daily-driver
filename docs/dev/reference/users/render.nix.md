@@ -8,7 +8,7 @@ It writes the text of a new account's flake: the template [`home-flake.nix`](tem
 
 ## Why it exists
 
-An account's flake lists its own features and applications, one per line, so that the account can drop any of them by deleting a line; Nix has no way to remove a module once another module imports it. The layout only supplies the starting lists. The header comment says it uses builtins only so that it can be evaluated outside a NixOS build, without nixpkgs.
+An account's flake lists its own features and applications, one per line, so that the account can drop any of them by deleting a line; Nix has no way to remove a module once another module imports it. The layout only supplies the starting lists. The header comment says that [`tools/migrate-home-flake.sh`](../tools/migrate-home-flake.sh.md) uses `modulesBlock` too, so that an older flake moved to this format gets the same lines as a new account, and that the file uses builtins only so that the script can evaluate it without nixpkgs.
 
 ## What it reads and what it produces
 
@@ -19,11 +19,11 @@ It is a plain attribute set of two functions, not a module:
 
 ## Who depends on it
 
-[`configuration.nix`](../configuration.nix.md) calls `flake` for each account of `my.users` and writes the result to the Nix store, which `setupUserHomes` copies into a new account's home.
+[`configuration.nix`](../configuration.nix.md) calls `flake` for each account of `my.users` and writes the result to the Nix store, which `setupUserHomes` copies into a new account's home. [`tools/migrate-home-flake.sh`](../tools/migrate-home-flake.sh.md) calls `modulesBlock`.
 
 ## How to change it safely
 
-A change here only affects accounts created afterwards: existing flakes are never rewritten. Check a change with `nix eval --raw --impure --expr` on `(import ./users/render.nix).flake { ... }` and `nix-instantiate --parse` on the output, then build the system: the rendered flakes appear in `nix store diff-closures` against the running system as `home-flake-<name>.nix`.
+A change here only affects accounts created afterwards, and flakes migrated afterwards: existing flakes are never rewritten. Check a change with `nix eval --raw --impure --expr` on `(import ./users/render.nix).flake { ... }` and `nix-instantiate --parse` on the output, then build the system: the rendered flakes appear in `nix store diff-closures` against the running system as `home-flake-<name>.nix`.
 
 ## Known traps
 
