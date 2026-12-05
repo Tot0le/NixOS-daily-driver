@@ -40,6 +40,7 @@ Going back to an earlier state of the repository in `/etc/nixos`, with Git: [dev
 ### Hyprland, Serpantinum and shortcuts
 
 - **Serpantinum seems to crash when started in the background (`Daemon is already running. Exiting...`).** An earlier copy is still running. `pkill quickshell` leaves part of it running; use `serpantinum kill`, then start it again.
+- **`hash mismatch in fixed-output derivation` after updating Serpantinum.** The new version could not be built, and the update has already changed `flake.lock`: until you undo that, every `home-manager switch` fails. The way back is in [updating](updating.md#update-serpantinum), step 2.
 - **Shortcuts stop working after an update.** The panels that are running were started with the old version, and the `serpantinum` command is now the new one: log out and back in.
 - **`serpantinum msg workspace N` does nothing.** This command does not work with this configuration. The workspace shortcuts are already set up without it; do not use it in your own shortcuts. Why: [dev/troubleshooting](../dev/troubleshooting.md#hyprland-and-serpantinum).
 - **A screenshot reports `missing dependencies`.** The `pulseaudio` package must be installed for your account; it provides `pactl`, which the screenshot tool needs and which Serpantinum does not bring by itself.
