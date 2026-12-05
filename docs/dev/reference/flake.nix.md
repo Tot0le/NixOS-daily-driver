@@ -8,7 +8,7 @@ The entry point of the system configuration. `nixos-rebuild --flake /etc/nixos` 
 
 ## Why it exists
 
-A flake is the fixed point that makes a build reproducible: its only input is declared here and pinned in `flake.lock`, instead of depending on whatever channel the machine happens to follow. The file does not list machines by hand. It reads the directory names under `hosts/` while it is evaluated, so adding a machine is adding a directory ([machines](../concepts.md#machines)).
+The file does not state a reason. Its only input is declared here and pinned in `flake.lock`. It does not list machines by hand. It reads the directory names under `hosts/` while it is evaluated, so adding a machine is adding a directory ([machines](../concepts.md#machines)).
 
 ## What it reads and what it produces
 
@@ -19,7 +19,7 @@ It reads:
 
 It produces one output, `nixosConfigurations.<name>`, for each directory found. Each one is a `lib.nixosSystem` for `x86_64-linux` built from three modules, in this order: `./configuration.nix` (what every machine shares), `./hosts/<name>` (that machine, which Nix resolves to its `default.nix`), and a small inline module that sets `networking.hostName` to `<name>`. It also passes `inputs` to every module as an argument (`specialArgs`), which is how `configuration.nix` reaches `inputs.nixpkgs.rev`.
 
-`flake.lock` is machine-written and never edited by hand. Today it holds a single node, `nixpkgs`, locked to a revision of the `nixos-26.05` branch. `nix flake update` run in `/etc/nixos` is what moves it; see [maintenance](../maintenance.md#move-to-a-newer-nixpkgs).
+`flake.lock` is machine-written and never edited by hand. Today it holds a single node, `nixpkgs`, locked to a revision of the `nixos-26.05` branch. Moving it is described in [maintenance](../maintenance.md#move-to-a-newer-nixpkgs).
 
 ## Who depends on it
 
@@ -35,7 +35,7 @@ It produces one output, `nixosConfigurations.<name>`, for each directory found. 
 
 ## Known traps
 
-- Every subdirectory of `hosts/` is a machine, with no validation. A half-written directory would be evaluated as one; `install.sh` writes into a temporary `hosts/.new.*` directory and renames it at the end to avoid this. If that script were killed in a way that skips its cleanup, the leftover directory would be read here as a machine (this follows from reading the two files; it was not tried).
+- Every subdirectory of `hosts/` is a machine, with no validation. A half-written directory would be evaluated as one; `install.sh` writes into a temporary `hosts/.new.*` directory and renames it at the end to avoid this. What happens if that temporary directory is left behind is in [status](../status.md#not-verified).
 - `system = "x86_64-linux"` is written in this file, for every machine. A machine of another architecture needs this line made per host, which nothing does today.
 - `install.sh` finds the release with the pattern `nixpkgs/nixos-<digits>.<digits>`. If the `nixpkgs.url` line takes another shape, the upgrade warning is silently skipped.
 - Changing anything in `/etc/nixos` changes the content hash that the user flakes locked: see [two levels, two flakes](../concepts.md#two-levels-two-flakes).

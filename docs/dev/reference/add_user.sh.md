@@ -14,7 +14,7 @@ An account has to exist in two places, the system (`useradd`, a password) and th
 
 - **The machine name**, from `hostname`. It must equal the directory name under `hosts/`, which `flake.nix` guarantees for a machine built from this repository. The script stops with a pointer to `install.sh` if `hosts/<hostname>/users.nix` does not exist.
 - **Questions:** username, full name (default: the username), administrator or not (default no), layout (the `*.nix` files in `users/layouts`, default `simple`).
-- The existing `users.nix`, to refuse a name that is already declared (the line pattern `<name> = ` at the start of a line).
+- The existing `users.nix`, to refuse a name that is already declared (a line that starts with whitespace, then `<name> = `).
 
 ## What it produces
 
@@ -35,7 +35,7 @@ An account has to exist in two places, the system (`useradd`, a password) and th
 
 ## Known traps
 
-- **`switch` from inside a graphical session.** On a virtual machine, a `switch` from a terminal in the GNOME session once ended on a black screen ([troubleshooting](../troubleshooting.md#system); the cause is not established). The risk is higher when the release changes at the same time; adding an account does not change it.
+- **`switch` from inside a graphical session.** On a virtual machine, a `switch` from a terminal in the GNOME session once ended on a black screen ([troubleshooting](../troubleshooting.md#system)). The troubleshooting entry says the risk is mostly when the release changes.
 - **The closing message separates the two settings.** Admin rights are read from `users.nix` at every rebuild, so the message says to edit that file and rebuild. The layout is only used when the account is created: for an existing account it is the line in its own `~/.config/home-manager/flake.nix` that counts, and the message points there ([add an account](../../user/add-account.md#changing-an-account-later)).
 - **`chown -R` covers the whole home folder.** It is meant for a newly created account; on an account that already existed (the "already exists" case), it also resets the owner of every file in its home.
-- **Never tested end to end:** this script and a second account are on the [not verified](../status.md#not-verified) list.
+- What has been run of this script is in [status](../status.md#not-verified).

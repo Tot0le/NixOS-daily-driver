@@ -8,12 +8,12 @@ The first installation of this configuration on a machine that already runs a fr
 
 ## Why it exists
 
-A machine other than the maintainer's needs its own hardware description, boot loader, release and accounts. Writing them by hand is error-prone, and the installer has already decided most of it. The script reuses those decisions rather than imposing others. How machines are discovered is in [concepts](../concepts.md#machines).
+A machine other than the maintainer's needs its own hardware description, boot loader, release and accounts. The script header says it creates `hosts/<machine>/` from what the NixOS installer decided for this machine. How machines are discovered is in [concepts](../concepts.md#machines).
 
 ## What it reads
 
 - **Questions:** primary username (default: the user who ran `sudo`), full name, layout (the `*.nix` files in `users/layouts`, default `all-Feature`), machine name (default `<username>-pc`, underscores turned into `-`).
-- **`/etc/nixos.orig/configuration.nix`**, the installer's own configuration moved aside before cloning: the first `system.stateVersion` line, and every single-line, uncommented `boot.loader.*` setting. If the file is missing, it uses the running release as `stateVersion` and, on a UEFI machine, systemd-boot; on legacy BIOS without that file it stops.
+- **`/etc/nixos.orig/configuration.nix`**, the installer's own configuration moved aside before cloning: the first `system.stateVersion` line, and every single-line, uncommented `boot.loader.*` setting. If no `system.stateVersion` is read, it uses the running release (`nixos-version`). If no `boot.loader` line is read, it uses systemd-boot when `/sys/firmware/efi` exists, and otherwise stops.
 - **The running system:** `timedatectl` for the time zone, `localectl status` for the locale (`LANG` and `LC_*`), the console keymap and the X11 layout and variant; `nixos-version` for the running release; `nixos-generate-config --show-hardware-config` for the hardware. Values reported as `n/a` or `(unset)` are left out so that NixOS applies its own default.
 - **`flake.nix`**, only to read the release it is built on.
 

@@ -14,10 +14,10 @@ Everything that is specific to this machine and not shared: the boot loader and 
 
 It reads nothing; it only declares settings and imports two siblings, [`hardware-configuration.nix`](hardware-configuration.nix.md) and [`users.nix`](users.nix.md).
 
-- **Boot loader.** GRUB for UEFI, installed to no device (`"nodev"`, the EFI way), with `os-prober` on so that the Windows entry appears (the machine is a dual boot). The EFI system partition is small and shared with Windows, which cannot hold two sets of kernels; so it is mounted on `/boot/efi` (`boot.loader.efi.efiSysMountPoint`), which keeps `/boot` (kernels, `grub.cfg`) on the root partition and leaves only the GRUB binary on the EFI partition. `canTouchEfiVariables` lets the installer register the boot entry.
+- **Boot loader.** GRUB for UEFI, with `boot.loader.grub.device = "nodev"`, with `os-prober` on so that the Windows entry appears (the machine is a dual boot). The EFI system partition is small and shared with Windows, which cannot hold two sets of kernels; so it is mounted on `/boot/efi` (`boot.loader.efi.efiSysMountPoint`), which keeps `/boot` (kernels, `grub.cfg`) on the root partition and leaves only the GRUB binary on the EFI partition. `boot.loader.efi.canTouchEfiVariables` is set to `true`.
 - **`xhci-fix`.** A script installed as `/etc/systemd/system-sleep/xhci-fix` (mode `0755`). Before sleep it unbinds one USB controller from the `xhci_hcd` driver, after waking it binds it again. Its own comment says this works around an XHCI resume bug of the AMD A520 chipset and that the resume errors disappeared in testing. The controller is designated by a fixed PCI address, written in the script and not repeated here.
 - **Time zone, locale and keyboard.** A French time zone, `en_US.UTF-8` as the language, `fr_FR.UTF-8` for the regional formats (address, measurement, money, names, numbers, paper, telephone, time), and a French layout for both the graphical keyboard and the console.
-- **`system.stateVersion = "25.11"`**, with the comment "never change it": it records the release the machine was first installed with, not the release it runs.
+- **`system.stateVersion = "25.11"`**, with the comment "never change it": the comment in the file says it is the release this machine was first installed with.
 
 ## Who depends on it
 
@@ -28,10 +28,10 @@ It reads nothing; it only declares settings and imports two siblings, [`hardware
 - Anything here is for this machine only. If it would suit every machine, move it to `configuration.nix`.
 - Build first: `nixos-rebuild build --flake ".#nixos"` from `/etc/nixos`, then `rm -f result`. A change to the boot loader or to `/boot` is the kind that can leave a machine that does not start: apply it with `nixos-rebuild boot` and keep the previous generation reachable from the boot menu, and read [troubleshooting](../../../troubleshooting.md#system) first.
 - Never change `system.stateVersion` after installation. The same rule holds on other machines: `install.sh` copies the value from the installer's configuration in `/etc/nixos.orig`.
-- Do not enable automatic suspend: the chipset bug this file works around hard-locks the machine ([troubleshooting](../../../troubleshooting.md#system)).
+- Do not enable automatic suspend: the maintainer notes say it hard-locks the machine ([maintainer notes](../../../maintainer-notes.md)).
 
 ## Known traps
 
-- **`xhci-fix` is tied to one machine.** The address is fixed, and the script writes to `/sys/bus/pci/drivers/xhci_hcd/` without checking that it exists. On another board it would probably fail at each suspend or wake (read from the script, not tried). It is listed in [known gaps](../../../status.md#known-gaps).
+- **`xhci-fix` is tied to one machine.** The address is fixed, and the script writes to `/sys/bus/pci/drivers/xhci_hcd/` without checking that it exists. What it does on another board is in [status](../../../status.md#not-verified). It is listed in [known gaps](../../../status.md#known-gaps).
 - **The EFI partition size and the Windows sharing are only in a comment.** Nothing checks them.
 - **This file is also the model of what `install.sh` generates** for other machines (imports, boot loader lines, time zone and keyboard lines, `stateVersion`), without the dual-boot and suspend parts. A change of structure here should be reflected in [`install.sh`](../../install.sh.md).

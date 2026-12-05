@@ -8,7 +8,7 @@ The list of accounts of this machine. Each entry gives an account name, its full
 
 ## Why it exists
 
-Accounts differ from one machine to the next, so they live in the host's directory and not in `configuration.nix`. The file is the only place that decides who exists on the machine; the rest is derived from it.
+Accounts differ from one machine to the next, so they live in the host's directory and not in `configuration.nix`. `configuration.nix` derives the system users, `userList` and the seeded flakes from `my.users`.
 
 ## What it reads and what it produces
 
@@ -30,4 +30,4 @@ Everything is derived from it in [`configuration.nix`](../../configuration.nix.m
 ## Known traps
 
 - **Changing `layout` here does nothing for an existing account.** The layout is only used once, when the account's own flake is created; after that the file in the account's home belongs to the user ([add an account](../../../../user/add-account.md#changing-an-account-later)).
-- **Removing a line does not remove the account's files**, and what happens to the account on the system itself was not checked ([status](../../../status.md#not-verified)).
+- **Removing a line:** what happens to the account on the system is in [status](../../../status.md#not-verified).
