@@ -74,6 +74,10 @@ Pages land in batches; unchecked items below don't exist yet.
 - [x] `php-kit.nix` → [`templates/php-kit.nix.md`](templates/php-kit.nix.md)
 - [x] `postgres-kit.nix` → [`templates/postgres-kit.nix.md`](templates/postgres-kit.nix.md)
 
+## `tools/`
+
+- [x] `check-docs.py` → [`tools/check-docs.py.md`](tools/check-docs.py.md)
+
 ## Not covered here
 
 `flake.lock` (described inside `flake.nix.md`, machine-written, never

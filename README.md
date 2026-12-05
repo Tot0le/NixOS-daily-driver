@@ -25,5 +25,6 @@ conf/                    shortcut catalog, Hyprland shortcut remaps, application
 scripts/                 helper commands installed for users
 templates/               Nix environment kits for development projects
 install.sh, add_user.sh  setup scripts for installing and adding accounts
+tools/                   check-docs.py, the documentation link checker
 docs/                    documentation: docs/user (everyone), docs/dev (architecture, maintenance)
 ```
