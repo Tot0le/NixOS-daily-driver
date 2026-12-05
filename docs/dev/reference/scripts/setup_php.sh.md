@@ -1,0 +1,28 @@
+# `scripts/setup_php.sh`
+
+*Back to the [reference index](../README.md). Written from reading `scripts/setup_php.sh`, `users/layouts/all-Feature.nix` and `templates/php-kit.nix`.*
+
+## What it is for
+
+It prepares a PHP work folder in the current directory: it copies a template to `shell.nix` if there is none, opens it in `nano`, then runs `nix-shell`.
+
+## Why it exists
+
+The file does not state a reason.
+
+## What it reads and what it produces
+
+It reads `/etc/nixos/templates/php-kit.nix`, and, in the current directory, tests for `shell.nix`. If the file is missing it copies the template and prints `Php template copied to current directory.` It then always runs `nano shell.nix` and `nix-shell`.
+
+## Who depends on it
+
+`all-Feature.nix` installs it as the command `setup-php`. Nothing else calls it.
+
+## How to change it safely
+
+The template path is absolute, `/etc/nixos/templates/...`. A change here reaches accounts through the layout.
+
+## Known traps
+
+- It always opens `nano` and runs `nix-shell`, even when `shell.nix` already existed.
+- No `.nix` file of the repository installs `nano` ([status](../../status.md#known-gaps)).
