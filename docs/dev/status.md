@@ -38,6 +38,10 @@ On the maintainer's machine, 29 November 2026:
 
 This removes the cause of the `No space left on device` failure described in [troubleshooting](troubleshooting.md#system): the kernel and initrd no longer have to fit twice on the small EFI partition. `switch` itself was not separately re-tested after this change, but nothing in the fix is specific to `test` versus `switch`.
 
+On the maintainer's machine, 5 December 2026:
+
+- Going back after a failed Serpantinum update: once the build had failed, `nix flake lock --override-input serpantinum` to the previous revision restored the whole lock (Serpantinum, its own nixpkgs, its wallpapers input, and the removal of `ski`), and `home-manager build` passed again. This is the way back described in [updating](../user/updating.md#update-serpantinum).
+
 ## Not verified
 
 - The current `install.sh` (`nixos-rebuild boot`, reboot offer, warnings), reading the boot loader settings from `/etc/nixos.orig/configuration.nix` (the virtual machine fell back to systemd-boot), `add_user.sh`, and a second account.
