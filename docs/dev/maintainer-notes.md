@@ -6,30 +6,15 @@
 
 1. **Squash the branch** into a few clean commits (a merge with `git merge --squash`, or an interactive rebase). The commit hashes you may have noted in other files will not survive it; the documentation cites none.
 2. **Test the rewritten `install.sh` and `add_user.sh` on a virtual machine.** A new run of the installer on the virtual machine passed without the earlier blocking bug (`boot` does not touch the running session), but only GNOME on a new account was seen. Still to exercise: the `nixos-rebuild boot` version, reading `/etc/nixos.orig/configuration.nix` (the VM fell back to systemd-boot), `add_user.sh`, and a second account. Then move each line to "Verified" in [status](status.md).
-3. **Implement the per-user opt-out (design decided, not written).** Today a layout is a fixed bundle that the flake loads in one block, and Nix cannot un-import a module, so Hyprland or one package cannot be dropped from a layout. The design: each account's flake lists its own features and applications, written at creation from the layout.
+3. **Validate the per-user opt-out, then switch your own account to it.** The work is on the branch `feat/per-user-opt-out`, checked out in `~/dev/nixos-opt-out` so that `/etc/nixos` stays untouched until it is merged. Each account's flake now lists its features and applications one per line, written once from its layout ([concepts](concepts.md#layouts-and-features)); the first terminal shows where that file is and waits for Enter. In order:
+   - the branch exists only locally: push it first (a VM install clones from GitHub, see [install](../user/install.md)), or copy the working tree onto the VM;
+   - on a virtual machine, a fresh install of the branch with `all-Feature`; at that account's first terminal: the path is shown, Ctrl+C, remove the line of `hyprland-custom` and one application, open a new terminal, Enter, and check that both are absent;
+   - then a `simple` account with `add_user.sh`, and its first terminal: its flake lists only `base.nix`;
+   - merge the branch into `flake-migration`, and rebuild the system so that the new first-terminal question and layout checks are installed;
+   - straight after, on your account: `/etc/nixos/tools/migrate-home-flake.sh` to see the change, then with `--apply` (it keeps `flake.nix.bak`); then, from `~/.config/home-manager`, `nix flake update daily-driver`, `home-manager build --flake .`, and only then `home-manager switch`. Between the merge and the migration your flake no longer builds ([updating](../user/updating.md#move-an-older-flake-to-one-line-per-feature)). Leave the `alice` test account as it is: its flake, if it has one, stops building like any older flake.
 
-   ```nix
-   modules = [
-     serpantinum.homeManagerModules.default
-     "${daily-driver}/users/features/base.nix"
-     # Features: delete a line to drop one
-     "${daily-driver}/users/features/gnome-custom.nix"
-     "${daily-driver}/users/features/kitty-terminal.nix"
-     "${daily-driver}/users/features/zsh-shell.nix"
-     "${daily-driver}/users/features/hyprland-custom.nix"
-     "${daily-driver}/users/features/kathara.nix"
-     # Apps: delete a line to drop one, add any nixpkgs name
-     ({ pkgs, ... }: { home.packages = with pkgs; [ gitkraken vscode obsidian pinta jdk21 dbeaver-bin ]; })
-   ];
-   ```
-
-   Layouts then become starting lists, read once at creation. Work required, on a separate branch validated on a virtual machine before merging (it touches existing accounts, yours included, whose flake must be regenerated once):
-   - split `all-Feature.nix` into a base feature (the content of `simple.nix`), a Git feature (identity and editor), a feature for the `setup-*` scripts, `copyGitToken` and `pick_color`, and the nixpkgs packages as a list of names; the `my.gnome.*` settings move into `gnome-custom.nix` as defaults;
-   - rewrite `setupUserHomes` to build an account's flake from the two lists instead of `@LAYOUT@`;
-   - update the template, the first-terminal hook and `install.sh` (the layout is still asked).
-
-   Cost of the copy: a feature or application added to a layout later does not reach existing accounts, each adds the line itself. Two mitigations for after the MVP: a command that lists what the layout has beyond an account's flake, and one that regenerates the flake from a layout (with a `.bak` backup), which also answers changing an account's layout. Until then the layout in `hosts/<machine>/users.nix` is only used at creation.
-4. **First-terminal choice.** Before downloading everything, the hook should print the path of the account's flake, invite the user to remove what is not needed (`micro ~/.config/home-manager/flake.nix`) and wait for Enter to install, or Ctrl+C to edit first (the hook runs again at the next terminal, since Home Manager is not installed yet). A checklist can replace this later.
+   Then move the matching lines of [status](status.md) to "Verified".
+4. **After that, two commands could soften the cost of the copy** (a feature added to a layout later does not reach existing accounts): one that lists what a layout has beyond an account's flake, and one that rewrites an account's flake from a layout, with a `.bak` backup, which would also answer changing an account's layout.
 5. **Rename the `daily-driver` input.** Its name is historical and misleading; it appears in `users/templates/home-flake.nix`, in every existing user flake (the line is never overwritten, so each account needs the change by hand), and in the docs.
 6. **Add a "what's new" command** that prints the changes between the locked Serpantinum revision and upstream's `master` (the commands are in [updating](../user/updating.md#update-serpantinum)).
 7. **Decide the open questions:**

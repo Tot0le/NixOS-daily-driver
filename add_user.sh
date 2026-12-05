@@ -52,7 +52,7 @@ fi
 declare -a layouts
 mapfile -t layouts < <(find users/layouts -maxdepth 1 -name '*.nix' -printf '%f\n' | sed 's/\.nix$//' | sort)
 declare inputLayout=""
-read -r -p "Which layout? (${layouts[*]}) [simple]: " inputLayout
+read -r -p "Which starting layout (features and applications the account starts with)? (${layouts[*]}) [simple]: " inputLayout
 declare layout="${inputLayout:-simple}"
 printf '%s\n' "${layouts[@]}" | grep -qx -- "$layout" || die "Unknown layout '$layout'."
 
@@ -92,5 +92,6 @@ echo "🎉 User $inputUser added successfully!"
 echo ""
 echo "👉 To change this user's admin rights later, edit $REPO/$usersFile and rebuild with:"
 echo "   sudo nixos-rebuild switch --flake $REPO#$host"
-echo "   The layout only applies when the account is created: to change it afterwards, edit"
-echo "   /home/$inputUser/.config/home-manager/flake.nix (see docs/user/add-account.md)."
+echo "   The layout only fills the account's list of features and applications when it is"
+echo "   created. Afterwards that list is /home/$inputUser/.config/home-manager/flake.nix,"
+echo "   one line each, which the account edits itself (see docs/user/add-software.md)."

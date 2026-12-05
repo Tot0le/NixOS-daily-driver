@@ -22,7 +22,7 @@ At the time of writing:
 
 ## Who depends on it
 
-[`configuration.nix`](../../configuration.nix.md) imports the layout named for each account in `hosts/<host>/users.nix` and passes it to [`users/render.nix`](../render.nix.md). [`install.sh`](../../install.sh.md) and [`add_user.sh`](../../add_user.sh.md) offer the names of the files found here.
+[`configuration.nix`](../../configuration.nix.md) reads (`import`) the layout named for each account in `hosts/<host>/users.nix` and passes it to [`users/render.nix`](../render.nix.md). [`install.sh`](../../install.sh.md) and [`add_user.sh`](../../add_user.sh.md) offer the names of the files found here.
 
 ## How to change it safely
 

@@ -14,7 +14,7 @@ Accounts differ from one machine to the next, so they live in the host's directo
 
 It sets the option `my.users`, declared in [`modules/users.nix`](../../../../../modules/users.nix) as a set of accounts. Each account has three fields: `fullName` (a string, required), `isAdmin` (a boolean, `false` by default) and `layout` (a string, `"simple"` by default).
 
-Everything is derived from it in [`configuration.nix`](../../configuration.nix.md): the system users (the full name becomes the description, `wheel` is added only for administrators), the `userList` that other modules use (for example to give every account the `docker` group), and the seeding of each account's Home Manager flake with its layout.
+Everything is derived from it in [`configuration.nix`](../../configuration.nix.md): the system users (the full name becomes the description, `wheel` is added only for administrators), the `userList` that other modules use (for example to give every account the `docker` group), and the seeding of each account's Home Manager flake with the lists of its layout.
 
 ## Who depends on it
 
@@ -29,5 +29,5 @@ Everything is derived from it in [`configuration.nix`](../../configuration.nix.m
 
 ## Known traps
 
-- **Changing `layout` here does nothing for an existing account.** The layout is only used once, when the account's own flake is created; after that the file in the account's home belongs to the user ([add an account](../../../../user/add-account.md#changing-an-account-later)).
+- **Changing `layout` here does nothing for an existing account.** The layout is only used once, to write the lists of features and applications of the account's own flake when it is created; after that the file in the account's home belongs to the user, who adds or removes lines ([add an account](../../../../user/add-account.md#changing-an-account-later)).
 - **Removing a line:** what happens to the account on the system is in [status](../../../status.md#not-verified).

@@ -4,7 +4,7 @@
 
 ## With the script
 
-From the folder `/etc/nixos`, run `sudo ./add_user.sh`. It asks four questions: the username, the full name, whether the person is an administrator (an administrator can use `sudo`; the default is no), and the layout, the set of applications and features the account starts with (`simple` by default, or `all-Feature`, the only one that includes Hyprland). It then creates the account, asks you to choose its password, adds the account to this machine's list, and applies the change straight away. What has been tested of this script: [status](../dev/status.md#not-verified).
+From the folder `/etc/nixos`, run `sudo ./add_user.sh`. It asks four questions: the username, the full name, whether the person is an administrator (an administrator can use `sudo`; the default is no), and the layout, the list of applications and features the account starts with (`simple` by default, or `all-Feature`, the only one that includes Hyprland). It then creates the account, asks you to choose its password, adds the account to this machine's list, and applies the change straight away. The new person can remove items from the list at their first terminal, before anything is installed ([first login](first-login.md)). What has been tested of this script: [status](../dev/status.md#not-verified).
 
 Whatever you answer to the administrator question, every account on this machine can in practice act as an administrator (see [what is shared by every machine](install.md#3-review-what-is-shared-by-every-machine)).
 

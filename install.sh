@@ -45,7 +45,10 @@ esac
 declare -a layouts
 mapfile -t layouts < <(find users/layouts -maxdepth 1 -name '*.nix' -printf '%f\n' | sed 's/\.nix$//' | sort)
 declare inputLayout=""
-read -r -p "🎨 Layout (${layouts[*]}) [all-Feature]: " inputLayout
+# Only the starting point: the account can still edit the list before installing
+echo "🎨 The layout is the list of features and applications your account starts with."
+echo "   You can remove items before the first install, and add or remove them later."
+read -r -p "   Layout (${layouts[*]}) [all-Feature]: " inputLayout
 declare layout="${inputLayout:-all-Feature}"
 printf '%s\n' "${layouts[@]}" | grep -qx -- "$layout" || die "Unknown layout '$layout'."
 
@@ -227,7 +230,10 @@ nixos-rebuild boot --flake "$REPO#$host"
 
 echo ""
 echo "🎉 Installed. The new system starts at the next boot. Your personal environment"
-echo "   is set up when you open your first terminal there (a few minutes, needs the network)."
+echo "   is set up from your first terminal there: it shows where your list is"
+echo "   (~/.config/home-manager/flake.nix), where you can delete what you do not want,"
+echo "   and installs when you press Enter"
+echo "   (a few minutes, needs the network)."
 
 declare answer=""
 read -r -p "Reboot now? (y/N): " answer

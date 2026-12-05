@@ -41,7 +41,7 @@ sudo ./install.sh
 The script asks four questions:
 
 - your username and your full name;
-- a *layout*: the set of applications and features your account starts with, `simple` or `all-Feature` (the default). Only `all-Feature` includes Hyprland (see [GNOME or Hyprland](desktop.md));
+- a *layout*: the list of applications and features your account starts with, `simple` or `all-Feature` (the default). Only `all-Feature` includes Hyprland (see [GNOME or Hyprland](desktop.md)). It is only a starting point: your first terminal shows where that list is before installing anything, and you can remove items then or later ([first login](first-login.md));
 - a name for the machine, in lowercase letters, digits and `-`. It becomes the machine's name on the network.
 
 It then writes this machine's own settings (its hardware, how it starts, your account) into a new folder, `hosts/<machine>/`, creates your account and asks you to choose its password, and prepares the new system. Preparing takes a long time and downloads a lot. Why the machine's settings get their own folder: [how this works](../dev/concepts.md#machines).

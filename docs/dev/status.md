@@ -1,6 +1,6 @@
 # Status
 
-*Last updated 5 December 2026. Before: [concepts](concepts.md). This page is the only place where doubt is written down: the other pages state what is established. When you check something listed here, update this page in the same commit and date the line.*
+*Last updated 6 December 2026. Before: [concepts](concepts.md). This page is the only place where doubt is written down: the other pages state what is established. When you check something listed here, update this page in the same commit and date the line.*
 
 Written against NixOS 26.05, Home Manager `release-26.05`, Hyprland 0.55 and Serpantinum v2.3.0.
 
@@ -50,6 +50,7 @@ On the maintainer's machine, 5 December 2026, in a separate working tree:
 On the maintainer's machine, 6 December 2026, in a separate working tree:
 
 - The first-terminal question of `configuration.nix`, with the hook text taken from the built configuration and loaded with `bash --rcfile` (with `NOSYSBASHRC=1`, so that the installed `/etc/bashrc` stayed out), in a pseudo-terminal, with bash 5.3, a stand-in `nix` and a temporary home: Enter alone ran the installation command; `no` then Enter, Ctrl+C and Ctrl+D installed nothing, and the shell stayed usable; without a terminal nothing was printed or set; a shell started from the first one after Ctrl+C did not ask again; no answer variable was left in the shell.
+- A copy of the maintainer's flake in the older format, evaluated against the new code, stopped with ``The option `home.stateVersion' was accessed but has no value defined``, the message [troubleshooting](../user/troubleshooting.md#home-manager) names.
 
 ## Not verified
 

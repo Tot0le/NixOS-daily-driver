@@ -12,7 +12,7 @@ A machine other than the maintainer's needs its own hardware description, boot l
 
 ## What it reads
 
-- **Questions:** primary username (default: the user who ran `sudo`), full name, layout (the `*.nix` files in `users/layouts`, default `all-Feature`), machine name (default `<username>-pc`, underscores turned into `-`).
+- **Questions:** primary username (default: the user who ran `sudo`), full name, layout (the `*.nix` files in `users/layouts`, default `all-Feature`; two lines before the question say that it is the starting list of features and applications, which can be trimmed before the first install), machine name (default `<username>-pc`, underscores turned into `-`).
 - **`/etc/nixos.orig/configuration.nix`**, the installer's own configuration moved aside before cloning: the first `system.stateVersion` line, and every single-line, uncommented `boot.loader.*` setting. If no `system.stateVersion` is read, it uses the running release (`nixos-version`). If no `boot.loader` line is read, it uses systemd-boot when `/sys/firmware/efi` exists, and otherwise stops.
 - **The running system:** `timedatectl` for the time zone, `localectl status` for the locale (`LANG` and `LC_*`), the console keymap and the X11 layout and variant; `nixos-version` for the running release; `nixos-generate-config --show-hardware-config` for the hardware. Values reported as `n/a` or `(unset)` are left out so that NixOS applies its own default.
 - **`flake.nix`**, only to read the release it is built on.
@@ -22,7 +22,7 @@ A machine other than the maintainer's needs its own hardware description, boot l
 - `hosts/<machine>/hardware-configuration.nix`, `users.nix` (the first account, as administrator) and `default.nix` (the boot loader lines, the time zone, locale and keyboard lines, and `system.stateVersion`). The directory is written under `hosts/.new.XXXXXX` first, every generated `.nix` is checked with `nix-instantiate --parse`, and only then it is renamed. An exit trap removes the temporary directory.
 - The system account (`useradd -m` and `passwd`) if it does not exist.
 - `git config --global --add safe.directory /etc/nixos` for root, then `git add hosts/<machine>`, so the flake sees the new directory. It does not commit: on any machine but the maintainer's, that directory stays local.
-- `nixos-rebuild boot --flake /etc/nixos#<machine>`, then an offer to reboot.
+- `nixos-rebuild boot --flake /etc/nixos#<machine>`, then a message saying that the personal environment is set up from the first terminal, which shows where `~/.config/home-manager/flake.nix` is, so that items can be deleted from it, and installs on Enter, and an offer to reboot.
 
 ## Who depends on it
 
