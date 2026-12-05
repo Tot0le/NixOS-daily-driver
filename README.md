@@ -9,7 +9,7 @@ The maintainer uses this setup day to day, but it has not yet been installed on 
 - **Setting up a machine, or adding an account:** [install](docs/user/install.md) or [add an account](docs/user/add-account.md).
 - **Using your own account day to day:** [docs/user](docs/user/README.md) — first login, GNOME or Hyprland, adding software, shortcuts, updating.
 - **Something not working?** [troubleshooting](docs/user/troubleshooting.md), including how to undo a change.
-- **Contributing, or administering this repository:** [CONTRIBUTING](CONTRIBUTING.md) and [docs/dev](docs/dev/concepts.md) (architecture, status, maintenance).
+- **Contributing, or administering this repository:** [CONTRIBUTING](CONTRIBUTING.md) and [docs/dev](docs/dev/concepts.md) (architecture, status, maintenance). To know what one file does, the [reference](docs/dev/reference/README.md) has a page for each.
 
 ## For developers
 
