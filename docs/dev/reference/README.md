@@ -46,13 +46,13 @@ Pages land in batches; unchecked items below don't exist yet.
 
 ## `users/templates/`
 
-- [ ] `home-flake.nix` → `users/templates/home-flake.nix.md`
-- [ ] `hypr-local.lua` → `users/templates/hypr-local.lua.md`
+- [x] `home-flake.nix` → [`users/templates/home-flake.nix.md`](users/templates/home-flake.nix.md)
+- [x] `hypr-local.lua` → [`users/templates/hypr-local.lua.md`](users/templates/hypr-local.lua.md)
 
 ## `users/layouts/`, `users/features/` (stubs only — see exception above)
 
-- [ ] `users/layouts/README.md`
-- [ ] `users/features/README.md`
+- [x] [`users/layouts/README.md`](users/layouts/README.md)
+- [x] [`users/features/README.md`](users/features/README.md)
 
 ## `scripts/`
 

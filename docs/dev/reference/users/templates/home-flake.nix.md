@@ -1,0 +1,38 @@
+# `users/templates/home-flake.nix`
+
+*Back to the [reference index](../../README.md). Written from reading `users/templates/home-flake.nix` and the activation script in `configuration.nix`.*
+
+## What it is for
+
+The skeleton of each account's personal flake, `~/.config/home-manager/flake.nix`. The header comment says it is "seeded once" by the system activation script, "then owned by the user: it is never overwritten afterwards".
+
+## Why it exists
+
+The file does not state a reason beyond its header comment. Each account has its own Home Manager flake in `~/.config/home-manager/flake.nix`, seeded from this file ([two levels, two flakes](../../../concepts.md#two-levels-two-flakes)).
+
+## What it reads and what it produces
+
+Three placeholders are replaced by `sed` in `configuration.nix`: `@USERNAME@` (the account name), `@LAYOUT@` (its layout) and `@NIXPKGS_REV@` (the revision of the system's nixpkgs, `inputs.nixpkgs.rev`).
+
+Inputs of the resulting flake:
+
+- `nixpkgs` at `github:nixos/nixpkgs/@NIXPKGS_REV@`. The comment says this is the same revision as the system when the account was created, "so that a newer revision cannot break a package the system builds fine".
+- `home-manager` at `github:nix-community/home-manager/release-26.05`, with `inputs.nixpkgs.follows = "nixpkgs"`.
+- `daily-driver` at `path:/etc/nixos` with `flake = false`: the local checkout, used as a plain source tree. The comment gives the refresh command, `nix flake update daily-driver`.
+- `serpantinum` at `github:ilyamiro/serpantinum`, with no revision in the address.
+
+Output: `homeConfigurations."@USERNAME@"`, built with `home-manager.lib.homeManagerConfiguration` on a `pkgs` for `x86_64-linux` with `allowUnfree`. Its modules are, in order: `serpantinum.homeManagerModules.default`; `"${daily-driver}/users/layouts/@LAYOUT@.nix"`; a small module setting `home.username`, `home.homeDirectory` (`/home/@USERNAME@`) and `programs.home-manager.enable`. A comment after them marks where personal additions go.
+
+## Who depends on it
+
+`configuration.nix`: the `setupUserHomes` script, which, for an account whose `flake.nix` does not exist, creates the directory with `mkdir -p`, writes the substituted template and runs `chown -R <user>:users` on the whole `/home/<user>/.config`; and the first-terminal hook, which runs `home-manager switch` on this flake when a terminal is opened, `~/.config/home-manager/flake.nix` exists and no `home-manager` command is found. See also [add software](../../../../user/add-software.md) and [updating](../../../../user/updating.md).
+
+## How to change it safely
+
+A change here reaches only accounts created afterwards: an existing `flake.nix` is never rewritten, so each existing account has to receive the change by hand. That the pin of `nixpkgs` to the system's revision and the `path:` input work on a created account is not verified: see [status](../../../status.md#not-verified).
+
+## Known traps
+
+- `release-26.05` is written here and in the first-terminal hook of `configuration.nix`; both change together.
+- The name `daily-driver` is known to be misleading and is item 5 of the [maintainer notes](../../../maintainer-notes.md); it appears in this template, in every existing account's flake and in the docs.
+- Any change to `/etc/nixos` makes each account's lock out of date until `nix flake update daily-driver` is run ([updating](../../../../user/updating.md#apply-a-change-made-in-this-repository)).
