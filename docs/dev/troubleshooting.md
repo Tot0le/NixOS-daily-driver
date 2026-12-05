@@ -2,12 +2,33 @@
 
 *Needs `sudo` and, in places, hands-on partition work. Background: [concepts](concepts.md), [maintenance](maintenance.md). Everyday failures a user can hit while running `home-manager` or editing their own flake: [user/troubleshooting](../user/troubleshooting.md), starting with its rollback ladder.*
 
+## Rolling back the repository
+
+The system and user rollbacks are in the [rollback ladder](../user/troubleshooting.md#rollback-ladder). The repository in `/etc/nixos` has its own:
+
+| What went wrong | Way back |
+| --- | --- |
+| A commit removed something | Everything is in Git. `git log --diff-filter=D --oneline -- <path>` finds the commit that deleted a file, and `git show <commit>^:<path>` prints it as it was |
+| A local commit should disappear | Only if it was never pushed: `git reset --hard <hash>` (see the warning below). A `git revert` keeps both commits in the history |
+
+**Before `git reset --hard`, `git status` must be empty.** It discards all uncommitted changes and nothing in Git can bring them back. A shell does not read comments: in a block of commands, a "must print nothing" comment does not stop the next line. Chain with `&&` when one command must gate the next.
+
 ## Known pitfalls
 
 ### Flakes and Git
 
 - **`error: Path '...' in the repository "/etc/nixos" is not tracked by Git`.** Flakes only see tracked files, and a file that was just created is not tracked yet: `git add <file>`. The files of a machine, `hosts/<host>/`, are tracked like the rest.
 - **Evaluation fails with `path ... does not exist`.** A module references a file that was deleted. Search for leftovers before committing a deletion, for example `grep -rn 'conf/hypr' /etc/nixos --include='*.nix'`.
+- **A package fails the `noBrokenSymlinks` check** (it happened to `tela-circle-icon-theme` on a newer nixpkgs). The usual cause and fix are in the [user page](../user/troubleshooting.md#flakes-and-git). As a last resort, `overrideAttrs { dontCheckForBrokenSymlinks = true; }` silences the check at the price of missing icons.
+
+### Home Manager
+
+- **Nautilus reports a missing `gtk-4.0/gtk.css`.** Home Manager's legacy default imported the GTK 3 theme into GTK 4. `gtk4.theme = null;` in `users/features/gnome-custom.nix` adopts the new behaviour.
+
+### Hyprland and Serpantinum
+
+- **`serpantinum msg workspace N` does nothing.** Under a Lua configuration, its script (`qs_manager.sh`) runs the legacy `hyprctl dispatch workspace N` first. That prints a syntax error but exits with status 0, so the Lua form after the `||` never runs. Workspaces are bound directly in `hyprland-custom.nix`. The legacy `hyprctl dispatch workspace 2` also fails by hand, with a Lua syntax error.
+- **A service started by systemd (for example `easyeffects`) lacks the graphical environment.** Home Manager's Hyprland module used to export the session variables to systemd, and it is no longer used here. See [status](status.md#not-verified).
 
 ### System
 
