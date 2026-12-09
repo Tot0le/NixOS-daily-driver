@@ -6,15 +6,26 @@ Your account has its own configuration file, `~/.config/home-manager/flake.nix`.
 
 The file lists what your account has, in two lists written from your layout when the account was created: the **features** (one line each, such as `"${daily-driver}/users/features/hyprland-custom.nix"` for Hyprland) and the **applications** (one nixpkgs name per line, under `home.packages = with pkgs; [`). Everything else you add goes below the line `Personal additions go below this line`. Why it is laid out this way: [how this works](../dev/concepts.md#layouts-and-features).
 
-After any edit below, apply it by running `home-manager switch --flake . -b bak` from the folder `~/.config/home-manager`.
+Which section to read depends on how the application is distributed. If the application's own website distributes it officially as a Flatpak, often through Flathub, use [Flatpak](#a-flatpak-application), even if nixpkgs also has it. Otherwise look in nixpkgs first, where most applications are: [a package from nixpkgs](#a-package-from-nixpkgs). One published only as a flake goes through [a flake](#an-application-that-only-exists-as-a-flake). Each section below can be read on its own.
 
 ## Remove or add a feature or an application
 
-To remove a feature or an application, delete its line, then apply. Keep the line of `base.nix`: the other features need it. A feature's keyboard shortcuts go with it. The features that exist are the files in `/etc/nixos/users/features/`; to add one, copy one of the feature lines and change the name before `.nix`. A feature that the administrator adds later does not appear in your file by itself: you add its line.
+Open `~/.config/home-manager/flake.nix`, for example with `micro ~/.config/home-manager/flake.nix`.
+
+To remove a feature or an application, delete its line. Keep the line of `base.nix`: the other features need it. A feature's keyboard shortcuts go with it. The features that exist are the files in `/etc/nixos/users/features/`; to add one, copy one of the feature lines and change the name before `.nix`. A feature that the administrator adds later does not appear in your file by itself: you add its line.
+
+Then apply the change:
+
+```bash
+cd ~/.config/home-manager
+home-manager switch --flake . -b bak
+```
 
 ## A package from nixpkgs
 
-nixpkgs is the big collection of software that NixOS draws from. This is the usual case, even for an application that also offers another way to install it. Find the package's exact name on <https://search.nixos.org/packages?channel=26.05>: the address asks for the 26.05 channel, the one this machine uses; check that 26.05 is the channel selected on the page, and pick it if not. Then add it to the list of applications, one name per line, before the `];` that closes it:
+nixpkgs is the big collection of software that NixOS draws from, and the usual place to get an application. Find the package's exact name on <https://search.nixos.org/packages?channel=26.05>: the address asks for the 26.05 channel, the one this machine uses; check that 26.05 is the channel selected on the page, and pick it if not.
+
+Then open `~/.config/home-manager/flake.nix` and add the name to the list of applications, one name per line, before the `];` that closes it:
 
 ```nix
             home.packages = with pkgs; [
@@ -23,13 +34,20 @@ nixpkgs is the big collection of software that NixOS draws from. This is the usu
             ];
 ```
 
-Here `htop` and `btop` are the package names; put yours instead, without commas. Applications whose licence is not open source are allowed too.
+Here `htop` and `btop` are the package names; put yours instead, without commas. Applications whose licence is not open source are allowed too. Then apply the change:
+
+```bash
+cd ~/.config/home-manager
+home-manager switch --flake . -b bak
+```
+
+To remove it later, delete its line and apply again.
 
 ## An application that only exists as a flake
 
-Some applications are not in nixpkgs and are only published as a flake, a self-contained Nix project usually hosted on GitHub. Adding one takes three edits in `flake.nix`. Below, `monapp` and `github:author/monapp` stand for the application's name and address.
+Some applications are not in nixpkgs and are only published as a flake, a self-contained Nix project usually hosted on GitHub. Adding one takes three additions to `~/.config/home-manager/flake.nix`. Below, `monapp` and `github:author/monapp` stand for the application's name and address.
 
-1. Say where it comes from, next to the other entries under `inputs`:
+1. Say where it comes from, next to the other entries under `inputs`, before the `};` that closes them:
 
    ```nix
        monapp.url = "github:author/monapp";
@@ -41,21 +59,44 @@ Some applications are not in nixpkgs and are only published as a flake, a self-c
    ```nix
      outputs = { nixpkgs, home-manager, daily-driver, serpantinum, monapp, ... }:
    ```
-3. Use it below the personal line. Most such projects provide a package:
+3. Use it between the line `Personal additions go below this line` and the `];` just below it. Most such projects provide a package:
 
    ```nix
-             { home.packages = [ monapp.packages.x86_64-linux.default ]; }
+             ({ pkgs, ... }: { home.packages = [ monapp.packages.${pkgs.stdenv.hostPlatform.system}.default ]; })
    ```
 
-   The exact name differs from one project to the next: `nix flake show github:author/monapp` lists what it provides. Some provide a set of settings for your account instead (often under `homeManagerModules.default`); its name then goes directly into the list of `modules`, and the project's own documentation says what you can configure.
+Then apply the change; the first time, it records the new entry in `flake.lock` by itself:
 
-Later, to update that application on its own, run `nix flake update monapp` in `~/.config/home-manager`, then apply as above. To remove it, delete the lines you added and apply again; your previous version stays available if you need to go back (see [undoing a change](troubleshooting.md#rollback-ladder)).
+```bash
+cd ~/.config/home-manager
+home-manager switch --flake . -b bak
+```
+
+Later, to update that application on its own, run `nix flake update monapp` in `~/.config/home-manager`, then apply as above. Your previous version stays available if you need to go back (see [undoing a change](troubleshooting.md#rollback-ladder)).
 
 None of this touches the system or other accounts. Software for every account, or a background service for the whole machine, is a change the administrator makes in `/etc/nixos`.
 
+### Translating a project's README
+
+A project's README often shows the package as `inputs.monapp.packages.${pkgs.system}.default`. Two things change in your file:
+
+- drop `inputs.`: your flake has no variable called `inputs`; each entry is reached by its own name, the one you added after `outputs =` in step 2;
+- write `pkgs.stdenv.hostPlatform.system` instead of `pkgs.system`, which still works but prints `evaluation warning: 'system' has been renamed to/replaced by 'stdenv.hostPlatform.system'` when you build.
+
+So `inputs.monapp.packages.${pkgs.system}.default` becomes `monapp.packages.${pkgs.stdenv.hostPlatform.system}.default`, inside the line of step 3, and you apply as above. The exact name after `packages.` differs from one project to the next: `nix flake show github:author/monapp` lists what it provides. Some provide a set of settings for your account instead (often under `homeManagerModules.default`); its name then goes directly into the list of `modules`, and the project's own documentation says what you can configure.
+
+### When the project itself is broken
+
+A flake is maintained by its author, not by this configuration, and it can break on its side. For example, a Hytale flake failed to build because it downloads an icon that no longer exists. Usually only the project's author can fix such a failure. To go back, remove the three additions from `~/.config/home-manager/flake.nix`: the `monapp.url` line under `inputs` (and its `follows` line if you added one), `monapp` in the list after `outputs =`, and the line you added below `Personal additions go below this line`. Then apply again: the entry also disappears from `flake.lock` by itself.
+
+```bash
+cd ~/.config/home-manager
+home-manager switch --flake . -b bak
+```
+
 ## A Flatpak application
 
-Flatpak is another way to install desktop applications, enabled on this machine for everyone. It installs an application for your account only, without `sudo` and without editing any file. Always add `--user`. Either download the application's `.flatpakref` file from its web page and run:
+Flatpak is another way to install desktop applications, enabled on this machine for everyone. Use it for an application whose own website distributes it officially as a Flatpak. It installs an application for your account only, without `sudo` and without editing any file: `~/.config/home-manager/flake.nix` does not change, and there is no `home-manager switch` to run. Always add `--user`. Either download the application's `.flatpakref` file from its web page and run:
 
 ```bash
 flatpak --user install <file>.flatpakref
