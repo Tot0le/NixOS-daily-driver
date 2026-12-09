@@ -177,12 +177,13 @@ in
 
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
 
-  # The first terminal shows what the account's flake will install and waits:
-  # Enter alone installs, anything else typed does not, and Ctrl+C leaves time
-  # to edit the file first. Tested in a pty with bash 5.3: trapping INT would
-  # not end `read` (the next line typed became the answer and installed
-  # anyway), so Ctrl+C is left to abort the start-up files, and what to do next
-  # is said before the question.
+  # The first terminal shows what the account's flake will install and asks:
+  # Enter alone installs, "e" opens the file in an editor and installs once it
+  # is closed, anything else installs nothing. Only an empty line or "e" acts,
+  # so that text typed ahead of the question is not taken as a yes. Ctrl+C at
+  # the question is not trapped: tested in a pty with bash 5.3, a trap on INT
+  # did not end `read` (the next line typed became the answer), so it is left
+  # to abort the start-up files.
   environment.interactiveShellInit = ''
     # -t 0: without a terminal nobody can answer, so nothing is printed or set.
     # -O: a root shell that kept the user's HOME must not install into it.
@@ -192,38 +193,103 @@ in
         export HM_IS_INSTALLING=1
         echo "🚀 Your personal environment is not installed yet. What it will contain is listed in"
         echo "   $HOME/.config/home-manager/flake.nix"
-        echo "   one line per feature and one name per application."
-        echo "   To leave something out: press Ctrl+C, delete its line (keep base.nix) with"
-        echo "   micro ~/.config/home-manager/flake.nix, then open a new terminal."
+        echo "   one line per feature and one name per application. To leave something out,"
+        echo "   delete its line there (keep base.nix)."
         echo ""
-        # A variable rather than $REPLY, unset afterwards, so the answer does not
-        # stay in the user's shell; only an empty line installs, so that text
-        # typed ahead of the question is not taken as a yes
-        if read -r -p "Press Enter to install now, or Ctrl+C to edit the file first. " hmFirstAnswer
+        echo "   Enter alone     install now"
+        echo "   e, then Enter   open that file first (Ctrl+S saves, Ctrl+Q closes), then install"
+        echo "   anything else   install nothing for now: a new terminal asks again"
+        echo ""
+        # Variables rather than $REPLY, unset at the end, so nothing stays in the
+        # user's shell
+        hmFirstInstall=""
+        if read -r -p "Your choice: " hmFirstAnswer
         then
-            if [ -z "$hmFirstAnswer" ]
-            then
-                echo "Installing (a few minutes, needs the network)..."
-                if nix run github:nix-community/home-manager/release-26.05 -- switch --flake "$HOME/.config/home-manager" -b bak
-                then
-                    echo ""
-                    echo "✅ Workspace ready. Tools and shortcuts deployed."
-                    echo "🔄 Please close and reopen this terminal to activate Zsh."
-                else
-                    echo ""
-                    echo "❌ ERROR: Installation failed!"
-                    echo "Please fix the configuration errors above, then open a new terminal to try again."
-                fi
-            else
-                echo "Not installed: only Enter alone installs. Open a new terminal to be asked again."
-            fi
+            case "$hmFirstAnswer" in
+                "")
+                    hmFirstInstall=1
+                    ;;
+                e | E)
+                    # micro is installed for everyone and shows its own shortcuts
+                    if micro "$HOME/.config/home-manager/flake.nix"
+                    then
+                        hmFirstInstall=1
+                    else
+                        echo "The editor did not open properly: nothing installed. Open a new terminal to try again."
+                    fi
+                    ;;
+                *)
+                    echo "Not installed. Open a new terminal to be asked again."
+                    ;;
+            esac
         else
             # Ctrl+D ends input without Ctrl+C's abort, so this branch can say why
             # nothing happened
             echo ""
             echo "Not installed. Open a new terminal when you are ready."
         fi
-        unset hmFirstAnswer
+
+        if [ -n "$hmFirstInstall" ]
+        then
+            echo "Installing (a few minutes, needs the network). Ctrl+C stops it."
+            # Interrupted, home-manager prints an error and exits with 1, like a
+            # failure. Run in the background, it leaves this shell in the
+            # foreground, so Ctrl+C reaches the trap below, which records it and
+            # passes it on. stdin is /dev/null: a background job reading the
+            # terminal would be stopped. The braces with 2> /dev/null hide the job
+            # number; 3>&2 keeps the real stderr for the job itself.
+            # set -m: during the start-up files bash shows job control as on but
+            # still starts jobs in its own process group (tested with bash 5.3),
+            # where they would ignore Ctrl+C and could not be reached as a group.
+            set -m
+            hmFirstStopped=""
+            trap 'hmFirstStopped=1' INT
+            { nix run github:nix-community/home-manager/release-26.05 -- switch --flake "$HOME/.config/home-manager" -b bak < /dev/null 2>&3 3>&- & } 3>&2 2> /dev/null
+            hmFirstPid=$!
+            wait "$hmFirstPid"
+            hmFirstStatus=$?
+            # Still there after wait returned: Ctrl+C was pressed, or the job
+            # touched the terminal and was suspended. Pass Ctrl+C on, resume a
+            # suspended job, and after ten rounds kill it, so this never loops
+            # for ever.
+            hmFirstTries=0
+            while kill -0 "$hmFirstPid" 2> /dev/null
+            do
+                hmFirstTries=$((hmFirstTries + 1))
+                if [ "$hmFirstTries" -gt 10 ]
+                then
+                    kill -KILL -- "-$hmFirstPid" 2> /dev/null
+                elif [ -n "$hmFirstStopped" ]
+                then
+                    kill -INT -- "-$hmFirstPid" 2> /dev/null
+                fi
+                kill -CONT -- "-$hmFirstPid" 2> /dev/null
+                wait "$hmFirstPid"
+                hmFirstStatus=$?
+            done
+            # Without this, the shell would announce the finished job at its first prompt
+            disown "$hmFirstPid" 2> /dev/null
+            trap - INT
+
+            # Success first: Ctrl+C pressed as it was finishing changes nothing
+            echo ""
+            if [ "$hmFirstStatus" -eq 0 ]
+            then
+                echo "✅ Workspace ready. Tools and shortcuts deployed."
+                echo "🔄 Please close and reopen this terminal to activate Zsh."
+            elif [ -n "$hmFirstStopped" ]
+            then
+                # Stopped late, home-manager may already be installed, and then
+                # no terminal asks again
+                echo "⏹️  Installation stopped before the end. Open a new terminal window to start it again."
+                echo "   If it does not ask, run:"
+                echo "   nix run github:nix-community/home-manager/release-26.05 -- switch --flake ~/.config/home-manager -b bak"
+            else
+                echo "❌ Installation failed: the messages above say why. It is often a line of"
+                echo "   $HOME/.config/home-manager/flake.nix: fix it, then open a new terminal to try again."
+            fi
+        fi
+        unset hmFirstAnswer hmFirstInstall hmFirstStopped hmFirstPid hmFirstStatus hmFirstTries
     fi
   '';
 

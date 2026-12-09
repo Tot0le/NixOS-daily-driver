@@ -6,14 +6,17 @@ After the restart, the login screen lists your account. Log in with GNOME: the g
 
 ## The first terminal
 
-The first time you log in, your account's own environment (its applications, its shell, its settings) is not installed yet. It is set up from the first terminal you open. Before downloading anything, the terminal shows the path of your configuration file, `~/.config/home-manager/flake.nix`, which lists what will be installed: one line per feature (Hyprland, kitty, zsh, and so on) and one name per application. It then waits:
+The first time you log in, your account's own environment (its applications, its shell, its settings) is not installed yet. It is set up from the first terminal you open. Before downloading anything, the terminal shows the path of your configuration file, `~/.config/home-manager/flake.nix`, which lists what will be installed: one line per feature (Hyprland, kitty, zsh, and so on) and one name per application. It then asks what to do:
 
-- **Enter** alone installs everything the file lists (anything typed before Enter installs nothing). This takes a few minutes and needs the internet, and ends with `Workspace ready`. Close the terminal and open a new one, as the message asks.
-- **Ctrl+C** installs nothing, so that you can edit the file first: run `micro ~/.config/home-manager/flake.nix`, delete the lines of what you do not want (keep the line of `base.nix`), save with Ctrl+S, quit with Ctrl+Q, then open a new terminal from the menu or with a shortcut. The question comes back in each such terminal until the environment is installed; a terminal started by typing a command in the one where you pressed Ctrl+C does not ask.
+- **Enter** alone installs everything the file lists. This takes a few minutes and needs the internet, and ends with `Workspace ready`. Close the terminal and open a new one, as the message asks.
+- **e**, then Enter, opens the file in the micro editor first. Delete the lines of what you do not want (keep the line of `base.nix`), save with Ctrl+S and close with Ctrl+Q: the installation starts as soon as the editor closes.
+- Anything else, then Enter, installs nothing. Open a new terminal window from the menu or with a shortcut when you are ready: the question comes back in each new window until the environment is installed. A terminal started by typing a command in this one does not ask.
+
+Pressing **Ctrl+C** during the installation stops it, with the message `Installation stopped before the end`: nothing is wrong with your file, and a new terminal window asks again. If it was stopped late and a new window does not ask, start the setup yourself as below. Pressing Ctrl+C at the question itself installs nothing either.
 
 What each line is, and how to add or remove one later, is in [add software](add-software.md#remove-or-add-a-feature-or-an-application).
 
-If it ends with `ERROR: Installation failed!` instead, read the error printed above it, then open a new terminal: the question comes back until the setup has succeeded once. A mistake made while editing the file shows up here.
+If it ends with `Installation failed` instead, read the error printed above it: a mistake made while editing the file shows up here. Fix the file, then open a new terminal: the question comes back until the setup has succeeded once.
 
 If nothing happens when you open a terminal, or you would rather not answer the question, start the setup yourself:
 
