@@ -38,8 +38,10 @@
     in {
       homeConfigurations."@USERNAME@" = home-manager.lib.homeManagerConfiguration {
         inherit pkgs;
+        # hyprland-custom.nix loads Serpantinum from this input, so deleting
+        # that feature's line is enough to drop the shell
+        extraSpecialArgs = { inherit serpantinum; };
         modules = [
-          serpantinum.homeManagerModules.default
           # @MODULES@
           {
             home.username = "@USERNAME@";

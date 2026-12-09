@@ -21,7 +21,7 @@ Inputs of the resulting flake:
 - `daily-driver` at `path:/etc/nixos` with `flake = false`: the local checkout, used as a plain source tree. The comment gives the refresh command, `nix flake update daily-driver`.
 - `serpantinum` at `github:ilyamiro/serpantinum/e0c1d79375bc7adfd01fecb8a4e319d521df1ea9`, the revision of v2.3.0 that this configuration was tested with. The comment says why (without a revision, a new account would get upstream's revision of that day), that `nix flake update serpantinum` does not move it, and points to [updating](../../../../user/updating.md#update-serpantinum) to change it. Accounts created before 9 December 2026 have the address without a revision.
 
-Output: `homeConfigurations."@USERNAME@"`, built with `home-manager.lib.homeManagerConfiguration` on a `pkgs` for `x86_64-linux` with `allowUnfree`. Its modules are, in order: `serpantinum.homeManagerModules.default`; the line `# @MODULES@`, which becomes a comment, one `"${daily-driver}/users/features/<name>.nix"` line per feature, a comment and an inline module listing the packages under `with pkgs;`; a small module setting `home.username`, `home.homeDirectory` (`/home/@USERNAME@`) and `programs.home-manager.enable`. A comment after them marks where personal additions go.
+Output: `homeConfigurations."@USERNAME@"`, built with `home-manager.lib.homeManagerConfiguration` on a `pkgs` for `x86_64-linux` with `allowUnfree`, and `extraSpecialArgs = { inherit serpantinum; }`, which hands the `serpantinum` input to every module as an argument: `users/features/hyprland-custom.nix` loads Serpantinum's module from it, so deleting that feature's line drops the shell. Its modules are, in order: the line `# @MODULES@`, which becomes a comment, one `"${daily-driver}/users/features/<name>.nix"` line per feature, a comment and an inline module listing the packages under `with pkgs;`; a small module setting `home.username`, `home.homeDirectory` (`/home/@USERNAME@`) and `programs.home-manager.enable`. A comment after them marks where personal additions go.
 
 ## Who depends on it
 
@@ -33,6 +33,7 @@ A change here reaches only accounts created afterwards: an existing `flake.nix` 
 
 ## Known traps
 
+- Accounts created before 9 December 2026 list `serpantinum.homeManagerModules.default` themselves and do not set `extraSpecialArgs`; `hyprland-custom.nix` then loads nothing. Adding `extraSpecialArgs` to such a flake without deleting that line loads the module twice, and the evaluation fails with ``The option `…' … is already declared``.
 - `release-26.05` is written here and in the first-terminal hook of `configuration.nix`; both change together.
 - Moving the Serpantinum revision here only changes accounts created afterwards; build it first with an existing account (see [updating](../../../../user/updating.md#update-serpantinum)), since `conf/hyprland-shortcuts.nix` is checked against that revision's shortcuts.
 - The name `daily-driver` is known to be misleading and is item 5 of the [maintainer notes](../../../maintainer-notes.md); it appears in this template, in every existing account's flake and in the docs.

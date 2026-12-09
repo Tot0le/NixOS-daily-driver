@@ -63,6 +63,7 @@ On the maintainer's machine, 9 December 2026, on copies of a new account's flake
 
 - With a revision in Serpantinum's address: `nix flake update serpantinum` left the lock on that revision; replacing the revision in the address moved the lock to it at the next `nix flake lock`, and putting the old one back moved it back.
 - A flake rendered from the template that names `e0c1d79` locked that revision by itself, and built the same generation, store path for store path, as the former template locked on the same revisions, for `all-Feature` and for `simple`.
+- `hyprland-custom.nix` loading Serpantinum's module from `extraSpecialArgs`, compared with the former template, all locked on the same revisions: `simple` built the same generation; `all-Feature` built the same files (the two `home-manager-path` trees are identical), its only difference being the position of the `serpantinum` package in the package list; deleting the `hyprland-custom.nix` line alone built the same generation as deleting both lines from the former template; a flake in the former format (module listed, no `extraSpecialArgs`) built against the new code gave the same generation as before; and deleting only the `hyprland-custom.nix` line from such a flake, the module line staying, gave the same generation as deleting it from the new template.
 
 ## Not verified
 

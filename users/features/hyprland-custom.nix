@@ -1,4 +1,4 @@
-{ config, pkgs, lib, ... }:
+args@{ config, pkgs, lib, ... }:
 
 let
   # Source tree the serpantinum package is built from. It also carries the
@@ -93,6 +93,14 @@ let
   '') hyprlandShortcuts);
 in
 {
+  # Serpantinum's own module comes with this feature, so that deleting this one
+  # line of an account's flake drops the whole shell. The flake hands its input
+  # over through extraSpecialArgs: imports are resolved before config exists, so
+  # an argument set in _module.args would silently not be seen here. Flakes
+  # created before 9 December 2026 list the module themselves and hand nothing
+  # over; loading it from both places would fail ("already declared").
+  imports = lib.optional (args ? serpantinum) args.serpantinum.homeManagerModules.default;
+
   programs.serpantinum = {
     enable = true;
     # The Hyprland autostart launches the daemon; the default systemd unit is

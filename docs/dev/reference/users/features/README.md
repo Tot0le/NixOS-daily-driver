@@ -19,7 +19,7 @@ One file per concern is what lets an account drop a feature: Nix cannot un-impor
 | `gnome-custom.nix` | GNOME theme, extensions, wallpaper and the wallpaper tutorial in `~/Pictures`, with the options `my.gnome.wallpaper`, `my.gnome.desktopIcons` and `my.gnome.taskbar` ([`conf/theme/`](../../conf/theme.md)). |
 | `kitty-terminal.nix` | kitty and fastfetch with their files ([`conf/kitty/`](../../conf/kitty.md), [`conf/fastfetch/`](../../conf/fastfetch.md)); the `terminal` shortcut. |
 | `zsh-shell.nix` | zsh with oh-my-zsh, Starship and `toggle_prompt`; the `togglePrompt` shortcut. |
-| `hyprland-custom.nix` | Serpantinum and the Hyprland configuration ([concepts](../../../concepts.md#the-desktop-shell)). |
+| `hyprland-custom.nix` | Serpantinum and the Hyprland configuration ([concepts](../../../concepts.md#the-desktop-shell)). Loads Serpantinum's module itself when the account's flake hands over the `serpantinum` input with `extraSpecialArgs`. |
 | `kathara.nix` | Kathará, built from PyPI. |
 | `curseforge.nix` | CurseForge as an AppImage. No layout lists it. |
 | `pick-color.nix` | `pick_color.sh` and the `picker` shortcut ([page](../../scripts/pick_color.sh.md)). |

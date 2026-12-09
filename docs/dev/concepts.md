@@ -97,7 +97,7 @@ Serpantinum is consumed as a flake input. Nothing of it is copied into this repo
 
 `users/features/hyprland-custom.nix` wires it in:
 
-1. **Enables the shell for the user:** `programs.serpantinum.enable = true` with `systemd.enable = false`. The default systemd unit is tied to `graphical-session.target` and would also start in a GNOME session; the Hyprland autostart (`serpantinumd start`) launches it instead.
+1. **Loads and enables the shell for the user.** It imports Serpantinum's Home Manager module from the `serpantinum` input, which the account's flake hands over with `extraSpecialArgs`, so that the feature's line is the only one to delete to drop the shell. It sets `programs.serpantinum.enable = true` with `systemd.enable = false`. The default systemd unit is tied to `graphical-session.target` and would also start in a GNOME session; the Hyprland autostart (`serpantinumd start`) launches it instead.
 2. **Links the upstream compositor configuration.** `compositors/hyprland/config` is taken from the source tree the Serpantinum package was built from (`config.programs.serpantinum.package.src`, because the package itself does not install `compositors/`) and linked as `~/.config/hypr/config`. Its `keybinds.lua` is rewritten at build time according to `conf/hyprland-shortcuts.nix` (see [shortcuts](../user/shortcuts.md)).
 3. **Generates `~/.config/hypr/hyprland.lua`:** the upstream entry point followed by this repository's overrides, so that they win:
    - `kb_layout = "fr"`: upstream defaults to a US layout. This stays until upstream offers a setting for it.

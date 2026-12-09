@@ -47,7 +47,7 @@ Some applications are not in nixpkgs and are only published as a flake, a self-c
              { home.packages = [ monapp.packages.x86_64-linux.default ]; }
    ```
 
-   The exact name differs from one project to the next: `nix flake show github:author/monapp` lists what it provides. Some provide a set of settings for your account instead (Serpantinum does, under `homeManagerModules.default`); its name then goes directly into the list of `modules`, and the project's own documentation says what you can configure.
+   The exact name differs from one project to the next: `nix flake show github:author/monapp` lists what it provides. Some provide a set of settings for your account instead (often under `homeManagerModules.default`); its name then goes directly into the list of `modules`, and the project's own documentation says what you can configure.
 
 Later, to update that application on its own, run `nix flake update monapp` in `~/.config/home-manager`, then apply as above. To remove it, delete the lines you added and apply again; your previous version stays available if you need to go back (see [undoing a change](troubleshooting.md#rollback-ladder)).
 
