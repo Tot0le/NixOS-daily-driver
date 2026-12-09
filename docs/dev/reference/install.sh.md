@@ -13,9 +13,13 @@ A machine other than the maintainer's needs its own hardware description, boot l
 ## What it reads
 
 - **Questions:** primary username (default: the user who ran `sudo`), full name, layout (the `*.nix` files in `users/layouts`, default `all-Feature`; two lines before the question say that it is the starting list of features and applications, which can be trimmed before the first install), machine name (default `<username>-pc`, underscores turned into `-`).
-- **`/etc/nixos.orig/configuration.nix`**, the installer's own configuration moved aside before cloning: the first `system.stateVersion` line, and every single-line, uncommented `boot.loader.*` setting. If no `system.stateVersion` is read, it uses the running release (`nixos-version`). If no `boot.loader` line is read, it uses systemd-boot when `/sys/firmware/efi` exists, and otherwise stops.
+- **`/etc/nixos.orig/configuration.nix`**, the installer's own configuration moved aside before cloning: the first `system.stateVersion` line, and every single-line, uncommented `boot.loader.*` setting. If no `system.stateVersion` is read, it uses the running release (`nixos-version`). Either way, a release newer than the configuration's is replaced by the configuration's, with a message. If no `boot.loader` line is read, it uses systemd-boot when `/sys/firmware/efi` exists, and otherwise stops.
 - **The running system:** `timedatectl` for the time zone, `localectl status` for the locale (`LANG` and `LC_*`), the console keymap and the X11 layout and variant; `nixos-version` for the running release; `nixos-generate-config --show-hardware-config` for the hardware. Values reported as `n/a` or `(unset)` are left out so that NixOS applies its own default.
-- **`flake.nix`**, only to read the release it is built on.
+- **`flake.nix`**, only to read the release it is built on. It stops if it cannot read one.
+
+## What it checks first
+
+Before the questions, it compares the running release (the leading `<digits>.<digits>` of `nixos-version`, so that a pre-release image counts as its release) with the configuration's, and stops if it cannot read it. When the running release is newer, it says that installing would take the machine back to an older release, gives the address of the configuration's installer image (`https://channels.nixos.org/nixos-<release>/latest-nixos-graphical-x86_64-linux.iso`) and stops unless the answer is `y`. When it is older, it only says that the installation also upgrades the system.
 
 ## What it produces
 
@@ -40,6 +44,6 @@ A machine other than the maintainer's needs its own hardware description, boot l
 - **`boot`, not `switch`, on purpose.** In an earlier test, switching live restarted the installing person's desktop session, left a black screen and killed the terminal running the script ([troubleshooting](../troubleshooting.md#system)).
 - **If the build fails**, the script has already created `hosts/<machine>` and staged it. The message gives the command to run again after fixing the cause: `sudo nixos-rebuild boot --flake /etc/nixos#<machine>`. Running `install.sh` again asks the questions again and refuses a machine name whose directory exists, so give another name or remove the directory first.
 - **Boot loader lines are matched by a pattern.** `^[[:space:]]*boot\.loader\.[^#]*;` copies single lines only; a setting spread over several lines, or a line with a `#` comment after it, is not copied. The script prints what it copied; check it.
-- **The upgrade warning depends on the text of `flake.nix`** (`nixpkgs/nixos-<digits>.<digits>`); a different URL shape skips it without a message.
+- **The release check depends on the text of `flake.nix`** (`nixpkgs/nixos-<digits>.<digits>`); with a different address shape the script stops at once, so changing the `nixpkgs` address means changing that pattern too.
 - **Declared accounts only.** If the person running `sudo` is not the primary username, the script warns that NixOS "normally removes" accounts the configuration does not declare, and asks for confirmation. That claim is the script's, not something checked here.
 - **The time zone, locale and keyboard it captures** have not been compared with what ends up written in `default.nix` ([not verified](../status.md#not-verified)).

@@ -26,6 +26,49 @@ echo "🚀 NixOS daily driver - first installation"
 echo "==============================================="
 echo ""
 
+# --- NixOS release ---------------------------------------------------------------
+
+# A release as one number (26.05 -> 2605), so that two releases can be compared
+releaseNumber() {
+    [[ "$1" =~ ^([0-9]+)\.([0-9]+)$ ]] || return 1
+    echo $(( 10#${BASH_REMATCH[1]} * 100 + 10#${BASH_REMATCH[2]} ))
+}
+
+# The machine ends up on the nixpkgs release flake.nix declares, whatever release
+# the installer image ran. Checked before the questions, so that a refusal costs
+# nothing.
+declare configRelease=""
+configRelease="$(grep -oE 'nixpkgs/nixos-[0-9]+\.[0-9]+' flake.nix | head -n 1 | sed 's|.*nixos-||' || true)"
+releaseNumber "$configRelease" > /dev/null || die "Could not read the NixOS release flake.nix is built on (no 'nixpkgs/nixos-<release>' address)."
+# Only the leading digits: a pre-release image reports e.g. "26.11pre912345.abcdef"
+declare runningRelease=""
+runningRelease="$(nixos-version | grep -oE '^[0-9]+\.[0-9]+' || true)"
+declare installerImage="https://channels.nixos.org/nixos-$configRelease/latest-nixos-graphical-x86_64-linux.iso"
+
+if ! releaseNumber "$runningRelease" > /dev/null
+then
+    die "Could not read the NixOS release this system runs (nixos-version)."
+elif [ "$(releaseNumber "$runningRelease")" -gt "$(releaseNumber "$configRelease")" ]
+then
+    # A virtual machine installed from a 26.11 image and taken back to 26.05 this
+    # way no longer started (docs/dev/status.md): refuse unless the person confirms
+    echo "⛔ This system runs NixOS $runningRelease, which is newer than the release this"
+    echo "   configuration is built on ($configRelease). Installing would take the machine back"
+    echo "   to an older release, and a test machine installed that way no longer started."
+    echo "   Reinstall from a NixOS $configRelease installer image, then run this script again:"
+    echo "   $installerImage"
+    echo "   (see docs/user/install.md)."
+    declare confirmOlder=""
+    read -r -p "Continue anyway, at the risk of a machine that does not start? (y/N): " confirmOlder
+    [[ "$confirmOlder" =~ ^[Yy]$ ]] || die "Stopped: nothing was changed. Use a NixOS $configRelease installer image."
+elif [ "$(releaseNumber "$runningRelease")" -lt "$(releaseNumber "$configRelease")" ]
+then
+    echo "ℹ️  This system runs NixOS $runningRelease and the configuration is built on $configRelease:"
+    echo "   installing also upgrades it to $configRelease. An installer image of release $configRelease"
+    echo "   avoids that: $installerImage"
+    echo ""
+fi
+
 # --- Questions ---------------------------------------------------------------
 
 declare defaultUser="${SUDO_USER:-}"
@@ -75,8 +118,19 @@ fi
 
 if [ -z "$stateVersion" ]
 then
-    stateVersion="$(nixos-version | cut -d. -f1,2)"
+    stateVersion="$runningRelease"
     echo "ℹ️  No installer configuration to read the first-install release from: using the current release ($stateVersion)."
+fi
+
+# nixpkgs knows nothing about the defaults of a later release, so a newer value
+# would describe data no module of this configuration can handle: after an
+# installer of a newer release, record the configuration's instead
+releaseNumber "$stateVersion" > /dev/null || die "Could not understand the first-install release '$stateVersion'."
+if [ "$(releaseNumber "$stateVersion")" -gt "$(releaseNumber "$configRelease")" ]
+then
+    echo "⚠️  The first-install release read ($stateVersion) is newer than the configuration's"
+    echo "   ($configRelease): recording $configRelease instead."
+    stateVersion="$configRelease"
 fi
 
 if [ -z "$bootLines" ]
@@ -132,18 +186,6 @@ printf '%s' "$localeLines"
 echo ""
 
 # --- Warnings -------------------------------------------------------------------
-
-# The flake is built on the nixpkgs release it declares: an older installer image
-# means an upgrade
-declare configRelease=""
-configRelease="$(grep -oE 'nixpkgs/nixos-[0-9]+\.[0-9]+' flake.nix | head -n 1 | sed 's|.*nixos-||' || true)"
-declare runningRelease=""
-runningRelease="$(nixos-version | cut -d. -f1,2)"
-if [ -n "$configRelease" ] && [ "$configRelease" != "$runningRelease" ]
-then
-    echo "ℹ️  This system runs NixOS $runningRelease and the configuration is built on $configRelease:"
-    echo "   that is an upgrade. An installer image of release $configRelease avoids it."
-fi
 
 # Accounts that the new configuration does not declare are normally removed
 if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != "$targetUser" ]
