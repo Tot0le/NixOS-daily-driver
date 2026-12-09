@@ -14,7 +14,7 @@ To remove a feature or an application, delete its line, then apply. Keep the lin
 
 ## A package from nixpkgs
 
-nixpkgs is the big collection of software that NixOS draws from. This is the usual case, even for an application that also offers another way to install it. Find the package's exact name with `nix search nixpkgs <word>` or on <https://search.nixos.org/packages>. Then add it to the list of applications, one name per line, before the `];` that closes it:
+nixpkgs is the big collection of software that NixOS draws from. This is the usual case, even for an application that also offers another way to install it. Find the package's exact name on <https://search.nixos.org/packages?channel=26.05>: the address asks for the 26.05 channel, the one this machine uses; check that 26.05 is the channel selected on the page, and pick it if not. Then add it to the list of applications, one name per line, before the `];` that closes it:
 
 ```nix
             home.packages = with pkgs; [

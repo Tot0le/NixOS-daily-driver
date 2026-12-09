@@ -34,7 +34,7 @@ A change here reaches only accounts created afterwards: an existing `flake.nix` 
 ## Known traps
 
 - Accounts created before 9 December 2026 list `serpantinum.homeManagerModules.default` themselves and do not set `extraSpecialArgs`; `hyprland-custom.nix` then loads nothing. Adding `extraSpecialArgs` to such a flake without deleting that line loads the module twice, and the evaluation fails with ``The option `…' … is already declared``.
-- `release-26.05` is written here and in the first-terminal hook of `configuration.nix`; both change together.
+- `release-26.05` is written here and in the first-terminal hook of `configuration.nix`, and `channel=26.05` in the package-search comment of `users/render.nix` and in [add software](../../../../user/add-software.md#a-package-from-nixpkgs); all change together.
 - Moving the Serpantinum revision here only changes accounts created afterwards; build it first with an existing account (see [updating](../../../../user/updating.md#update-serpantinum)), since `conf/hyprland-shortcuts.nix` is checked against that revision's shortcuts.
 - The name `daily-driver` is known to be misleading and is item 5 of the [maintainer notes](../../../maintainer-notes.md); it appears in this template, in every existing account's flake and in the docs.
 - Any change to `/etc/nixos` makes each account's lock out of date until `nix flake update daily-driver` is run ([updating](../../../../user/updating.md#apply-a-change-made-in-this-repository)).
