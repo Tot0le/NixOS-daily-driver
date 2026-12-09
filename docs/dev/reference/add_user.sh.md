@@ -1,6 +1,6 @@
 # `add_user.sh`
 
-*Back to the [reference index](README.md). Written from reading `add_user.sh`; the script has not been re-run for this page (see [status](../status.md#not-verified)).*
+*Back to the [reference index](README.md). Written from reading `add_user.sh`; run on a virtual machine on 7 December 2026 (see [status](../status.md#verified)).*
 
 ## What it is for
 
@@ -35,7 +35,7 @@ An account has to exist in two places, the system (`useradd`, a password) and th
 
 ## Known traps
 
-- **`switch` from inside a graphical session.** On a virtual machine, a `switch` from a terminal in the GNOME session once ended on a black screen ([troubleshooting](../troubleshooting.md#system)). The troubleshooting entry says the risk is mostly when the release changes.
+- **`switch` from inside a graphical session.** On a virtual machine, a `switch` from a terminal in the GNOME session once ended on a black screen ([troubleshooting](../troubleshooting.md#system)). The troubleshooting entry says the risk is mostly when the release changes. On 7 December 2026 its own `switch`, run from the GNOME session of a virtual machine, did not freeze it.
 - **The closing message separates the two settings.** Admin rights are read from `users.nix` at every rebuild, so the message says to edit that file and rebuild. The layout only fills the account's flake when it is created: afterwards its lines of features and applications in `~/.config/home-manager/flake.nix` count, which the account edits itself, and the message points there and to [add software](../../user/add-software.md#remove-or-add-a-feature-or-an-application).
 - **`chown -R` covers the whole home folder.** It is meant for a newly created account; on an account that already existed (the "already exists" case), it also resets the owner of every file in its home.
 - What has been run of this script is in [status](../status.md#not-verified).

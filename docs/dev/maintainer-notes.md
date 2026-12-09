@@ -5,11 +5,8 @@
 ## To do before merging `flake-migration` into `main`
 
 1. **Squash the branch** into a few clean commits (a merge with `git merge --squash`, or an interactive rebase). The commit hashes you may have noted in other files will not survive it; the documentation cites none.
-2. **Test the rewritten `install.sh` and `add_user.sh` on a virtual machine.** A new run of the installer on the virtual machine passed without the earlier blocking bug (`boot` does not touch the running session), but only GNOME on a new account was seen. Still to exercise: the `nixos-rebuild boot` version, reading `/etc/nixos.orig/configuration.nix` (the VM fell back to systemd-boot), `add_user.sh`, and a second account. Then move each line to "Verified" in [status](status.md).
+2. **Exercise what the virtual machine test of 7 December 2026 left out:** the warnings of `install.sh` and its reboot offer ([status](status.md#not-verified)).
 3. **Validate the per-user opt-out, then switch your own account to it.** The work is on the branch `feat/per-user-opt-out`, checked out in `~/dev/nixos-opt-out` so that `/etc/nixos` stays untouched until it is merged. Each account's flake now lists its features and applications one per line, written once from its layout ([concepts](concepts.md#layouts-and-features)); the first terminal shows where that file is and waits for Enter. In order:
-   - the branch exists only locally: push it first (a VM install clones from GitHub, see [install](../user/install.md)), or copy the working tree onto the VM;
-   - on a virtual machine, a fresh install of the branch with `all-Feature`; at that account's first terminal: the path is shown, Ctrl+C, remove the line of `hyprland-custom` and one application, open a new terminal, Enter, and check that both are absent;
-   - then a `simple` account with `add_user.sh`, and its first terminal: its flake lists only `base.nix`;
    - merge the branch into `flake-migration`, and rebuild the system so that the new first-terminal question and layout checks are installed;
    - straight after, on your account: `/etc/nixos/tools/migrate-home-flake.sh` to see the change, then with `--apply` (it keeps `flake.nix.bak`); then, from `~/.config/home-manager`, `nix flake update daily-driver`, `home-manager build --flake .`, and only then `home-manager switch`. Between the merge and the migration your flake no longer builds ([updating](../user/updating.md#move-an-older-flake-to-one-line-per-feature)). Leave the `alice` test account as it is: its flake, if it has one, stops building like any older flake.
 

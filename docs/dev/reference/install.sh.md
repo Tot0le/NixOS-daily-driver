@@ -1,6 +1,6 @@
 # `install.sh`
 
-*Back to the [reference index](README.md). Written from reading `install.sh`; the script has not been re-run for this page (see [status](../status.md#not-verified)).*
+*Back to the [reference index](README.md). Written from reading `install.sh`; run on a virtual machine on 7 December 2026 (see [status](../status.md#verified)).*
 
 ## What it is for
 
@@ -31,7 +31,7 @@ A machine other than the maintainer's needs its own hardware description, boot l
 ## How to change it safely
 
 - It must be run with `sudo`, from the clone in `/etc/nixos`; it refuses otherwise.
-- Test changes on a virtual machine, not on a machine you depend on: it builds and activates a new system for the next boot. Only a version of the script that ended with `switch` has been tested that way; the current one, with `boot`, has not ([not verified](../status.md#not-verified)).
+- Test changes on a virtual machine, not on a machine you depend on: it builds and activates a new system for the next boot. The current version, with `boot`, was run that way on 7 December 2026 ([status](../status.md#verified)).
 - Whatever goes into the generated files comes from the running system or from your answers and ends up inside Nix strings. Keep the checks: the username and machine name patterns, the refusal of `"`, `\`, `$` and backticks in the full name, and the `nix-instantiate --parse` pass.
 - If you change what the generated `default.nix` contains, update [`hosts/nixos/default.nix.md`](hosts/nixos/default.nix.md) and [concepts](../concepts.md#machines).
 

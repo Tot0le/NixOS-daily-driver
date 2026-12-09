@@ -1,6 +1,6 @@
 # Status
 
-*Last updated 6 December 2026. Before: [concepts](concepts.md). This page is the only place where doubt is written down: the other pages state what is established. When you check something listed here, update this page in the same commit and date the line.*
+*Last updated 9 December 2026. Before: [concepts](concepts.md). This page is the only place where doubt is written down: the other pages state what is established. When you check something listed here, update this page in the same commit and date the line.*
 
 Written against NixOS 26.05, Home Manager `release-26.05`, Hyprland 0.55 and Serpantinum v2.3.0.
 
@@ -52,15 +52,21 @@ On the maintainer's machine, 6 December 2026, in a separate working tree:
 - The first-terminal question of `configuration.nix`, with the hook text taken from the built configuration and loaded with `bash --rcfile` (with `NOSYSBASHRC=1`, so that the installed `/etc/bashrc` stayed out), in a pseudo-terminal, with bash 5.3, a stand-in `nix` and a temporary home: Enter alone ran the installation command; `no` then Enter, Ctrl+C and Ctrl+D installed nothing, and the shell stayed usable; without a terminal nothing was printed or set; a shell started from the first one after Ctrl+C did not ask again; no answer variable was left in the shell.
 - A copy of the maintainer's flake in the older format, evaluated against the new code, stopped with ``The option `home.stateVersion' was accessed but has no value defined``, the message [troubleshooting](../user/troubleshooting.md#home-manager) names.
 
+On a virtual machine, 7 December 2026, on the branch `feat/per-user-opt-out`, test run by the maintainer:
+
+- A new installation from a NixOS 26.05 installer image with `install.sh` and the `all-Feature` layout. The GRUB boot loader chosen by the NixOS installer was carried over (the script can only take it from `/etc/nixos.orig/configuration.nix`).
+- The account's flake was written by the activation script in the list format (one line per feature, one name per application).
+- Deleting the lines of `hyprland-custom.nix`, of the Serpantinum module and of `gitkraken` before the first installation: none of the three was installed. Adding `htop` to the list afterwards: it was installed.
+- `add_user.sh`, its first real run, with a `simple` account: the account was created, its password asked, `hosts/<machine>/users.nix` updated, and its `nixos-rebuild switch`, run from inside the GNOME session, did not freeze it. That account has neither `kitty` nor `code` (VS Code), and its shell is bash, as its `simple` layout (`base` only) intends.
+
 ## Not verified
 
-- The current `install.sh` (`nixos-rebuild boot`, reboot offer, warnings), reading the boot loader settings from `/etc/nixos.orig/configuration.nix` (the virtual machine fell back to systemd-boot), `add_user.sh`, and a second account.
-- A new account's flake being pinned to the system's nixpkgs revision: only evaluated, not run on a created account.
+- The warnings of `install.sh` (an installer of another release, a logged-in account the configuration does not declare) and its reboot offer: the run of 7 December 2026 did not report on them.
+- A new account's flake being pinned to the system's nixpkgs revision: the virtual machine of 7 December 2026 built such a flake (the `all-Feature` account's), but whether the revision written in them was the system's was not checked.
 - `tools/migrate-home-flake.sh` on the maintainer's real flake: only tried on copies of it (5 December 2026).
 - The first-terminal question in a real graphical terminal (GNOME Console, kitty) and in a text console, and whether Ctrl+C there also skips `~/.bashrc`: only tried in a pseudo-terminal (6 December 2026).
 - The `-O` condition of the first-terminal hook (a flake owned by someone else, such as a root shell that kept a user's `HOME`): not tried, it needs a second owner (6 December 2026).
 - A package name that nixpkgs keeps as an alias of a removed package passes the layout check (`lib.hasAttrByPath` only sees that the name exists) and would only fail at the account's first `home-manager switch`. Read from the code, not tried (5 December 2026).
-- A new account's flake written from its layout's lists (5 December 2026): the flake `configuration.nix` renders was built with `home-manager` from a copy, and gave the same environment as the former layouts (same packages in another order; only the corrected wallpaper tutorial differs). The activation script copying it into a real account's home has not run.
 - Hyprland on a freshly created account. The virtual machine test only validated GNOME, and Hyprland does not start in a virtual machine (see [troubleshooting](../user/troubleshooting.md#hyprland-serpantinum-and-shortcuts)). It is to be tried on the maintainer's machine with a test account, activated with `nixos-rebuild test` so a throwaway account does not become the default generation.
 - Whether the time zone, locale and keyboard that `install.sh` captures from the running installer session actually match it once written into `hosts/<machine>/default.nix` (see [install](../user/install.md#3-review-what-is-shared-by-every-machine)).
 - A virtual-machine account that the configuration no longer declares was still offered by the login screen. Not investigated.
@@ -70,7 +76,7 @@ On the maintainer's machine, 6 December 2026, in a separate working tree:
 
 - Moving or disabling a shortcut from `local.lua`. It follows Hyprland's documented `hl.unbind`; adding one works.
 - The seeding of `local.lua` on a freshly created account.
-- Adding a package from nixpkgs or an external flake to a user flake, as described in [add software](../user/add-software.md). The examples follow from the structure of `users/templates/home-flake.nix` and were not run. That the switch records a new input in `flake.lock` by itself is also not checked.
+- Adding an application from an external flake to a user flake, as described in [add software](../user/add-software.md). The example follows from the structure of `users/templates/home-flake.nix` and was not run. That the switch records a new input in `flake.lock` by itself is also not checked.
 - The installation sequence on real hardware.
 - Installing over a machine that already had its own NixOS configuration. What `install.sh` keeps from `/etc/nixos.orig/configuration.nix` (single-line, uncommented `boot.loader` settings and the first `system.stateVersion`) and what it does when that file is missing (the running release recorded as `system.stateVersion`, systemd-boot on UEFI, a stop on legacy BIOS) comes from reading the script, not from a run. See [install](../user/install.md#requirements).
 - Choosing the Hyprland session with an account whose flake does not list `hyprland-custom.nix`, and what Hyprland shows then. No way is known to hide the session entry for some accounts only.
@@ -93,7 +99,8 @@ On the maintainer's machine, 6 December 2026, in a separate working tree:
 - **Some things are system-wide**, with no per-account opt-out: Steam, Lunar Client, LibreOffice, Flatpak, TCP port 25565, and the `docker` group for every account (equivalent to root). What an account's flake lists, on the other hand, it can drop line by line ([add software](../user/add-software.md)).
 - **A feature added to a layout later does not reach existing accounts** (5 December 2026, by design): the layout is only read when an account is created, so each existing account adds the line to its own flake.
 - **`users/features/curseforge.nix` is in no layout** (5 December 2026): the feature is unfinished. An account can still add its line.
-- **Activating from the desktop can freeze it.** On a virtual machine a `switch` from inside the GNOME session ended on a black screen ([troubleshooting](troubleshooting.md#system)). Cause not established.
+- **Activating from the desktop can freeze it.** On a virtual machine a `switch` from inside the GNOME session ended on a black screen ([troubleshooting](troubleshooting.md#system)). Cause not established. On 7 December 2026 the `switch` of `add_user.sh`, run from inside the GNOME session of a virtual machine, did not freeze it; one run does not show that the problem is gone.
+- **An installer newer than the configuration's release left a machine that does not start** (7 December 2026). A virtual machine installed from a NixOS 26.11 installer image, then run through `install.sh` (the configuration is built on 26.05), hung at boot with `rcu_preempt detected expedited stalls` messages. The cause was not verified; the hypothesis is going back from 26.11 to 26.05.
 - **Fan control.** No host imports `modules/cooling.nix` at the moment. Two fan shortcuts (`fanMinus10`, `fanPlus10`) are still bound for GNOME for every account by `users/features/base.nix`, the six others for the accounts that have `users/features/fan-shortcuts.nix`, and none under Hyprland; they call `fan_control.sh` from `modules/cooling.nix`, and what that script does at runtime was not checked.
 - **Three optional modules are imported by no host.** `modules/cooling.nix`, `modules/corsair.nix` and `modules/virtualization.nix` are meant to be imported from a host's `default.nix` by a machine that needs them (the comment in `configuration.nix` now says so). `hosts/nixos/default.nix` imports only its hardware file and `users.nix`, and no `.nix` file of the repository references them (found on 5 December 2026, reading the files).
 - **`add_user.sh` resets the owner of a whole home folder.** At the end it runs `chown -R <name>:users /home/<name>`, meant for a new account whose flake was created by root. When the account already existed on the system (the script then skips the creation), the same command changes the owner of every file in that home (found on 5 December 2026, reading the script; the script is unchanged).

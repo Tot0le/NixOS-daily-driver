@@ -29,7 +29,7 @@ Output: `homeConfigurations."@USERNAME@"`, built with `home-manager.lib.homeMana
 
 ## How to change it safely
 
-A change here reaches only accounts created afterwards: an existing `flake.nix` is never rewritten, so each existing account has to receive the change by hand. That the pin of `nixpkgs` to the system's revision and the `path:` input work on a created account is not verified: see [status](../../../status.md#not-verified).
+A change here reaches only accounts created afterwards: an existing `flake.nix` is never rewritten, so each existing account has to receive the change by hand. A created account's flake was built on a virtual machine on 7 December 2026; whether the `nixpkgs` revision written in it was the system's was not checked: see [status](../../../status.md#not-verified).
 
 ## Known traps
 
