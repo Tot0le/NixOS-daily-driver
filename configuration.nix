@@ -231,7 +231,7 @@ in
 
         if [ -n "$hmFirstInstall" ]
         then
-            echo "Installing (a few minutes, needs the network). Ctrl+C stops it."
+            echo "Installing: this downloads a lot and can take a long time. Ctrl+C stops it."
             # Interrupted, home-manager prints an error and exits with 1, like a
             # failure. Run in the background, it leaves this shell in the
             # foreground, so Ctrl+C reaches the trap below, which records it and

@@ -52,7 +52,7 @@ If preparing the new system fails, the script stops with an error. Once the caus
 
 During the preparation, the message `Git tree '/etc/nixos' is dirty` is expected and harmless: the new `hosts/<machine>/` folder is deliberately left uncommitted, because it describes this machine only.
 
-After the restart, continue at [first login](first-login.md).
+After the restart, your own environment is not installed yet: see [after the restart](#4-after-the-restart-open-a-terminal) at the end of this page.
 
 ## 3. Review what is shared by every machine
 
@@ -65,6 +65,12 @@ Some settings apply to every machine that uses this configuration, and were chos
 Time zone, language and keyboard are not on this list: the script takes them from what you chose in the NixOS installer and writes them into `hosts/<machine>/default.nix`, leaving out anything it could not read so that NixOS uses its own default. Check that file once the machine is up. Under Hyprland, though, the keyboard is always French (AZERTY), whatever you chose.
 
 Anything specific to one machine belongs in `hosts/<machine>/default.nix` ([how this works](../dev/concepts.md#machines)).
+
+## 4. After the restart: open a terminal
+
+After the restart the system is ready, but your own environment (your applications, your shell, your settings) is not: it is installed from the first terminal you open, and nothing starts it before you open one. So log in with GNOME, then open a terminal from the list of applications. It shows the file that lists what will be installed and asks what to do; [first login](first-login.md) explains each answer.
+
+Expect a long download: with the `all-Feature` layout, the installation downloads about 3.8 GB and takes about 10 GB on disk (how these figures were obtained: [status](../dev/status.md#not-verified)). Leave the terminal open until it finishes: it ends with `Workspace ready`, or with a message that [first login](first-login.md) explains.
 
 ## Add another account later
 

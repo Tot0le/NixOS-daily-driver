@@ -26,7 +26,7 @@ Before the questions, it compares the running release (the leading `<digits>.<di
 - `hosts/<machine>/hardware-configuration.nix`, `users.nix` (the first account, as administrator) and `default.nix` (the boot loader lines, the time zone, locale and keyboard lines, and `system.stateVersion`). The directory is written under `hosts/.new.XXXXXX` first, every generated `.nix` is checked with `nix-instantiate --parse`, and only then it is renamed. An exit trap removes the temporary directory.
 - The system account (`useradd -m` and `passwd`) if it does not exist.
 - `git config --global --add safe.directory /etc/nixos` for root, then `git add hosts/<machine>`, so the flake sees the new directory. It does not commit: on any machine but the maintainer's, that directory stays local.
-- `nixos-rebuild boot --flake /etc/nixos#<machine>`, then a message saying that the personal environment is set up from the first terminal, which shows where `~/.config/home-manager/flake.nix` is, so that items can be deleted from it, and installs on Enter, and an offer to reboot.
+- `nixos-rebuild boot --flake /etc/nixos#<machine>`, then a message saying that the personal environment is set up from the first terminal, which shows where `~/.config/home-manager/flake.nix` is, so that items can be deleted from it, and installs on Enter or after editing, with the download size for `all-Feature` and a reminder that nothing installs the environment before a terminal is opened after logging in; then an offer to reboot.
 
 ## Who depends on it
 

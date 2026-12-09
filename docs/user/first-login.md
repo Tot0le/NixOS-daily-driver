@@ -8,7 +8,7 @@ After the restart, the login screen lists your account. Log in with GNOME: the g
 
 The first time you log in, your account's own environment (its applications, its shell, its settings) is not installed yet. It is set up from the first terminal you open. Before downloading anything, the terminal shows the path of your configuration file, `~/.config/home-manager/flake.nix`, which lists what will be installed: one line per feature (Hyprland, kitty, zsh, and so on) and one name per application. It then asks what to do:
 
-- **Enter** alone installs everything the file lists. This takes a few minutes and needs the internet, and ends with `Workspace ready`. Close the terminal and open a new one, as the message asks.
+- **Enter** alone installs everything the file lists. This needs the internet and can take a long time (with `all-Feature`, about 3.8 GB to download and 10 GB on disk), and ends with `Workspace ready`. Close the terminal and open a new one, as the message asks.
 - **e**, then Enter, opens the file in the micro editor first. Delete the lines of what you do not want (keep the line of `base.nix`), save with Ctrl+S and close with Ctrl+Q: the installation starts as soon as the editor closes.
 - Anything else, then Enter, installs nothing. Open a new terminal window from the menu or with a shortcut when you are ready: the question comes back in each new window until the environment is installed. A terminal started by typing a command in this one does not ask.
 
