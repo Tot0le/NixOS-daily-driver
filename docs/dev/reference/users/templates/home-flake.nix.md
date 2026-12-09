@@ -19,7 +19,7 @@ Inputs of the resulting flake:
 - `nixpkgs` at `github:nixos/nixpkgs/@NIXPKGS_REV@`. The comment says this is the same revision as the system when the account was created, "so that a newer revision cannot break a package the system builds fine".
 - `home-manager` at `github:nix-community/home-manager/release-26.05`, with `inputs.nixpkgs.follows = "nixpkgs"`.
 - `daily-driver` at `path:/etc/nixos` with `flake = false`: the local checkout, used as a plain source tree. The comment gives the refresh command, `nix flake update daily-driver`.
-- `serpantinum` at `github:ilyamiro/serpantinum`, with no revision in the address.
+- `serpantinum` at `github:ilyamiro/serpantinum/e0c1d79375bc7adfd01fecb8a4e319d521df1ea9`, the revision of v2.3.0 that this configuration was tested with. The comment says why (without a revision, a new account would get upstream's revision of that day), that `nix flake update serpantinum` does not move it, and points to [updating](../../../../user/updating.md#update-serpantinum) to change it. Accounts created before 9 December 2026 have the address without a revision.
 
 Output: `homeConfigurations."@USERNAME@"`, built with `home-manager.lib.homeManagerConfiguration` on a `pkgs` for `x86_64-linux` with `allowUnfree`. Its modules are, in order: `serpantinum.homeManagerModules.default`; the line `# @MODULES@`, which becomes a comment, one `"${daily-driver}/users/features/<name>.nix"` line per feature, a comment and an inline module listing the packages under `with pkgs;`; a small module setting `home.username`, `home.homeDirectory` (`/home/@USERNAME@`) and `programs.home-manager.enable`. A comment after them marks where personal additions go.
 
@@ -34,5 +34,6 @@ A change here reaches only accounts created afterwards: an existing `flake.nix` 
 ## Known traps
 
 - `release-26.05` is written here and in the first-terminal hook of `configuration.nix`; both change together.
+- Moving the Serpantinum revision here only changes accounts created afterwards; build it first with an existing account (see [updating](../../../../user/updating.md#update-serpantinum)), since `conf/hyprland-shortcuts.nix` is checked against that revision's shortcuts.
 - The name `daily-driver` is known to be misleading and is item 5 of the [maintainer notes](../../../maintainer-notes.md); it appears in this template, in every existing account's flake and in the docs.
 - Any change to `/etc/nixos` makes each account's lock out of date until `nix flake update daily-driver` is run ([updating](../../../../user/updating.md#apply-a-change-made-in-this-repository)).

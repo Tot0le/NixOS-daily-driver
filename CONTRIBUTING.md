@@ -20,4 +20,4 @@ home-manager build --flake . --override-input serpantinum <path to your clone>
 rm -f result
 ```
 
-While a pull request is open and you want to use it day to day, you can point the `serpantinum` input of your user flake at your branch (`github:<you>/serpantinum/<branch>`). Put it back on `github:ilyamiro/serpantinum` once it is merged.
+While a pull request is open and you want to use it day to day, you can point the `serpantinum` input of your user flake at your branch (`github:<you>/serpantinum/<branch>`). Once it is merged, put it back on `github:ilyamiro/serpantinum/<revision>`, a revision of upstream that contains the merge, built first as in [updating](docs/user/updating.md#update-serpantinum) (or on `github:ilyamiro/serpantinum` if your line never had a revision).

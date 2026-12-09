@@ -40,7 +40,7 @@ This removes the cause of the `No space left on device` failure described in [tr
 
 On the maintainer's machine, 5 December 2026:
 
-- Going back after a failed Serpantinum update: once the build had failed, `nix flake lock --override-input serpantinum` to the previous revision restored the whole lock (Serpantinum, its own nixpkgs, its wallpapers input, and the removal of `ski`), and `home-manager build` passed again. This is the way back described in [updating](../user/updating.md#update-serpantinum).
+- Going back after a failed Serpantinum update: once the build had failed, `nix flake lock --override-input serpantinum` to the previous revision restored the whole lock (Serpantinum, its own nixpkgs, its wallpapers input, and the removal of `ski`), and `home-manager build` passed again. This is the way back described in [updating](../user/updating.md#update-serpantinum) for an address without a revision.
 
 On the maintainer's machine, 5 December 2026, in a separate working tree:
 
@@ -58,6 +58,11 @@ On a virtual machine, 7 December 2026, on the branch `feat/per-user-opt-out`, te
 - The account's flake was written by the activation script in the list format (one line per feature, one name per application).
 - Deleting the lines of `hyprland-custom.nix`, of the Serpantinum module and of `gitkraken` before the first installation: none of the three was installed. Adding `htop` to the list afterwards: it was installed.
 - `add_user.sh`, its first real run, with a `simple` account: the account was created, its password asked, `hosts/<machine>/users.nix` updated, and its `nixos-rebuild switch`, run from inside the GNOME session, did not freeze it. That account has neither `kitty` nor `code` (VS Code), and its shell is bash, as its `simple` layout (`base` only) intends.
+
+On the maintainer's machine, 9 December 2026, on copies of a new account's flake in the scratch area:
+
+- With a revision in Serpantinum's address: `nix flake update serpantinum` left the lock on that revision; replacing the revision in the address moved the lock to it at the next `nix flake lock`, and putting the old one back moved it back.
+- A flake rendered from the template that names `e0c1d79` locked that revision by itself, and built the same generation, store path for store path, as the former template locked on the same revisions, for `all-Feature` and for `simple`.
 
 ## Not verified
 
@@ -110,6 +115,7 @@ On a virtual machine, 7 December 2026, on the branch `feat/per-user-opt-out`, te
 - **`setupUserHomes` gives the whole `~/.config` of an account to that account.** When it creates an account's flake, it runs `chown -R <user>:users` on `/home/<user>/.config`, not only on the new directory (found on 5 December 2026, reading `configuration.nix`).
 - **The Minecraft kit refers to files the repository does not contain** (found on 5 December 2026, reading the files and searching the repository). `templates/minecraft-server-start.sh` runs `./run.sh` and names `sleep_mode.sh` and a Discord bot (`!restart`) as the writers of `.sleep_stop` and `.auto_restart`; `templates/minecraft-server-kit.nix` installs `discordpy`; no file of the repository is a Discord bot, a `run.sh` or a `sleep_mode.sh`. Also, `scripts/setup_minecraft_server.sh` substitutes `# Using JDK .*` in the copied template, and the template has no such line.
 - **Updating Serpantinum from v2.3.0 to v2.7.2 fails to build** (5 December 2026). The update from `e0c1d79` (v2.3.0) to `b927648` (v2.7.2) stops with a `hash mismatch` in `serpantinum-gamma-0.7.1-vendor`. The cause was not verified; the hypothesis is a hash not updated in the upstream package. The lock stays on `e0c1d79`. Moving to 2.7.x is a separate piece of work, since the remaps and overrides here were written against 2.3.0.
+- **Accounts created before 9 December 2026 follow Serpantinum's `master`** when they update. Until then the template named no revision, so a new account took upstream's revision of that day: the virtual machine of 7 December 2026 got `21bb799`, which already has `ski`, where the maintainer's account is on `e0c1d79` (v2.3.0). The template now names `e0c1d79`; existing accounts keep their address until they change it.
 - **A suspend workaround for one chipset** (`xhci-fix`, AMD A520, fixed PCI address) exists only in `hosts/nixos/default.nix`.
 - **Old generations are deleted after 14 days** by a weekly garbage collection, which limits rollback ([troubleshooting](../user/troubleshooting.md#rollback-ladder)).
 - **A French keyboard is built in** under Hyprland: `kb_layout = "fr"` and the AZERTY key codes of the workspaces are written in `users/features/hyprland-custom.nix`, with no setting for them.

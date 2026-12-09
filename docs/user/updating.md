@@ -70,7 +70,17 @@ Serpantinum, the desktop shell around Hyprland, only changes on your account whe
 
    The first two lines remember where the copy is and which version you have now; the next three update the copy and show what changed since your version, then the changes to its changelog and to its shortcuts. Before going further, write down the version you have now: the value of `old`, which `echo "$old"` prints. It is what lets you go back if step 2 goes wrong. Look for shortcuts that appeared, moved or were renamed, and check that none of the keys listed in `conf/hyprland-shortcuts.nix` now does something else. If a shortcut that this configuration moves was renamed or removed, the next step fails with a message saying so.
 
-2. **Fetch the new version and only build it:**
+2. **Fetch the new version and only build it.** How depends on the `serpantinum.url` line of your `~/.config/home-manager/flake.nix`.
+
+   If it ends with a revision, a long hexadecimal number after `serpantinum/` (accounts created since 9 December 2026 have one), your account stays on that revision until you change it, and `nix flake update serpantinum` does nothing. Replace the number with the new revision; this prints the newest one:
+
+   ```bash
+   git -C "$clone" rev-parse origin/master
+   ```
+
+   If the line is only `"github:ilyamiro/serpantinum"`, without a revision, it follows upstream: `nix flake update serpantinum` fetches the newest one.
+
+   Then, in both cases (with a revision in the line, `nix flake update serpantinum` only records the revision you wrote):
 
    ```bash
    cd ~/.config/home-manager
@@ -79,7 +89,7 @@ Serpantinum, the desktop shell around Hyprland, only changes on your account whe
    rm -f result
    ```
 
-   `nix flake update` has already changed `flake.lock` by the time the build runs, so if the build fails, the file stays changed, and every `home-manager switch` fails until you undo that. To go back to the version you wrote down in step 1, then check that it builds:
+   The new version is already recorded in `flake.lock` by the time the build runs, so if the build fails, it stays recorded, and every `home-manager switch` fails until you undo that. To go back to the version you wrote down in step 1: with a revision in the line, first put that version back in place of the new one. Then, in both cases, record it and check that it builds:
 
    ```bash
    nix flake lock --override-input serpantinum github:ilyamiro/serpantinum/<the version you wrote down>

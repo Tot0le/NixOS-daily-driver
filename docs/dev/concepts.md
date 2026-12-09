@@ -93,7 +93,7 @@ Two different things are called a shell:
 - The command-line shell (zsh) interprets what is typed in a terminal. It is configured by `users/features/zsh-shell.nix` and is unrelated to what follows.
 - A desktop shell is the graphical layer around the windows: bar, launcher, notifications, volume popup, lock screen, system panel, wallpaper picker. GNOME Shell plays this role under GNOME. Hyprland only places and draws windows, so under Hyprland Serpantinum plays it.
 
-Serpantinum is consumed as a flake input. Nothing of it is copied into this repository, so `nix flake update serpantinum` updates the shell and the compositor configuration together.
+Serpantinum is consumed as a flake input. Nothing of it is copied into this repository, so changing the revision an account locks updates the shell and the compositor configuration together. A new account's flake names that revision in Serpantinum's address ([updating](../user/updating.md#update-serpantinum)).
 
 `users/features/hyprland-custom.nix` wires it in:
 
