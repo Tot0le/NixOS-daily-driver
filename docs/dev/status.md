@@ -111,7 +111,7 @@ On the maintainer's machine, 10 December 2026, moving the maintainer's own accou
 - `home-manager switch`, then the system's `nixos-rebuild switch`, both without incident; the GNOME session did not freeze.
 - The separate working tree (`~/dev/nixos-opt-out`) and the branch `feat/per-user-opt-out` have since been deleted. The entries above that mention them were made there, before the merge.
 
-On the maintainer's laptop (`hosts/nixos-victus`), 10 December 2026, moving it from the older configuration without flakes (branch `main`, `home.nix`) to this one, as reported by the maintainer:
+On the maintainer's laptop (`hosts/nixos-victus`), 10 December 2026, moving it from the older configuration without flakes (the branch `main` of that time, with `home.nix`) to this one, as reported by the maintainer:
 
 - `install.sh` recorded in `hardware-configuration.nix` the overlay mount of a Docker container that was running (`/var/lib/docker/rootfs/overlayfs/…`). At the next boot that mount failed and the machine stopped in emergency mode. Removing the block by hand fixed it. `install.sh` now leaves such mounts out and asks to confirm the list of file systems; that change was only run on sample text and on this machine's own `nixos-generate-config` output (unchanged by the filter), not in a real installation.
 - `/etc/nixos`, cloned with `sudo`, belonged to root, and `nixos-rebuild build` without `sudo` stopped with `repository path '/etc/nixos' is not owned by current user`. `sudo chown -R anatole:users /etc/nixos` fixed it. `install.sh` now runs the same `chown` for the account it declares.
@@ -142,6 +142,12 @@ On the maintainer's desktop (`hosts/nixos`), 10 December 2026, moving it to the 
 - `sudo nixos-rebuild switch` of the configuration that writes `safe.directory = /etc/nixos` to `/etc/gitconfig`: no incident.
 - As the test account `alice`, with no `.gitconfig` of its own, `nix flake metadata --refresh "git+file:///etc/nixos?ref=HEAD"` succeeded and locked the last commit: Nix, through libgit2, follows the `safe.directory` of `/etc/gitconfig`, with `?ref=HEAD`. `alice`'s own flake was not migrated (a test account).
 - The maintainer's flake, moved by `tools/migrate-home-flake.sh`: `nix store diff-closures` printed nothing; `home-manager switch` succeeded.
+
+On both of the maintainer's machines, 10 December 2026, once `flake-migration` had been merged into `main` (`8878840`, pushed, checked out in `/etc/nixos` on both), as reported by the maintainer:
+
+- `nixos-rebuild build` of `nixos` on the desktop and of `nixos-victus` on the laptop, then `nix store diff-closures` against `/run/current-system`: nothing printed on either machine.
+- For the account `anatole` on each machine, `nix flake update etc-nixos` moved the lock to `8878840` (from `8157e94` on the desktop, from `ea99c85` on the laptop); `home-manager build`, then `nix store diff-closures` against the account's profile: nothing printed.
+- No `switch` was needed, for the system or for the accounts. The branch `flake-migration` still exists, locally and on GitHub, so the two commits the locks named before are still in the repository.
 
 ## Not verified
 
@@ -180,7 +186,7 @@ On the maintainer's desktop (`hosts/nixos`), 10 December 2026, moving it to the 
 - Why `users/features/git.nix` sets `GIT_ASKPASS` and `SSH_ASKPASS` to empty strings: the values come from the former `all-Feature` layout, which did not say why, and their effect was not tested (5 December 2026).
 - Where the `'default'` cursor theme of the maintainer's GNOME account came from (see Verified, 10 December 2026), and whether the `cursor-theme = "Adwaita"` declared since then in `users/features/gnome-custom.nix` keeps the cursor right after a `home-manager switch` and a new session: only built, not activated.
 - Serpantinum's colour generation for kitty and fastfetch. fastfetch's configuration is a read-only link managed by Home Manager.
-- What an account's build does when its lock names a commit that `/etc/nixos` no longer has, after a squash or a rebase of the branch it follows (10 December 2026): Nix may reuse the copy already in the store, or fail; not tried. Also not tried: a `fetch`, a branch created, or a commit in another working tree, with an account on `etc-nixos`; only a new commit on the checked-out branch was (see Verified).
+- What an account's build does when its lock names a commit that `/etc/nixos` no longer has, after a squash or a rebase of the branch it follows (10 December 2026): Nix may reuse the copy already in the store, or fail; not tried. The merge of 10 December 2026 rewrote the branch's history: `main` does not contain `8157e94` or `ea99c85`, which the accounts' locks named before their update. The case did not arise because `flake-migration` still holds them (see Verified); deleting that branch while an account's lock still names one of them would produce it. Also not tried: a `fetch`, a branch created, or a commit in another working tree, with an account on `etc-nixos`; only a new commit on the checked-out branch was (see Verified).
 - The behaviour of the GRUB installer described in [troubleshooting](troubleshooting.md#system) (copy before delete, menu written last) comes from memory, not from reading the code. The `/boot` repair with `nixos-enter`, and the backups with `dd` and `sfdisk`, have never been run.
 - Hyprland's announcement of the Lua configuration (<https://hypr.land/news/26_lua/>) says the older hyprlang syntax stays supported for one or two releases starting with 0.55, then is dropped. This claim was not re-read when these pages were written.
 
