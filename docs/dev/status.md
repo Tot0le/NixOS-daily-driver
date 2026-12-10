@@ -33,7 +33,7 @@ On a virtual machine, early November 2026, with the earlier version of the insta
 
 On the maintainer's machine, 29 November 2026:
 
-- Mounting the EFI partition at `/boot/efi` and moving `/boot` onto the root partition (`boot.loader.efi.efiSysMountPoint`, commit `a2012e3`). Applied with `sudo nixos-rebuild boot --flake /etc/nixos#nixos` followed by a reboot; no live USB or `nixos-enter` was needed.
+- Mounting the EFI partition at `/boot/efi` and moving `/boot` onto the root partition (`boot.loader.efi.efiSysMountPoint`). Applied with `sudo nixos-rebuild boot --flake /etc/nixos#nixos` followed by a reboot; no live USB or `nixos-enter` was needed.
 - After the reboot, the machine started on the flake generation, with the kernel and initrd on the root partition, and Windows still started from the regenerated GRUB menu.
 
 This removes the cause of the `No space left on device` failure described in [troubleshooting](troubleshooting.md#system): the kernel and initrd no longer have to fit twice on the small EFI partition. `switch` itself was not separately re-tested after this change, but nothing in the fix is specific to `test` versus `switch`.

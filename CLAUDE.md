@@ -6,7 +6,7 @@ Guidance for an AI assistant working in this repository.
 
 A personal, declarative NixOS configuration for a machine shared by several accounts: GNOME for everyone, an optional Hyprland session running the [Serpantinum](https://github.com/ilyamiro/serpantinum) desktop shell, and one Home Manager environment per user that each user can edit and apply without `sudo`. The repository is **public**: never write personal data into it (UUIDs, partition identifiers, real names/accounts beyond the ones already committed). Note that `hosts/nixos/hardware-configuration.nix` and `hosts/nixos-victus/hardware-configuration.nix` already contain UUIDs and are an open question in `docs/dev/maintainer-notes.md`; do not add more such data on top of them.
 
-Primary branch under active work: `flake-migration` (not yet merged to `main`).
+Primary branch: `main`.
 
 ## Architecture
 
@@ -68,7 +68,7 @@ Never go further than `build` (i.e. never run `nixos-rebuild switch`/`boot`/`tes
 
 ## Git workflow
 
-Work happens directly on `flake-migration`, without per-topic branches. The branch's history will be squashed before merging into `main`: do not treat individual commit hashes as stable. Never rewrite history (`rebase`, `reset` on commits already pushed) or `push --force` without asking first. The working directory can contain uncommitted changes that are not yours — never discard or overwrite them without checking `git status` first.
+`/etc/nixos` always has `main` checked out. Small changes are committed directly on `main`. Larger work happens on a branch in a separate worktree and reaches `main` by fast-forward only. Never rewrite history (`rebase`, `reset` on commits already pushed) or `push --force` without asking first. The working directory can contain uncommitted changes that are not yours — never discard or overwrite them without checking `git status` first.
 
 ## Known traps
 
