@@ -205,7 +205,47 @@ staging="$(mktemp -d "$REPO/hosts/.new.XXXXXX")"
 # Never leave a half-written directory behind: the flake would list it as a machine
 trap 'rm -rf "$staging"' EXIT
 
-nixos-generate-config --show-hardware-config > "$staging/hardware-configuration.nix"
+# nixos-generate-config records every file system mounted right now (it only
+# skips /proc, /dev, /sys and /run). A running Docker container left its overlay
+# mount in a laptop's file: absent at the next boot, it sent the machine to
+# emergency mode. Container storage and overlay mounts are therefore left out,
+# and named, so that a wanted one can be put back by hand.
+declare removedMounts=""
+removedMounts="$(nixos-generate-config --show-hardware-config | awk '
+    function temporary(mountPoint, fsType) {
+        return fsType == "overlay" || mountPoint ~ /^\/var\/lib\/(docker|containers)(\/|$)/
+    }
+    !inBlock && /^  fileSystems\."[^"]*" =$/ {
+        inBlock = 1; block = $0 "\n"; fsType = ""
+        mountPoint = $0; sub(/^  fileSystems\."/, "", mountPoint); sub(/" =$/, "", mountPoint)
+        next
+    }
+    inBlock {
+        block = block $0 "\n"
+        if (match($0, /fsType = "[^"]*"/)) fsType = substr($0, RSTART + 10, RLENGTH - 11)
+        if ($0 == "    };") {
+            inBlock = 0
+            if (temporary(mountPoint, fsType)) { print mountPoint > "/dev/stderr"; skipBlank = 1 }
+            else printf "%s", block
+        }
+        next
+    }
+    skipBlank && $0 == "" { skipBlank = 0; next }
+    { skipBlank = 0; print }
+    # A block in a shape this does not know is kept as it came
+    END { if (inBlock) printf "%s", block }
+' 2>&1 > "$staging/hardware-configuration.nix")"
+if [ -n "$removedMounts" ]
+then
+    echo "⚠️  Left out of hardware-configuration.nix (container or overlay mounts, which"
+    echo "   would not exist at the next boot):"
+    sed 's/^/   /' <<< "$removedMounts"
+fi
+echo "✅ File systems mounted at boot:"
+grep -oE '^  fileSystems\."[^"]*"' "$staging/hardware-configuration.nix" | sed 's/^  fileSystems\."\(.*\)"$/   \1/'
+declare confirmMounts=""
+read -r -p "   Are these only file systems that are there at every boot? (Y/n): " confirmMounts
+[[ ! "$confirmMounts" =~ ^[Nn] ]] || die "Stopped: nothing was changed. Unmount what is not always there (a USB disk under /mnt, for instance), then run this script again."
 
 cat > "$staging/users.nix" <<EOF
 {

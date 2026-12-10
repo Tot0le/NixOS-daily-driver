@@ -44,6 +44,8 @@ The script asks four questions:
 - a *layout*: the list of applications and features your account starts with, `simple` or `all-Feature` (the default). Only `all-Feature` includes Hyprland (see [GNOME or Hyprland](desktop.md)). It is only a starting point: your first terminal shows where that list is before installing anything, and you can remove items then or later ([first login](first-login.md));
 - a name for the machine, in lowercase letters, digits and `-`. It becomes the machine's name on the network.
 
+Before writing anything, it lists the file systems it will mount at every boot (usually `/` and `/boot` or `/boot/efi`) and asks you to confirm them. It takes that list from what is mounted at the moment, so unmount anything you mounted by hand, such as a USB disk under `/mnt`, before running it: a file system recorded there but missing at the next start stops the machine in emergency mode. The mounts of running Docker containers are left out by the script, which names them ([dev/troubleshooting](../dev/troubleshooting.md#system)).
+
 It then writes this machine's own settings (its hardware, how it starts, your account) into a new folder, `hosts/<machine>/`, creates your account and asks you to choose its password, and prepares the new system. Preparing takes a long time and downloads a lot. Why the machine's settings get their own folder: [how this works](../dev/concepts.md#machines).
 
 Nothing changes in the session you are using: the new system only takes over at the next restart, and at the end the script offers to restart now. Why it waits for a restart instead of switching straight away: [how this works](../dev/troubleshooting.md#system).

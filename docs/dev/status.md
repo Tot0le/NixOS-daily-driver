@@ -111,6 +111,10 @@ On the maintainer's machine, 10 December 2026, moving the maintainer's own accou
 - `home-manager switch`, then the system's `nixos-rebuild switch`, both without incident; the GNOME session did not freeze.
 - The separate working tree (`~/dev/nixos-opt-out`) and the branch `feat/per-user-opt-out` have since been deleted. The entries above that mention them were made there, before the merge.
 
+On the maintainer's laptop (`hosts/nixos-victus`), 10 December 2026, moving it from the older configuration without flakes (branch `main`, `home.nix`) to this one, as reported by the maintainer:
+
+- `install.sh` recorded in `hardware-configuration.nix` the overlay mount of a Docker container that was running (`/var/lib/docker/rootfs/overlayfs/…`). At the next boot that mount failed and the machine stopped in emergency mode. Removing the block by hand fixed it. `install.sh` now leaves such mounts out and asks to confirm the list of file systems; that change was only run on sample text and on this machine's own `nixos-generate-config` output (unchanged by the filter), not in a real installation.
+
 ## Not verified
 
 - The warnings of `install.sh` (an installer of another release, a logged-in account the configuration does not declare) and its reboot offer: the run of 7 December 2026 did not report on them. The release check and the `system.stateVersion` limit added on 9 December 2026 were only run with stand-in commands (`nixos-version`, `useradd`, `nixos-rebuild`, …) in a private mount namespace, on a copy of the repository: a newer release, and a pre-release image reported as `26.11pre…`, stopped before the questions, `y` went on and recorded 26.05 instead of 26.11, a `system.stateVersion` of 26.11 read from the old configuration was also recorded as 26.05, an older release only printed the upgrade message, and an unreadable `flake.nix` release stopped.
