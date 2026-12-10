@@ -26,10 +26,10 @@ Then, in the shell that command just opened (or in your usual terminal if you sk
 
 ```bash
 sudo mv /etc/nixos /etc/nixos.orig
-sudo git clone --branch <branch> https://github.com/Tot0le/NixOS-daily-driver.git /etc/nixos
+sudo git clone --branch main https://github.com/Tot0le/NixOS-daily-driver.git /etc/nixos
 ```
 
-Replace `<branch>` with `main`, or with `flake-migration` as long as that work has not been merged into `main`. Before going on, check that `/etc/nixos.orig/configuration.nix` exists: without it the script has to fall back to defaults for how the machine starts.
+Before going on, check that `/etc/nixos.orig/configuration.nix` exists: without it the script has to fall back to defaults for how the machine starts.
 
 ## 2. Run the installer
 

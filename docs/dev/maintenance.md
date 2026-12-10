@@ -38,7 +38,7 @@ rm -f result
 git -C /etc/nixos worktree add ~/dev/<name> <branch>
 ```
 
-Rewriting the history of the branch the accounts follow (a squash, a rebase), or checking out another branch in `/etc/nixos` and deleting the old one (the merge of `flake-migration` into `main`), can leave an account's lock naming a commit the repository no longer has; what Nix does then is not verified ([status](status.md#not-verified)). Once the new history is checked out in `/etc/nixos`, each account runs `nix flake update etc-nixos` when it chooses, which locks a commit of the new history.
+Rewriting the history of the branch the accounts follow (a squash, a rebase), or checking out another branch in `/etc/nixos` and deleting the old one, can leave an account's lock naming a commit the repository no longer has; what Nix does then is not verified ([status](status.md#not-verified)). Once the new history is checked out in `/etc/nixos`, each account runs `nix flake update etc-nixos` when it chooses, which locks a commit of the new history.
 
 ## Move to a newer nixpkgs
 
