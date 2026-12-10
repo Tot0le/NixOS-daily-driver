@@ -22,7 +22,7 @@ The unit `init-gnome-monitoring` is a **user** service, `wantedBy` and `partOf` 
 
 ## Who depends on it
 
-[`configuration.nix`](../configuration.nix.md) imports it. It depends on the path `/tmp/fan_speed_memory_<user>`, which `cooling.nix` writes; the path is repeated in both files and must stay identical. Only `cooling.nix` writes that file in the repository, and no host imports it today.
+[`configuration.nix`](../configuration.nix.md) imports it. It depends on the path `/tmp/fan_speed_memory_<user>`, which `cooling.nix` writes; the path is repeated in both files and must stay identical. Only `cooling.nix` writes that file in the repository, and only `hosts/nixos-victus` imports it.
 
 ## How to change it safely
 
@@ -31,5 +31,5 @@ Keep the state file path in step with `cooling.nix`. Build with `nixos-rebuild b
 ## Known traps
 
 - The service runs `rm -f "$argosDir"/*` on `~/.config/argos` every time it runs, so a file the account put there by hand and matched by `*` is removed.
-- With `cooling.nix` imported by nobody, nothing writes the fan file.
+- `cooling.nix` is only imported by `hosts/nixos-victus`: on any other host, nothing writes the fan file.
 - When the service runs, and what the extension and script do under each session, are in [status](../../status.md#not-verified).

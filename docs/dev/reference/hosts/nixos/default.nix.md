@@ -1,6 +1,6 @@
 # `hosts/nixos/default.nix`
 
-*Back to the [reference index](../../README.md). Written from reading `hosts/nixos/default.nix`, `hosts/nixos/hardware-configuration.nix` and `install.sh`. This is the maintainer's machine, the only host that is versioned.*
+*Back to the [reference index](../../README.md). Written from reading `hosts/nixos/default.nix`, `hosts/nixos/hardware-configuration.nix` and `install.sh`. This is the maintainer's desktop; the maintainer's laptop, [`hosts/nixos-victus`](../nixos-victus/default.nix.md), is the other versioned host.*
 
 ## What it is for
 

@@ -36,6 +36,6 @@ The features pick entries from it into the option `my.shortcuts`, declared in `u
 
 ## Known traps
 
-- The fan entries `fanMinus10` and `fanPlus10` are bound for GNOME in the base set, so every account has them, although no host imports `modules/cooling.nix` ([status](../../status.md#known-gaps)).
+- The fan entries `fanMinus10` and `fanPlus10` are bound for GNOME in the base set, so every account has them, although only `hosts/nixos-victus` imports `modules/cooling.nix` ([status](../../status.md#known-gaps)).
 - `systemOverrides` and `adminApps` (empty) are defined and read by nothing ([status](../../status.md#known-gaps)).
 - Under Hyprland, `volUp`, `volDown`, `mute`, `play`, `next` and `prev` are left to upstream (`coveredByUpstream` in `hyprland-custom.nix`) and stay here for GNOME; `stop` is still bound from this catalog.

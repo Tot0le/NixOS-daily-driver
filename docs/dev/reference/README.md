@@ -23,6 +23,12 @@ Pages land in batches; unchecked items below don't exist yet.
 - [x] `hardware-configuration.nix` → [`hosts/nixos/hardware-configuration.nix.md`](hosts/nixos/hardware-configuration.nix.md) (no UUIDs or partition identifiers quoted — this file is public)
 - [x] `users.nix` → [`hosts/nixos/users.nix.md`](hosts/nixos/users.nix.md)
 
+## `hosts/nixos-victus/`
+
+- [x] `default.nix` → [`hosts/nixos-victus/default.nix.md`](hosts/nixos-victus/default.nix.md)
+- [x] `hardware-configuration.nix` → [`hosts/nixos-victus/hardware-configuration.nix.md`](hosts/nixos-victus/hardware-configuration.nix.md) (no UUIDs or partition identifiers quoted — this file is public)
+- [x] `users.nix` → [`hosts/nixos-victus/users.nix.md`](hosts/nixos-victus/users.nix.md)
+
 ## `modules/`
 
 - [x] `cooling.nix` → [`modules/cooling.nix.md`](modules/cooling.nix.md)

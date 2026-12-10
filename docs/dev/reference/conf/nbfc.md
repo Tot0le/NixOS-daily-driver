@@ -16,7 +16,7 @@ Two fans (`Fan1`, `Fan2`), each with its own read and write register, both using
 
 ## Who depends on it
 
-`modules/cooling.nix`, which copies it to `share/nbfc/configs/HP Victus 15-fb0xxx Custom.json` in its own build of the package, and uses that build only when the host name is `nixos-victus`. No host imports that module, so no machine uses this file today ([status](../../status.md#known-gaps)).
+`modules/cooling.nix`, which copies it to `share/nbfc/configs/HP Victus 15-fb0xxx Custom.json` in its own build of the package, and uses that build only when the host name is `nixos-victus`. Only the laptop's host, [`hosts/nixos-victus`](../hosts/nixos-victus/default.nix.md), imports that module, so it is the only machine that uses this file.
 
 ## How to change it safely
 
@@ -24,5 +24,5 @@ Edit the thresholds here, then build a host that imports `cooling.nix`. The file
 
 ## Known traps
 
-- `cooling.nix` uses the package that contains this file only when `networking.hostName` is `nixos-victus`; the only host is `nixos`.
+- `cooling.nix` uses the package that contains this file only when `networking.hostName` is `nixos-victus`, the laptop's host, which imports the module.
 - The sudo and service behaviour is in [`modules/cooling.nix`](../modules/cooling.nix.md).

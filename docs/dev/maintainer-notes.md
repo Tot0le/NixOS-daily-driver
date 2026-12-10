@@ -13,15 +13,17 @@
    - an automatic lock under Hyprland (Serpantinum's idle interface limited to locking, or your own `hypridle` with `lock_cmd = "serpantinum lock"`);
    - what to do with the six actions without a shortcut ([status](status.md#known-gaps));
    - whether Serpantinum's colour generation should drive kitty and fastfetch;
-   - whether `modules/cooling.nix` should be imported again by your host, and what the fan shortcuts should call.
+   - what the fan shortcuts should call on the desktop, which does not import `modules/cooling.nix` (the laptop does since 10 December 2026).
 7. **Choose a license for this repository.** The root has no `LICENSE` file. Serpantinum is inconsistent on its side: its `LICENSE.md` is the AGPL-3.0, while its Nix package metadata says MIT.
-8. **`hosts/nixos/hardware-configuration.nix` is public**, UUIDs included. Decide whether that is acceptable.
+8. **`hosts/nixos/hardware-configuration.nix` and `hosts/nixos-victus/hardware-configuration.nix` are public**, UUIDs included. Decide whether that is acceptable.
 9. **Work through the "Not verified" list** in [status](status.md#not-verified), and move each line you check to "Verified" with its date.
 
-## Your machine
+## Your machines
 
-- **`/boot`.** Fixed and applied on 29 November 2026 ([status](status.md#verified)): `/boot` now lives on the root partition and the EFI partition is mounted at `/boot/efi`, so the small-ESP failure described in [troubleshooting](troubleshooting.md#system) no longer applies. What is left: delete the old GRUB installation kept on the EFI partition (`EFI/NixOS-boot`, `kernels/`, `grub/`), left there for now as a fallback.
-- **Suspend.** Automatic suspend hard-locks the machine until it is powered off, because of the AMD A520 XHCI controller. Nothing in the repository disables it, so keep it off in your own settings: in Serpantinum's idle tab, if you enable it, keep the suspend action off and only the lock on.
-- **Fan curve.** `modules/cooling.nix` applies the HP Victus curve (`hp-victus-custom.json`) only when the host name is `nixos-victus`, and no host imports the module now. Your host is called `nixos`: if you want fan control back, import the module from `hosts/nixos/default.nix`, and check which package the build uses.
+The desktop is `hosts/nixos`, the laptop `hosts/nixos-victus`; both are versioned, unlike any other machine's folder.
+
+- **`/boot` (desktop).** Fixed and applied on 29 November 2026 ([status](status.md#verified)): `/boot` now lives on the root partition and the EFI partition is mounted at `/boot/efi`, so the small-ESP failure described in [troubleshooting](troubleshooting.md#system) no longer applies. What is left: delete the old GRUB installation kept on the EFI partition (`EFI/NixOS-boot`, `kernels/`, `grub/`), left there for now as a fallback.
+- **Suspend (desktop).** Automatic suspend hard-locks the machine until it is powered off, because of the AMD A520 XHCI controller. Nothing in the repository disables it, so keep it off in your own settings: in Serpantinum's idle tab, if you enable it, keep the suspend action off and only the lock on.
+- **Fan curve.** The laptop imports `modules/cooling.nix` since 10 December 2026, and you reported `nbfc_service` active there. The module applies the HP Victus curve (`hp-victus-custom.json`) only when the host name is exactly `nixos-victus`: keep that directory name. The desktop does not import it.
 - **Firefox.** If a site renders a black page while a fresh profile works, "Refresh Firefox" in `about:support` fixed it once. It leaves an `Old Firefox Data` folder on the desktop with your old passwords and cookies: keep it until you are sure, then delete it.
 - **Upstream fixes.** Your list of candidate pull requests is kept outside the repository (`01-pr-ideas.md`).
