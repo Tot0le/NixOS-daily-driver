@@ -184,13 +184,47 @@ in
     then
         # Set before asking, so that a shell started from this one does not ask again
         export HM_IS_INSTALLING=1
+        # The editor for "e", chosen from what really exists rather than from the
+        # session type, so that a text console and Hyprland work too. $VISUAL is
+        # the user's own choice (the system no longer sets it). GNOME Text
+        # Editor needs a display, and --standalone makes it a new process that
+        # only exits when its window closes: without it, an editor already open
+        # would take the file and the command would return at once, installing
+        # before the user is done. Last comes $EDITOR, nano by NixOS's default.
+        hmFirstEditorErrors=/dev/stderr
+        if [ -n "$VISUAL" ]
+        then
+            hmFirstEditor="$VISUAL"
+            hmFirstEditorName="$VISUAL (your VISUAL editor)"
+            hmFirstEditorKeys="save, then close it"
+        elif command -v gnome-text-editor &> /dev/null && { [ -n "$WAYLAND_DISPLAY" ] || [ -n "$DISPLAY" ]; }
+        then
+            hmFirstEditor="gnome-text-editor --standalone"
+            hmFirstEditorName="GNOME Text Editor (in a new window)"
+            hmFirstEditorKeys="Ctrl+S saves, then close the window"
+            # It prints GTK warnings in the terminal even when all goes well,
+            # which a newcomer would read as errors; a real failure still shows
+            # through its exit status
+            hmFirstEditorErrors=/dev/null
+        else
+            hmFirstEditor="''${EDITOR:-nano}"
+            case "''${hmFirstEditor##*/}" in
+                nano) hmFirstEditorName="nano (in this terminal)"
+                      hmFirstEditorKeys="Ctrl+O then Enter saves, Ctrl+X closes" ;;
+                micro) hmFirstEditorName="micro (in this terminal)"
+                       hmFirstEditorKeys="Ctrl+S saves, Ctrl+Q closes" ;;
+                *) hmFirstEditorName="$hmFirstEditor"
+                   hmFirstEditorKeys="save, then close it" ;;
+            esac
+        fi
         echo "🚀 Your personal environment is not installed yet. What it will contain is listed in"
         echo "   $HOME/.config/home-manager/flake.nix"
         echo "   one line per feature and one name per application. To leave something out,"
         echo "   delete its line there (keep base.nix)."
         echo ""
         echo "   Enter alone     install now"
-        echo "   e, then Enter   open that file first (Ctrl+S saves, Ctrl+Q closes), then install"
+        echo "   e, then Enter   open that file first in $hmFirstEditorName, then install"
+        echo "                   when it closes: $hmFirstEditorKeys"
         echo "   anything else   install nothing for now: a new terminal asks again"
         echo ""
         # Variables rather than $REPLY, unset at the end, so nothing stays in the
@@ -203,12 +237,15 @@ in
                     hmFirstInstall=1
                     ;;
                 e | E)
-                    # micro is installed for everyone and shows its own shortcuts
-                    if micro "$HOME/.config/home-manager/flake.nix"
+                    echo "Opening it in $hmFirstEditorName: $hmFirstEditorKeys."
+                    echo "The installation starts when the editor is closed."
+                    # Unquoted on purpose: $VISUAL may carry options, such as
+                    # "code --wait", like git and sudoedit accept
+                    if $hmFirstEditor "$HOME/.config/home-manager/flake.nix" 2> "$hmFirstEditorErrors"
                     then
                         hmFirstInstall=1
                     else
-                        echo "The editor did not open properly: nothing installed. Open a new terminal to try again."
+                        echo "The editor did not close normally: nothing installed. Open a new terminal to try again."
                     fi
                     ;;
                 *)
@@ -282,7 +319,7 @@ in
                 echo "   $HOME/.config/home-manager/flake.nix: fix it, then open a new terminal to try again."
             fi
         fi
-        unset hmFirstAnswer hmFirstInstall hmFirstStopped hmFirstPid hmFirstStatus hmFirstTries
+        unset hmFirstEditor hmFirstEditorName hmFirstEditorKeys hmFirstEditorErrors hmFirstAnswer hmFirstInstall hmFirstStopped hmFirstPid hmFirstStatus hmFirstTries
     fi
   '';
 

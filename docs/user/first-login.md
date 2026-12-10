@@ -9,7 +9,10 @@ After the restart, the login screen lists your account. Log in with GNOME: the g
 The first time you log in, your account's own environment (its applications, its shell, its settings) is not installed yet. It is set up from the first terminal you open. Before downloading anything, the terminal shows the path of your configuration file, `~/.config/home-manager/flake.nix`, which lists what will be installed: one line per feature (Hyprland, kitty, zsh, and so on) and one name per application. It then asks what to do:
 
 - **Enter** alone installs everything the file lists. This needs the internet and can take a long time (with the whole `all-Feature` list, on the order of 4 GB to download and 10 GB on disk), and ends with `Workspace ready`. Close the terminal and open a new one, as the message asks.
-- **e**, then Enter, opens the file in the micro editor first. Delete the lines of what you do not want (keep the line of `base.nix`), save with Ctrl+S and close with Ctrl+Q: the installation starts as soon as the editor closes.
+- **e**, then Enter, opens the file in an editor first; the question names the editor and its keys before you choose. Delete the lines of what you do not want (keep the line of `base.nix`), save, and close the editor: the installation starts as soon as it closes. Which editor opens depends on what is there:
+  - in a graphical session, **GNOME Text Editor** opens in a new window: save with Ctrl+S, then close the window;
+  - in a text console (Ctrl+Alt+F3, for instance), where there is no window, **nano** opens in the terminal: save with Ctrl+O then Enter, close with Ctrl+X;
+  - if you have set the `VISUAL` variable yourself, that editor opens instead, in either case.
 - Anything else, then Enter, installs nothing. Open a new terminal window from the menu or with a shortcut when you are ready: the question comes back in each new window until the environment is installed. A terminal started by typing a command in this one does not ask.
 
 Pressing **Ctrl+C** during the installation stops it, with the message `Installation stopped before the end`: nothing is wrong with your file, and a new terminal window asks again. If it was stopped late and a new window does not ask, start the setup yourself as below. Pressing Ctrl+C at the question itself installs nothing either.
