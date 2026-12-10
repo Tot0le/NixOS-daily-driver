@@ -1,8 +1,8 @@
 # Move a machine from the older configuration
 
-*Afterwards: [first login](first-login.md). Followed once, on the maintainer's laptop on 10 December 2026, which hit the four problems listed at the end of this page: [status](../dev/status.md#verified).*
+*Afterwards: [first login](first-login.md). Its sequence was followed once, before the page was written, on the maintainer's laptop on 10 December 2026, which hit the four problems listed at the end of this page: [status](../dev/status.md#verified).*
 
-This page is for a machine that already runs the older version of this repository, the one on the `main` branch before flakes. You recognise it by three things: `/etc/nixos` holds a `configuration.nix` that declares the accounts itself (in a `usersConfigs` list), next to a `hardware-configuration.nix` and possibly a `local.nix` that Git ignores; and each account has a `~/.config/home-manager/home.nix`, installed through a `home-manager` channel. A machine with a NixOS configuration of its own, not taken from this repository, follows [install](install.md) instead.
+This page is for a machine that already runs the older version of this repository, the one on the `main` branch before flakes. You recognise it by three things: `/etc/nixos` holds a `configuration.nix` that declares the accounts itself (in a `usersConfigs` block), next to a `hardware-configuration.nix` and possibly a `local.nix` that Git ignores; and each account has a `~/.config/home-manager/home.nix`, installed through a `home-manager` channel. A machine with a NixOS configuration of its own, not taken from this repository, follows [install](install.md) instead.
 
 The move is a new installation done over the old one: the old configuration is set aside rather than converted, `install.sh` writes the machine's folder under `hosts/`, and you then carry over by hand what was specific to this machine and to your account. Nothing is converted for you, because the older layout mixed in one file what every machine shares and what only yours needed. Read the whole page once before starting: two steps need you to stop before restarting.
 
@@ -15,10 +15,11 @@ In `/etc/nixos`, `git status` lists what you changed or added. Save the changes 
 ```bash
 cd /etc/nixos
 git status
-git diff > ~/nixos-before-migration.diff
+git diff HEAD > ~/nixos-before-migration.diff
+git log --oneline @{u}..
 ```
 
-The files Git ignores, `hardware-configuration.nix` and `local.nix`, are not in that patch: they move with the folder at the next step and stay readable in `/etc/nixos.orig`.
+`git diff HEAD` covers every change to a tracked file, staged or not; `git log @{u}..` lists the commits you made and never pushed, which the patch does not contain. If these commands stop with `detected dubious ownership`, the folder belongs to `root`: put `sudo` in front of them. Nothing is lost either way: the whole old repository, its `.git` and the files Git ignores (`hardware-configuration.nix`, `local.nix`) included, moves to `/etc/nixos.orig` at the next step and stays readable there.
 
 Then, as each account, copy its Home Manager folder:
 
@@ -46,7 +47,7 @@ At the end, **answer no to the offer to restart**: the machine settings of the n
 
 In the older layout, `configuration.nix` held almost everything, and `local.nix` what one machine added. Now what every machine shares is in `configuration.nix` and `modules/`, and what only this machine needs goes into `hosts/<machine>/default.nix` ([how this works](../dev/concepts.md#machines)). Read `/etc/nixos.orig/local.nix` and `~/nixos-before-migration.diff`, and copy into `hosts/<machine>/default.nix` every setting that was there for this machine. `hosts/nixos-victus/default.nix` shows what the laptop needed: Steam options, 32-bit graphics libraries, `nix-ld`, the GNOME keyring unlocked at login, Bluetooth off at start-up.
 
-Two more things moved. The older `configuration.nix` imported `modules/cooling.nix` on every machine; it is now imported only by a host that has a fan controller it supports, with the line `../../modules/cooling.nix` in the `imports` of `hosts/<machine>/default.nix`. And the other accounts of the older `usersConfigs` list go into `hosts/<machine>/users.nix`, in the same form, or with [add an account](add-account.md) once the machine has restarted.
+Two more things moved. The older `configuration.nix` imported `modules/cooling.nix` on every machine; it is now imported only by a host that has a fan controller it supports, with the line `../../modules/cooling.nix` in the `imports` of `hosts/<machine>/default.nix`. And the other accounts of the older `usersConfigs` block go into `hosts/<machine>/users.nix`, in the same form, or with [add an account](add-account.md) once the machine has restarted.
 
 Then build without activating anything, which shows mistakes at no risk, and prepare the new system for the next start:
 
@@ -68,7 +69,13 @@ If it fails while stopping `hypridle.service` (`NoSuchUnit`), follow [troublesho
 
 ## 6. Carry over your `home.nix`
 
-Your new `~/.config/home-manager/flake.nix` was written from your layout, not from your `home.nix`. Compare the two. The features your `home.nix` imported correspond to the lines `"${daily-driver}/users/features/<name>.nix"` of the flake: delete those you did not have. Your own settings (packages, options of a program, a wallpaper) go below the line `Personal additions go below this line`, as a block of their own:
+Your new `~/.config/home-manager/flake.nix` was written from your layout, not from your `home.nix`. Your `home.nix` itself began as a copy of the older layout file: the shortcut catalog, the scripts and the imports of `/etc/nixos/users/features/<name>.nix` it holds are what the new features now provide, so they are not to be carried over. What is yours is what you changed in that copy. To see it, compare it with the layout it came from, which `/etc/nixos.orig` still holds (the lines naming features and the last lines with your username differ in any case):
+
+```bash
+diff /etc/nixos.orig/users/layouts/<layout>.nix ~/home-manager-before-migration/home.nix
+```
+
+If you had removed a feature's import, delete its line `"${daily-driver}/users/features/<name>.nix"` from the flake. An import of `waybar-custom.nix` has no counterpart: that feature no longer exists. Your own settings (packages, options of a program, a wallpaper) go below the line `Personal additions go below this line`, as a block of their own:
 
 ```nix
           # Personal additions go below this line
