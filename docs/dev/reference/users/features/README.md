@@ -16,7 +16,7 @@ One file per concern is what lets an account drop a feature: Nix cannot un-impor
 | --- | --- |
 | `base.nix` | Required by every account. `home.stateVersion`; the option `my.shortcuts` with `commonApps`, `fanMinus10` and `fanPlus10`; the GNOME shortcut bridge ([`conf/shortcuts.list.nix`](../../conf/shortcuts.list.nix.md)). |
 | `git.nix` | Git with the identity read from `~/.config/git/identity` and `user.useConfigOnly`; `micro` as Git's editor and as `EDITOR`/`VISUAL`; `GIT_ASKPASS` and `SSH_ASKPASS` set empty. |
-| `gnome-custom.nix` | GNOME theme, extensions, wallpaper and the wallpaper tutorial in `~/Pictures`, with the options `my.gnome.wallpaper`, `my.gnome.desktopIcons` and `my.gnome.taskbar` ([`conf/theme/`](../../conf/theme.md)). |
+| `gnome-custom.nix` | GNOME theme, the `Adwaita` cursor theme (dconf), extensions, wallpaper and the wallpaper tutorial in `~/Pictures`, with the options `my.gnome.wallpaper`, `my.gnome.desktopIcons` and `my.gnome.taskbar` ([`conf/theme/`](../../conf/theme.md)). |
 | `kitty-terminal.nix` | kitty and fastfetch with their files ([`conf/kitty/`](../../conf/kitty.md), [`conf/fastfetch/`](../../conf/fastfetch.md)); the `terminal` shortcut. |
 | `zsh-shell.nix` | zsh with oh-my-zsh, Starship and `toggle_prompt`; the `togglePrompt` shortcut. |
 | `hyprland-custom.nix` | Serpantinum and the Hyprland configuration ([concepts](../../../concepts.md#the-desktop-shell)). Loads Serpantinum's module itself when the account's flake hands over the `serpantinum` input with `extraSpecialArgs`. |

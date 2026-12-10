@@ -76,6 +76,9 @@ in
     dconf.settings = {
       "org/gnome/desktop/interface" = {
         color-scheme = "prefer-dark";
+        # Found set to 'default' on the maintainer's account (origin unknown),
+        # a theme no folder provides: GNOME then drew a white square
+        cursor-theme = "Adwaita";
       };
       "org/gnome/desktop/wm/preferences" = {
         theme = "Catppuccin-Mocha-Compact-Blue-Dark";

@@ -97,6 +97,10 @@ On a virtual machine, 10 December 2026, test run by the maintainer, with the edi
 - The line of a feature (`kathara.nix`) deleted in that window: after the installation, that feature was absent from the account.
 - The machine, with NixOS 26.05, hung at boot with `rcu_preempt detected expedited stalls` messages with 4 virtual processors, and started with 2. The host runs Windows, and VirtualBox there runs on top of Hyper-V (its green turtle icon). See [troubleshooting](troubleshooting.md#testing-in-a-virtual-machine).
 
+On the maintainer's machine, 10 December 2026, under GNOME:
+
+- The mouse cursor was drawn as a white square. `org.gnome.desktop.interface cursor-theme` was `'default'`, no `~/.icons/default` folder existed, and neither this repository nor Serpantinum (`e0c1d79`) sets that key. Setting it to `'Adwaita'` by hand with `gsettings` gave the normal cursor back. `users/features/gnome-custom.nix` now declares that value through dconf.
+
 ## Not verified
 
 - The warnings of `install.sh` (an installer of another release, a logged-in account the configuration does not declare) and its reboot offer: the run of 7 December 2026 did not report on them. The release check and the `system.stateVersion` limit added on 9 December 2026 were only run with stand-in commands (`nixos-version`, `useradd`, `nixos-rebuild`, …) in a private mount namespace, on a copy of the repository: a newer release, and a pre-release image reported as `26.11pre…`, stopped before the questions, `y` went on and recorded 26.05 instead of 26.11, a `system.stateVersion` of 26.11 read from the old configuration was also recorded as 26.05, an older release only printed the upgrade message, and an unreadable `flake.nix` release stopped.
@@ -131,6 +135,7 @@ On a virtual machine, 10 December 2026, test run by the maintainer, with the edi
 - The development kits in `templates/` when entered with `nix-shell` (never run for the reference pages): the FHS environment of `java-kit.nix` (including `ffmpeg_4`, and whether its line `Maven: \$(mvn -v ...)`, written with an escaped `$`, prints the Maven version or the literal text), the Playit download of `minecraft-server-kit.nix`, the local MariaDB of `php-kit.nix` (including whether `root` really has no password) and the local PostgreSQL of `postgres-kit.nix` (including whether the connection details it prints work).
 - Services started by systemd user units under Hyprland (for example `easyeffects`), now that Home Manager's Hyprland module no longer exports the session variables.
 - Why `users/features/git.nix` sets `GIT_ASKPASS` and `SSH_ASKPASS` to empty strings: the values come from the former `all-Feature` layout, which did not say why, and their effect was not tested (5 December 2026).
+- Where the `'default'` cursor theme of the maintainer's GNOME account came from (see Verified, 10 December 2026), and whether the `cursor-theme = "Adwaita"` declared since then in `users/features/gnome-custom.nix` keeps the cursor right after a `home-manager switch` and a new session: only built, not activated.
 - Serpantinum's colour generation for kitty and fastfetch. fastfetch's configuration is a read-only link managed by Home Manager.
 - `path:` instead of `git+file:` for the `daily-driver` input: the reason (refusal for users who do not own the repository) was not tested.
 - The behaviour of the GRUB installer described in [troubleshooting](troubleshooting.md#system) (copy before delete, menu written last) comes from memory, not from reading the code. The `/boot` repair with `nixos-enter`, and the backups with `dd` and `sfdisk`, have never been run.
