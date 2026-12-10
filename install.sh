@@ -241,6 +241,9 @@ then
     echo "   would not exist at the next boot):"
     sed 's/^/   /' <<< "$removedMounts"
 fi
+# Without "/" the filter or nixos-generate-config's format went wrong: stop
+# with a message rather than through set -e, or worse, an unbootable file
+grep -qE '^  fileSystems\."/" =$' "$staging/hardware-configuration.nix" || die "No root file system (/) in the generated hardware-configuration.nix: nothing was installed."
 echo "✅ File systems mounted at boot:"
 grep -oE '^  fileSystems\."[^"]*"' "$staging/hardware-configuration.nix" | sed 's/^  fileSystems\."\(.*\)"$/   \1/'
 declare confirmMounts=""
