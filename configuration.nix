@@ -135,12 +135,6 @@ in
   # Allow unfree packages
   nixpkgs.config.allowUnfree = true;
 
-  # Force Micro as the default editor system-wide (fixes sudo git commands)
-  environment.variables = {
-    EDITOR = "micro";
-    VISUAL = "micro";
-  };
-
   # Unlock GNOME Keyring automatically upon TTY console login using PAM session credentials.
   # This exposes the SSH agent and stored secrets without prompting for passwords post-login.
   security.pam.services.login.enableGnomeKeyring = true;

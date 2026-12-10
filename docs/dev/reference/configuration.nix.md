@@ -28,7 +28,7 @@ Everything that is true of **every** machine built from this repository: desktop
 - Sound: PipeWire with its ALSA and PulseAudio compatibility, `security.rtkit.enable`, the PulseAudio daemon off.
 - Network and printing: NetworkManager, CUPS, TCP port 25565 open (the default Minecraft server port).
 - Applications for everyone: Firefox, Steam (with the firewall openings for Remote Play, dedicated servers and local game transfers), Flatpak, LibreOffice, Lunar Client, `git`, `micro`, `btop`, `python3`, `nbfc-linux`, `wl-clipboard`, `libnotify`, `gnome-text-editor`. `allowUnfree` is on.
-- Editor: `micro` as `EDITOR` and `VISUAL`, and `/etc/micro/settings.json` set to use the system clipboard.
+- Editor: the file sets neither `EDITOR` nor `VISUAL`. `EDITOR` is `nano`, NixOS's own default (`lib.mkDefault` in nixpkgs' `nixos/modules/programs/environment.nix`, with nano installed by `programs.nano.enable`, on by default), and `VISUAL` is unset, so a `VISUAL` found in a shell was set by the account itself, for instance by the `git.nix` feature, which sets both to `micro`. `micro` stays installed for everyone, with `/etc/micro/settings.json` set to use the system clipboard.
 - Keyring: the GNOME keyring is unlocked at a text-console login (`security.pam.services.login.enableGnomeKeyring`).
 - Nix itself: `nix-command` and `flakes` enabled; a weekly garbage collection that deletes versions older than 14 days; `auto-optimise-store` on.
 

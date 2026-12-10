@@ -8,7 +8,7 @@ A file with `filetype: nix`, `detect` with `match: "\\.nix$"`, and highlighting 
 
 ## Why it exists
 
-`configuration.nix` installs `micro` and sets it as `EDITOR` and `VISUAL`. The file does not state a reason.
+`configuration.nix` installs `micro` for everyone, and the `git.nix` feature makes it the editor of the accounts that list it. The file does not state a reason.
 
 ## What it contains
 
