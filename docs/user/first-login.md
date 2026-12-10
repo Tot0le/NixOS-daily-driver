@@ -4,6 +4,8 @@
 
 After the restart, the login screen lists your account. Log in with GNOME: the gear icon at the bottom right of the login screen is where you choose between GNOME and Hyprland (see [GNOME or Hyprland](desktop.md)). Then open a terminal.
 
+Do the first installation from GNOME even if you mean to use Hyprland afterwards, and above all on a machine moved from an older setup that already had a Hyprland session of its own. The installation replaces the services that run inside your session; started from that older Hyprland session, it once failed while stopping one of them (`hypridle.service`, `NoSuchUnit`) and broke the session ([troubleshooting](troubleshooting.md#home-manager)). GNOME does not depend on what is being replaced.
+
 ## The first terminal
 
 The first time you log in, your account's own environment (its applications, its shell, its settings) is not installed yet. It is set up from the first terminal you open. Before downloading anything, the terminal shows the path of your configuration file, `~/.config/home-manager/flake.nix`, which lists what will be installed: one line per feature (Hyprland, kitty, zsh, and so on) and one name per application. It then asks what to do:
