@@ -91,7 +91,7 @@ Pages land in batches; unchecked items below don't exist yet.
 ## Not covered here
 
 `flake.lock` (described inside `flake.nix.md`, machine-written, never
-hand-edited), `.gitignore` (one line, mentioned in `configuration.nix.md`),
+hand-edited), `.gitignore` (two lines, mentioned in `configuration.nix.md`),
 `docs/**`, `README.md`, `CONTRIBUTING.md`, `CLAUDE.md` (documentation about the
 project, not files it describes), and `.claude/settings.local.json` (local
 tooling config, not part of the NixOS project, and not tracked by Git).
