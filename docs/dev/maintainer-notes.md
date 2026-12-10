@@ -4,7 +4,7 @@
 
 ## To do before merging `flake-migration` into `main`
 
-1. **Squash the branch** into a few clean commits (a merge with `git merge --squash`, or an interactive rebase). The commit hashes you may have noted in other files will not survive it; the documentation cites none. The accounts' locks do name commits of this branch: see [maintenance](maintenance.md#deliver-a-change-to-the-accounts) before rewriting it, and remember that the accounts follow whatever branch `/etc/nixos` has checked out after the merge.
+1. **Squash the branch** into a few clean commits (a merge with `git merge --squash`, or an interactive rebase). The commit hashes you may have noted in other files will not survive it; the documentation cites none. The accounts' locks do name commits of this branch ([maintenance](maintenance.md#deliver-a-change-to-the-accounts)): after the merge, with `main` checked out in `/etc/nixos`, each account runs `nix flake update etc-nixos` when it chooses, which locks a commit of `main`.
 2. **Exercise what the virtual machine test of 7 December 2026 left out:** the warnings of `install.sh` and its reboot offer ([status](status.md#not-verified)).
 3. **Two commands could soften the cost of the copy** (a feature added to a layout later does not reach existing accounts): one that lists what a layout has beyond an account's flake, and one that rewrites an account's flake from a layout, with a `.bak` backup, which would also answer changing an account's layout.
 4. **Add a "what's new" command** that prints the changes between the locked Serpantinum revision and upstream's `master` (the commands are in [updating](../user/updating.md#update-serpantinum)).

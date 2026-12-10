@@ -137,6 +137,12 @@ On the maintainer's machine, 10 December 2026, the move to the `etc-nixos` input
 - The same build with `--override-input etc-nixos git+file://<clone>` (no `?ref=`) also had the uncommitted change and left `flake.lock` unchanged, while a file of the clone that was not tracked by Git was absent from the source Nix fetched.
 - `nix flake update etc-nixos` run in `/etc/nixos` printed `warning: 'etc-nixos' does not match any input of this flake` and left `/etc/nixos/flake.lock` unchanged.
 
+On the maintainer's desktop (`hosts/nixos`), 10 December 2026, moving it to the `etc-nixos` input, as reported by the maintainer:
+
+- `sudo nixos-rebuild switch` of the configuration that writes `safe.directory = /etc/nixos` to `/etc/gitconfig`: no incident.
+- As the test account `alice`, with no `.gitconfig` of its own, `nix flake metadata --refresh "git+file:///etc/nixos?ref=HEAD"` succeeded and locked the last commit: Nix, through libgit2, follows the `safe.directory` of `/etc/gitconfig`, with `?ref=HEAD`. `alice`'s own flake was not migrated (a test account).
+- The maintainer's flake, moved by `tools/migrate-home-flake.sh`: `nix store diff-closures` printed nothing; `home-manager switch` succeeded.
+
 ## Not verified
 
 - The `chown` of `/etc/nixos` that `install.sh` runs before its build (10 December 2026): that root's `nixos-rebuild boot` still works on a repository it no longer owns is expected from the maintainer's own machine, whose repository belongs to the maintainer's account, and was not run in an installation.
@@ -174,7 +180,6 @@ On the maintainer's machine, 10 December 2026, the move to the `etc-nixos` input
 - Why `users/features/git.nix` sets `GIT_ASKPASS` and `SSH_ASKPASS` to empty strings: the values come from the former `all-Feature` layout, which did not say why, and their effect was not tested (5 December 2026).
 - Where the `'default'` cursor theme of the maintainer's GNOME account came from (see Verified, 10 December 2026), and whether the `cursor-theme = "Adwaita"` declared since then in `users/features/gnome-custom.nix` keeps the cursor right after a `home-manager switch` and a new session: only built, not activated.
 - Serpantinum's colour generation for kitty and fastfetch. fastfetch's configuration is a read-only link managed by Home Manager.
-- That Nix, through libgit2, reads `safe.directory` from `/etc/gitconfig` as it did from `~/.gitconfig` (10 December 2026): only the second was tried; the system file is written by `nixos-rebuild build` but not yet activated. Another account was only tried with `?ref=flake-migration`, not with `?ref=HEAD`.
 - What an account's build does when its lock names a commit that `/etc/nixos` no longer has, after a squash or a rebase of the branch it follows (10 December 2026): Nix may reuse the copy already in the store, or fail; not tried. Also not tried: a `fetch`, a branch created, or a commit in another working tree, with an account on `etc-nixos`; only a new commit on the checked-out branch was (see Verified).
 - The behaviour of the GRUB installer described in [troubleshooting](troubleshooting.md#system) (copy before delete, menu written last) comes from memory, not from reading the code. The `/boot` repair with `nixos-enter`, and the backups with `dd` and `sfdisk`, have never been run.
 - Hyprland's announcement of the Lua configuration (<https://hypr.land/news/26_lua/>) says the older hyprlang syntax stays supported for one or two releases starting with 0.55, then is dropped. This claim was not re-read when these pages were written.
