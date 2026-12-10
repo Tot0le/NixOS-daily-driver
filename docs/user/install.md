@@ -70,7 +70,7 @@ Anything specific to one machine belongs in `hosts/<machine>/default.nix` ([how 
 
 After the restart the system is ready, but your own environment (your applications, your shell, your settings) is not: it is installed from the first terminal you open, and nothing starts it before you open one. So log in with GNOME, then open a terminal from the list of applications. It shows the file that lists what will be installed and asks what to do; [first login](first-login.md) explains each answer.
 
-Expect a long download: with the `all-Feature` layout, the installation downloads about 3.8 GB and takes about 10 GB on disk (how these figures were obtained: [status](../dev/status.md#not-verified)). Leave the terminal open until it finishes: it ends with `Workspace ready`, or with a message that [first login](first-login.md) explains.
+Expect a long download: with the `all-Feature` layout, the installation downloads on the order of 4 GB and takes on the order of 10 GB on disk. These are orders of magnitude from a single measurement, and they change with the layout and with what you delete from your list ([status](../dev/status.md#verified)). Leave the terminal open until it finishes: it ends with `Workspace ready`, or with a message that [first login](first-login.md) explains.
 
 ## Add another account later
 

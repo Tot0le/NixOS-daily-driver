@@ -275,7 +275,7 @@ echo "🎉 Installed. The new system starts at the next boot. Your personal envi
 echo "   is set up from your first terminal there: it shows where your list is"
 echo "   (~/.config/home-manager/flake.nix), where you can delete what you do not want,"
 echo "   and installs when you press Enter, or once you have edited it (e)"
-echo "   (it downloads a lot: about 3.8 GB with all-Feature). After the reboot, log in and"
+echo "   (it downloads a lot: on the order of 4 GB with all-Feature). After the reboot, log in and"
 echo "   open a terminal: nothing installs your environment before that."
 
 declare answer=""
