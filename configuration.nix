@@ -180,7 +180,9 @@ in
   environment.interactiveShellInit = ''
     # -t 0: without a terminal nobody can answer, so nothing is printed or set.
     # -O: a root shell that kept the user's HOME must not install into it.
-    if [ -t 0 ] && [ -O "$HOME/.config/home-manager/flake.nix" ] && ! command -v home-manager &> /dev/null && [ -z "$HM_IS_INSTALLING" ]
+    # No flake.lock: the flake was never built, even when a home-manager
+    # command exists, as on a machine moved from the older home.nix setup.
+    if [ -t 0 ] && [ -O "$HOME/.config/home-manager/flake.nix" ] && { ! command -v home-manager &> /dev/null || [ ! -e "$HOME/.config/home-manager/flake.lock" ]; } && [ -z "$HM_IS_INSTALLING" ]
     then
         # Set before asking, so that a shell started from this one does not ask again
         export HM_IS_INSTALLING=1

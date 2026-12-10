@@ -25,7 +25,7 @@ Output: `homeConfigurations."@USERNAME@"`, built with `home-manager.lib.homeMana
 
 ## Who depends on it
 
-`configuration.nix`: the `setupUserHomes` script, which, for an account whose `flake.nix` does not exist, creates the directory with `mkdir -p`, copies the rendered flake with mode 644 and runs `chown -R <user>:users` on the whole `/home/<user>/.config`; and the first-terminal hook, which, when a terminal is opened, `~/.config/home-manager/flake.nix` exists and no `home-manager` command is found, shows the path of this flake and runs `home-manager switch` on it once the user presses Enter. See also [add software](../../../../user/add-software.md) and [updating](../../../../user/updating.md).
+`configuration.nix`: the `setupUserHomes` script, which, for an account whose `flake.nix` does not exist, creates the directory with `mkdir -p`, copies the rendered flake with mode 644 and runs `chown -R <user>:users` on the whole `/home/<user>/.config`; and the first-terminal hook, which, when a terminal is opened, `~/.config/home-manager/flake.nix` exists and either no `home-manager` command is found or no `flake.lock` sits next to the flake, shows the path of this flake and runs `home-manager switch` on it once the user presses Enter. See also [add software](../../../../user/add-software.md) and [updating](../../../../user/updating.md).
 
 ## How to change it safely
 
