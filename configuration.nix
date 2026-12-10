@@ -152,7 +152,6 @@ in
   #  wget
     # Basic tools
     gnome-text-editor
-    pkgs.git
     pkgs.micro
     pkgs.btop
     
@@ -169,6 +168,21 @@ in
   ];
 
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
+
+  # So that every account's flake can read /etc/nixos as a Git repository
+  # (git+file:, users/templates/home-flake.nix). git refuses a repository
+  # owned by another account, and libgit2, through which Nix reads it, copies
+  # the rule: a repository's own .git/config can make whoever runs git in it
+  # run commands (core.fsmonitor, core.hooksPath, filters). With this line,
+  # any account's git in /etc/nixos follows the administrator's .git/config.
+  # The administrator already has sudo and already writes the code every
+  # account builds, so trusting the repository gives no one more than they
+  # have. Exactly this path, never "*": every other repository keeps the
+  # protection. enable installs git, hence no pkgs.git in systemPackages.
+  programs.git = {
+    enable = true;
+    config.safe.directory = [ "/etc/nixos" ];
+  };
 
   # The first terminal shows what the account's flake will install and asks:
   # Enter alone installs, "e" opens the file in an editor and installs once it
