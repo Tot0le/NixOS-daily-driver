@@ -302,6 +302,12 @@ fi
 # root runs git on a repository it may not own, and a flake only sees tracked files
 git config --global --add safe.directory "$REPO"
 git add "hosts/$host"
+# Cloned with sudo, the repository belongs to root, and Nix then refuses it to
+# everyone else ("repository path '/etc/nixos' is not owned by current user"):
+# the administrator could not even build without sudo. Given to them before the
+# build, so that a failed build leaves it in their hands too.
+chown -R "$targetUser":users "$REPO"
+echo "✅ $REPO now belongs to $targetUser."
 
 # 'boot' and not 'switch': in testing, switching live restarted the desktop session
 # of the person installing, left a black screen and killed the terminal running this
