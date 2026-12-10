@@ -14,7 +14,7 @@ An account has to exist in two places, the system (`useradd`, a password) and th
 
 - **The machine name**, from `hostname`. It must equal the directory name under `hosts/`, which `flake.nix` guarantees for a machine built from this repository. The script stops with a pointer to `install.sh` if `hosts/<hostname>/users.nix` does not exist.
 - **Questions:** username, full name (default: the username), administrator or not (default no), starting layout, described in the question as the features and applications the account starts with (the `*.nix` files in `users/layouts`, default `simple`).
-- The existing `users.nix`, to refuse a name that is already declared (a line that starts with whitespace, then `<name> = `).
+- The existing `users.nix`, to refuse a name that is already declared (a line that starts with whitespace, then `<name> = `). The refusal also prints `sudo nixos-rebuild switch --flake /etc/nixos#<machine>`, because the usual cause is an earlier run whose rebuild was interrupted: the line is already written and only the rebuild is missing.
 
 ## What it produces
 

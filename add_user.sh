@@ -30,7 +30,10 @@ read -r -p "Enter new username (e.g., alice): " inputUser
 [[ "$inputUser" =~ ^[a-z_][a-z0-9_-]*$ ]] || die "Invalid username '$inputUser': use lowercase letters, digits, '-' and '_'."
 if grep -qE "^[[:space:]]+$inputUser = " "$usersFile"
 then
-    die "'$inputUser' is already declared in $usersFile."
+    # Usually a run whose rebuild was interrupted: the line is written, only the rebuild is missing
+    die "'$inputUser' is already declared in $usersFile.
+   If an earlier run of this script stopped during the rebuild, finish it with:
+   sudo nixos-rebuild switch --flake $REPO#$host"
 fi
 
 declare inputFullName=""
