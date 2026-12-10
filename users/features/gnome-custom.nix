@@ -2,20 +2,24 @@
 { config, pkgs, lib, ... }:
 
 let
-  # Default fallback wallpaper
+  # Copied to my.gnome.wallpaper when no image is there yet
   defaultWallpaper = "${../../conf/theme/wallpaper.jpg}";
 in
 {
-  # Define per-user customization options
+  # The defaults are what the former all-Feature layout set, so an account only
+  # writes a my.gnome line in its flake to differ from them
   options.my.gnome = {
     wallpaper = lib.mkOption {
       type = lib.types.str;
-      default = defaultWallpaper;
+      # A copy in the home folder rather than the store path, so that the
+      # account can replace the image without Nix (see initWallpaper below)
+      default = "${config.home.homeDirectory}/Pictures/default_wallpaper.jpg";
+      defaultText = lib.literalExpression ''"''${config.home.homeDirectory}/Pictures/default_wallpaper.jpg"'';
       description = "Path to the user wallpaper file.";
     };
     desktopIcons = lib.mkOption {
       type = lib.types.bool;
-      default = false;
+      default = true;
       description = "Enable or disable desktop icons (DING).";
     };
     taskbar = lib.mkOption {
@@ -59,6 +63,10 @@ in
       gtk4.extraConfig = {
         gtk-application-prefer-dark-theme = 1;
       };
+      # GTK 4 apps ignore the GTK 3 theme. The legacy Home Manager default
+      # imports a gtk-4.0/gtk.css that this package does not ship, which
+      # Nautilus reports as an error at every launch.
+      gtk4.theme = null;
     };
 
     # Force stubborn applications to use the dark theme
@@ -68,6 +76,9 @@ in
     dconf.settings = {
       "org/gnome/desktop/interface" = {
         color-scheme = "prefer-dark";
+        # Found set to 'default' on the maintainer's account (origin unknown),
+        # a theme no folder provides: GNOME then drew a white square
+        cursor-theme = "Adwaita";
       };
       "org/gnome/desktop/wm/preferences" = {
         theme = "Catppuccin-Mocha-Compact-Blue-Dark";
@@ -113,20 +124,22 @@ in
     
       2. OPEN YOUR PERSONAL CONFIGURATION FILE:
          - In the console, type the following command and press Enter:
-           micro ~/.config/home-manager/home.nix
-    
-      3. MODIFY THE WALLPAPER PATH:
-         - Use the arrow keys to find the line: my.gnome.wallpaper
-         - Change the path inside the quotes to your new image.
-         - NOTE: The path "/home/${config.home.username}/Pictures" is exactly 
+           micro ~/.config/home-manager/flake.nix
+
+      3. SET THE WALLPAPER PATH:
+         - Use the arrow keys to find the line: # Personal additions go below this line
+         - Just below it, add a line with the path of your new image, for example:
+           { my.gnome.wallpaper = "/home/${config.home.username}/Pictures/my_new_photo.jpg"; }
+         - NOTE: The path "/home/${config.home.username}/Pictures" is exactly
            the 'Pictures' folder you see in your file explorer.
-         - Example: my.gnome.wallpaper = "/home/${config.home.username}/Pictures/my_new_photo.jpg";
+         - If that line is already there, change the path inside the quotes instead.
          - To Save: Press Ctrl + S
          - To Quit: Press Ctrl + Q
-    
+
       4. APPLY YOUR CHANGES:
-         - In the console, type this command and press Enter:
-           home-manager switch
+         - In the console, type these commands and press Enter after each:
+           cd ~/.config/home-manager
+           home-manager switch --flake . -b bak
     
       ⚠️ IMPORTANT: THE GNOME CACHE TRAP ⚠️
       If you replace your image file but keep the SAME name (e.g., default_wallpaper.jpg),

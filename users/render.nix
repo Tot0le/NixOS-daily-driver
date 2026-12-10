@@ -1,0 +1,38 @@
+# Writes a new account's flake from users/templates/home-flake.nix and a
+# layout, for configuration.nix. tools/migrate-home-flake.sh uses modulesBlock
+# too, so that an older flake moved to this format gets the same lines as a
+# new account. Builtins only: the script evaluates it without nixpkgs.
+let
+  # Indentation of the module list in the template
+  indent = "          ";
+  # ${etc-nixos} stays literal: the account's flake resolves it
+  featureLine = name: ''${indent}"''${etc-nixos}/users/features/${name}.nix"'';
+  packageLine = name: "${indent}    ${name}";
+in
+rec {
+  # The lines that replace the module placeholder line of the template
+  modulesBlock = layout: builtins.concatStringsSep "\n" (
+    [ "${indent}# Features: delete a line to drop one. base.nix is required." ]
+    ++ map featureLine layout.features
+    ++ [
+      "${indent}# Applications: delete a name to drop one, or add any nixpkgs name"
+      # The website rather than `nix search nixpkgs`, which evaluates the whole
+      # of nixpkgs and is slow. 26.05 is the system's release: see the list in
+      # docs/dev/reference/configuration.nix.md.
+      "${indent}# (find names on https://search.nixos.org/packages?channel=26.05)"
+      "${indent}({ pkgs, ... }: {"
+      "${indent}  home.packages = with pkgs; ["
+    ]
+    ++ map packageLine layout.packages
+    ++ [
+      "${indent}  ];"
+      "${indent}})"
+    ]
+  );
+
+  flake = { template, username, nixpkgsRev, layout }:
+    builtins.replaceStrings
+      [ "@USERNAME@" "@NIXPKGS_REV@" "${indent}# @MODULES@" ]
+      [ username nixpkgsRev (modulesBlock layout) ]
+      template;
+}
