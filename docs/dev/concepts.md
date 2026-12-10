@@ -127,6 +127,6 @@ Some settings are deliberately not managed by Nix, because an application rewrit
 - `~/.config/hypr/local.lua`: a user's own Hyprland overrides, never overwritten.
 - `~/.config/shortcuts-override.json`: GNOME shortcut changes made in the GNOME settings (see [shortcuts](../user/shortcuts.md#the-gnome-side)).
 - `~/.config/git/identity`: the Git name and e-mail, for accounts whose flake lists `users/features/git.nix`. The repository contains no identity; `user.useConfigOnly = true` makes Git refuse to commit without one instead of guessing.
-- `hardware-configuration.nix`: machine-specific, generated once by `nixos-generate-config`, then committed like any other file under `hosts/<host>/`. It is not listed in `.gitignore`, which only excludes the `result` link left by a build.
+- `hardware-configuration.nix`: machine-specific, generated once by `nixos-generate-config`, then committed like any other file under `hosts/<host>/`. It is not listed in `.gitignore`, which only excludes `.claude/settings.local.json` and the `result` link left by a build.
 
 What is verified and what is not: [status](status.md).
