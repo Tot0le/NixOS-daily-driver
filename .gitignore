@@ -1,2 +1,2 @@
-hardware-configuration.nix
-local.nix
+result
+.claude/settings.local.json

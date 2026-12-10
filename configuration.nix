@@ -8,63 +8,71 @@
 # TODO : gérer tout les autres fichiers personnels pour transférer les fichiers entre les deux OS
 
 # /etc/nixos/configuration.nix
-{ config, pkgs, ... }:
+{ config, pkgs, lib, inputs, ... }:
 
 let
-  # Define all system users and their respective roles
-  # NOTE: After first rebuild, you must manually set passwords:
-  # sudo passwd <username>
-  # IMPORTANT: Run 'sudo chown -R <username>:users /etc/nixos' to fix shell permissions (e.g., Git status).
-  usersConfigs = {
-    alice = { fullName = "Alice Smith"; isAdmin = false; layout = "simple"; };
-    anatole = { fullName = "anatole"; isAdmin = true; layout = "all-Feature"; };
-  };
+  # The accounts of this machine, declared in hosts/<host>/users.nix
+  usersConfigs = config.my.users;
   
   # Extract names for module propagation
   userList = builtins.attrNames usersConfigs;
+
+  # Each account's flake as it is written at creation, from its layout.
+  # Rendered here rather than in the activation script so that a mistake in a
+  # layout fails the build (see the assertions below) instead of a first login.
+  render = import ./users/render.nix;
+  layoutFile = name: ./users/layouts + "/${name}.nix";
+  homeFlakes = lib.mapAttrs (userName: userInfo: pkgs.writeText "home-flake-${userName}.nix" (render.flake {
+    template = builtins.readFile ./users/templates/home-flake.nix;
+    username = userName;
+    nixpkgsRev = inputs.nixpkgs.rev;
+    layout = import (layoutFile userInfo.layout);
+  })) usersConfigs;
+
+  # What is wrong with a layout, as messages: an older layout written as a
+  # module, a missing base, names that do not exist
+  layoutProblems = layoutName:
+    let layout = import (layoutFile layoutName);
+    in if !(builtins.isAttrs layout && layout ? features && layout ? packages)
+    then [ "format: expected { features = [ ... ]; packages = [ ... ]; }" ]
+    else lib.optional (!builtins.elem "base" layout.features) "feature list: 'base' is missing, and the other features need it"
+      ++ map (f: "feature '${f}' (no users/features/${f}.nix)")
+         (builtins.filter (f: !builtins.pathExists (./users/features + "/${f}.nix")) layout.features)
+      ++ map (p: "package '${p}' (not in nixpkgs)")
+         (builtins.filter (p: !lib.hasAttrByPath (lib.splitString "." p) pkgs) layout.packages);
 in
 {
-  imports = [ 
-    ./hardware-configuration.nix
+  imports = [
+    ./modules/users.nix
 
-    # System-level modules (Hardware & Security)
-    ./modules/cooling.nix
+    # System-level modules shared by every machine. The optional ones (cooling,
+    # corsair, virtualization) are imported from hosts/<host>/default.nix by a
+    # machine that needs them; no host imports them at the moment.
     ./modules/monitoring.nix
     ./modules/docker.nix
     ./modules/keyd.nix
-    #./modules/virtualization.nix
-    #./modules/corsair.nix
-  ] ++ (if builtins.pathExists ./local.nix then [ ./local.nix ] else []);
+  ];
   
-  environment.etc."systemd/system-sleep/xhci-fix" = {
-    mode = "0755";
-    text = ''
-      #!/bin/sh
-      # Works around a known AMD A520 chipset XHCI resume bug: after S3
-      # suspend, the controller comes back in an error state (USBSTS 0x401)
-      # unless it's fully unbound before sleep and rebound after wake.
-      # Confirmed fix — resume errors disappeared in testing after this.
-      case "$1" in
-        pre)
-          echo 0000:04:00.0 > /sys/bus/pci/drivers/xhci_hcd/unbind
-          ;;
-        post)
-          echo 0000:04:00.0 > /sys/bus/pci/drivers/xhci_hcd/bind
-          ;;
-      esac
-    '';
-  };
   # Global arguments for modules
   _module.args = { inherit userList usersConfigs; };
 
-  # Bootloader.
-  boot.loader.grub.enable = true;
-  boot.loader.grub.device = "nodev";
-  boot.loader.grub.efiSupport = true;
-  boot.loader.efi.canTouchEfiVariables = true;
-  boot.loader.grub.useOSProber = true;
+  # Layouts are only read when an account is created, so check the ones this
+  # machine's accounts use at every build rather than let a typo surface on
+  # someone's first login. A layout no account uses is not checked.
+  assertions = lib.concatLists (lib.mapAttrsToList (userName: userInfo:
+    if !builtins.pathExists (layoutFile userInfo.layout) then [ {
+      assertion = false;
+      message = "Account '${userName}': layout '${userInfo.layout}' does not exist (no users/layouts/${userInfo.layout}.nix).";
+    } ] else map (problem: {
+      assertion = false;
+      message = "Layout '${userInfo.layout}' (account '${userName}'), wrong ${problem}.";
+    }) (layoutProblems userInfo.layout)
+  ) usersConfigs);
 
-  networking.hostName = pkgs.lib.mkDefault "nixos";
+
+  services.flatpak.enable = true;
+  
+
   # networking.wireless.enable = true;  # Enables wireless support via wpa_supplicant. conflict with networking.networkmanager.enable = true;
 
   # Configure network proxy if necessary
@@ -73,24 +81,9 @@ in
 
   # Enable networking
   networking.networkmanager.enable = true;
+  hardware.steam-hardware.enable = true;
 
-  # Set your time zone.
-  time.timeZone = "Europe/Paris";
-
-  # Select internationalisation properties.
-  i18n.defaultLocale = "en_US.UTF-8";
-
-  i18n.extraLocaleSettings = {
-    LC_ADDRESS = "fr_FR.UTF-8";
-    LC_IDENTIFICATION = "fr_FR.UTF-8";
-    LC_MEASUREMENT = "fr_FR.UTF-8";
-    LC_MONETARY = "fr_FR.UTF-8";
-    LC_NAME = "fr_FR.UTF-8";
-    LC_NUMERIC = "fr_FR.UTF-8";
-    LC_PAPER = "fr_FR.UTF-8";
-    LC_TELEPHONE = "fr_FR.UTF-8";
-    LC_TIME = "fr_FR.UTF-8";
-  };
+  # Time zone, locale and keyboard are machine settings: see hosts/<host>/default.nix
 
   # Enable the X11 windowing system.
   services.xserver.enable = true;
@@ -100,15 +93,8 @@ in
 
   # Enable Hyprland Wayland compositor globally.
   programs.hyprland.enable = true;
-  
-  # Configure keymap in X11
-  services.xserver.xkb = {
-    layout = "fr";
-    variant = "";
-  };
 
-  # Configure console keymap
-  console.keyMap = "fr";
+  
 
   # Enable CUPS to print documents.
   services.printing.enable = true;
@@ -143,60 +129,29 @@ in
       ++ (if info.isAdmin then [ "wheel" ] else []);
   }) usersConfigs;
 
-
-  # Generate standalone Home Manager templates for new users.
-  system.activationScripts.setupUserHomes = ''
-    ${builtins.concatStringsSep "\n" (pkgs.lib.mapAttrsToList (userName: userInfo: ''
-      declare userHome="/home/${userName}"
-      declare hmConfigDir="$userHome/.config/home-manager"
-      declare hmConfigFile="$hmConfigDir/home.nix"
-
-      if [ ! -f "$hmConfigFile" ]
-      then
-          ${pkgs.coreutils}/bin/mkdir -p "$hmConfigDir"
-          
-          # Copy layout and convert relative paths to absolute NixOS paths.
-          ${pkgs.gnused}/bin/sed -e 's|\.\./\.\.|/etc/nixos|g' \
-              -e 's|\./simple\.nix|/etc/nixos/users/layouts/simple.nix|g' \
-              "/etc/nixos/users/layouts/${userInfo.layout}.nix" > "$hmConfigFile"
-          
-          # Remove final brace to append user-specific parameters.
-          ${pkgs.gnused}/bin/sed -i '$ d' "$hmConfigFile"
-          
-          # Inject Home Manager identity and close configuration block.
-          ${pkgs.coreutils}/bin/cat >> "$hmConfigFile" <<EOF
-  home.username = "${userName}";
-  home.homeDirectory = "$userHome";
-  programs.home-manager.enable = true;
-}
-EOF
-          
-          # Assign ownership to target user.
-          ${pkgs.coreutils}/bin/chown -R ${userName}:users "$userHome/.config"
-      fi
-    '') usersConfigs)}
-  '';
-  
   # Install firefox.
   programs.firefox.enable = true;
 
   # Allow unfree packages
   nixpkgs.config.allowUnfree = true;
 
-  # Force Micro as the default editor system-wide (fixes sudo git commands)
-  environment.variables = {
-    EDITOR = "micro";
-    VISUAL = "micro";
+  # Unlock GNOME Keyring automatically upon TTY console login using PAM session credentials.
+  # This exposes the SSH agent and stored secrets without prompting for passwords post-login.
+  security.pam.services.login.enableGnomeKeyring = true;
+
+  programs.steam = {
+    enable = true;
+    remotePlay.openFirewall = true; # Open ports in the firewall for Steam Remote Play
+    dedicatedServer.openFirewall = true; # Open ports in the firewall for Source Dedicated Server
+    localNetworkGameTransfers.openFirewall = true; # Open ports in the firewall for Steam Local Network Game Transfers
   };
 
-  # List packages installed in system profile. To search, run:
-  # $ nix search wget
+  # List packages installed in system profile.
   environment.systemPackages = with pkgs; [
   #  vim # Do not forget to add an editor to edit configuration.nix! The Nano editor is also installed by default.
   #  wget
     # Basic tools
     gnome-text-editor
-    pkgs.git
     pkgs.micro
     pkgs.btop
     
@@ -207,30 +162,215 @@ EOF
     nbfc-linux
     wl-clipboard
     libnotify
+
+    lunar-client
+    libreoffice
   ];
 
-  # Automate Home Manager installation on initial terminal session.
+  nix.settings.experimental-features = [ "nix-command" "flakes" ];
+
+  # So that every account's flake can read /etc/nixos as a Git repository
+  # (git+file:, users/templates/home-flake.nix). git refuses a repository
+  # owned by another account, and libgit2, through which Nix reads it, copies
+  # the rule: a repository's own .git/config can make whoever runs git in it
+  # run commands (core.fsmonitor, core.hooksPath, filters). With this line,
+  # any account's git in /etc/nixos follows the administrator's .git/config.
+  # The administrator already has sudo and already writes the code every
+  # account builds, so trusting the repository gives no one more than they
+  # have. Exactly this path, never "*": every other repository keeps the
+  # protection. enable installs git, hence no pkgs.git in systemPackages.
+  programs.git = {
+    enable = true;
+    config.safe.directory = [ "/etc/nixos" ];
+  };
+
+  # The first terminal shows what the account's flake will install and asks:
+  # Enter alone installs, "e" opens the file in an editor and installs once it
+  # is closed, anything else installs nothing. Only an empty line or "e" acts,
+  # so that text typed ahead of the question is not taken as a yes. Ctrl+C at
+  # the question is not trapped: tested in a pty with bash 5.3, a trap on INT
+  # did not end `read` (the next line typed became the answer), so it is left
+  # to abort the start-up files.
   environment.interactiveShellInit = ''
-    if [ -f "$HOME/.config/home-manager/home.nix" ] && ! command -v home-manager &> /dev/null && [ -z "$HM_IS_INSTALLING" ]
+    # -t 0: without a terminal nobody can answer, so nothing is printed or set.
+    # -O: a root shell that kept the user's HOME must not install into it.
+    # No flake.lock: the flake was never built, even when a home-manager
+    # command exists, as on a machine moved from the older home.nix setup.
+    if [ -t 0 ] && [ -O "$HOME/.config/home-manager/flake.nix" ] && { ! command -v home-manager &> /dev/null || [ ! -e "$HOME/.config/home-manager/flake.lock" ]; } && [ -z "$HM_IS_INSTALLING" ]
     then
+        # Set before asking, so that a shell started from this one does not ask again
         export HM_IS_INSTALLING=1
-        echo "🚀 Initializing personal workspace environment..."
-        nix-channel --add https://github.com/nix-community/home-manager/archive/release-25.11.tar.gz home-manager
-        nix-channel --update
-        
-        if nix-shell '<home-manager>' -A install
+        # The editor for "e", chosen from what really exists rather than from the
+        # session type, so that a text console and Hyprland work too. $VISUAL is
+        # the user's own choice (the system no longer sets it). GNOME Text
+        # Editor needs a display, and --standalone makes it a new process that
+        # only exits when its window closes: without it, an editor already open
+        # would take the file and the command would return at once, installing
+        # before the user is done. Last comes $EDITOR, nano by NixOS's default.
+        hmFirstEditorErrors=/dev/stderr
+        if [ -n "$VISUAL" ]
         then
-            echo ""
-            echo "✅ Workspace ready. Tools and shortcuts deployed."
-            echo "🔄 Please close and reopen this terminal to activate Zsh."
+            hmFirstEditor="$VISUAL"
+            hmFirstEditorName="$VISUAL (your VISUAL editor)"
+            hmFirstEditorKeys="save, then close it"
+        elif command -v gnome-text-editor &> /dev/null && { [ -n "$WAYLAND_DISPLAY" ] || [ -n "$DISPLAY" ]; }
+        then
+            hmFirstEditor="gnome-text-editor --standalone"
+            hmFirstEditorName="GNOME Text Editor (in a new window)"
+            hmFirstEditorKeys="Ctrl+S saves, then close the window"
+            # It prints GTK warnings in the terminal even when all goes well,
+            # which a newcomer would read as errors; a real failure still shows
+            # through its exit status
+            hmFirstEditorErrors=/dev/null
         else
-            echo ""
-            echo "❌ ERROR: Installation failed!"
-            echo "Please fix the configuration errors above, then open a new terminal to try again."
+            hmFirstEditor="''${EDITOR:-nano}"
+            case "''${hmFirstEditor##*/}" in
+                nano) hmFirstEditorName="nano (in this terminal)"
+                      hmFirstEditorKeys="Ctrl+O then Enter saves, Ctrl+X closes" ;;
+                micro) hmFirstEditorName="micro (in this terminal)"
+                       hmFirstEditorKeys="Ctrl+S saves, Ctrl+Q closes" ;;
+                *) hmFirstEditorName="$hmFirstEditor"
+                   hmFirstEditorKeys="save, then close it" ;;
+            esac
         fi
+        echo "🚀 Your personal environment is not installed yet. What it will contain is listed in"
+        echo "   $HOME/.config/home-manager/flake.nix"
+        echo "   one line per feature and one name per application. To leave something out,"
+        echo "   delete its line there (keep base.nix)."
+        echo ""
+        # A home.nix means a machine moved from the older setup: installing from
+        # that setup's Hyprland session once failed on hypridle.service and
+        # broke the session, while GNOME worked
+        if [ -e "$HOME/.config/home-manager/home.nix" ] && [[ "$XDG_CURRENT_DESKTOP" == *Hyprland* ]]
+        then
+            echo "⚠️  This account comes from the older setup and this is a Hyprland session:"
+            echo "   install from GNOME instead. Answer anything but Enter or e, log out, and"
+            echo "   choose GNOME with the gear icon of the login screen."
+            echo ""
+        fi
+        echo "   Enter alone     install now"
+        echo "   e, then Enter   open that file first in $hmFirstEditorName, then install"
+        echo "                   when it closes: $hmFirstEditorKeys"
+        echo "   anything else   install nothing for now: a new terminal asks again"
+        echo ""
+        # Variables rather than $REPLY, unset at the end, so nothing stays in the
+        # user's shell
+        hmFirstInstall=""
+        if read -r -p "Your choice: " hmFirstAnswer
+        then
+            case "$hmFirstAnswer" in
+                "")
+                    hmFirstInstall=1
+                    ;;
+                e | E)
+                    echo "Opening it in $hmFirstEditorName: $hmFirstEditorKeys."
+                    echo "The installation starts when the editor is closed."
+                    # Unquoted on purpose: $VISUAL may carry options, such as
+                    # "code --wait", like git and sudoedit accept
+                    if $hmFirstEditor "$HOME/.config/home-manager/flake.nix" 2> "$hmFirstEditorErrors"
+                    then
+                        hmFirstInstall=1
+                    else
+                        echo "The editor did not close normally: nothing installed. Open a new terminal to try again."
+                    fi
+                    ;;
+                *)
+                    echo "Not installed. Open a new terminal to be asked again."
+                    ;;
+            esac
+        else
+            # Ctrl+D ends input without Ctrl+C's abort, so this branch can say why
+            # nothing happened
+            echo ""
+            echo "Not installed. Open a new terminal when you are ready."
+        fi
+
+        if [ -n "$hmFirstInstall" ]
+        then
+            echo "Installing: this downloads a lot and can take a long time. Ctrl+C stops it."
+            # Interrupted, home-manager prints an error and exits with 1, like a
+            # failure. Run in the background, it leaves this shell in the
+            # foreground, so Ctrl+C reaches the trap below, which records it and
+            # passes it on. stdin is /dev/null: a background job reading the
+            # terminal would be stopped. The braces with 2> /dev/null hide the job
+            # number; 3>&2 keeps the real stderr for the job itself.
+            # set -m: during the start-up files bash shows job control as on but
+            # still starts jobs in its own process group (tested with bash 5.3),
+            # where they would ignore Ctrl+C and could not be reached as a group.
+            set -m
+            hmFirstStopped=""
+            trap 'hmFirstStopped=1' INT
+            { nix run github:nix-community/home-manager/release-26.05 -- switch --flake "$HOME/.config/home-manager" -b bak < /dev/null 2>&3 3>&- & } 3>&2 2> /dev/null
+            hmFirstPid=$!
+            wait "$hmFirstPid"
+            hmFirstStatus=$?
+            # Still there after wait returned: Ctrl+C was pressed, or the job
+            # touched the terminal and was suspended. Pass Ctrl+C on, resume a
+            # suspended job, and after ten rounds kill it, so this never loops
+            # for ever.
+            hmFirstTries=0
+            while kill -0 "$hmFirstPid" 2> /dev/null
+            do
+                hmFirstTries=$((hmFirstTries + 1))
+                if [ "$hmFirstTries" -gt 10 ]
+                then
+                    kill -KILL -- "-$hmFirstPid" 2> /dev/null
+                elif [ -n "$hmFirstStopped" ]
+                then
+                    kill -INT -- "-$hmFirstPid" 2> /dev/null
+                fi
+                kill -CONT -- "-$hmFirstPid" 2> /dev/null
+                wait "$hmFirstPid"
+                hmFirstStatus=$?
+            done
+            # Without this, the shell would announce the finished job at its first prompt
+            disown "$hmFirstPid" 2> /dev/null
+            trap - INT
+
+            # Success first: Ctrl+C pressed as it was finishing changes nothing
+            echo ""
+            if [ "$hmFirstStatus" -eq 0 ]
+            then
+                echo "✅ Workspace ready. Tools and shortcuts deployed."
+                echo "🔄 Please close and reopen this terminal to activate Zsh."
+            elif [ -n "$hmFirstStopped" ]
+            then
+                # Stopped late, home-manager may already be installed, and then
+                # no terminal asks again
+                echo "⏹️  Installation stopped before the end. Open a new terminal window to start it again."
+                echo "   If it does not ask, run:"
+                echo "   nix run github:nix-community/home-manager/release-26.05 -- switch --flake ~/.config/home-manager -b bak"
+            else
+                echo "❌ Installation failed: the messages above say why. It is often a line of"
+                echo "   $HOME/.config/home-manager/flake.nix: fix it, then open a new terminal to try again."
+                # flake.lock is written before the build: on an account that
+                # already has a home-manager command, nothing will ask again
+                echo "   If it does not ask, run:"
+                echo "   nix run github:nix-community/home-manager/release-26.05 -- switch --flake ~/.config/home-manager -b bak"
+            fi
+        fi
+        unset hmFirstEditor hmFirstEditorName hmFirstEditorKeys hmFirstEditorErrors hmFirstAnswer hmFirstInstall hmFirstStopped hmFirstPid hmFirstStatus hmFirstTries
     fi
   '';
 
+  # Seed a per-user flake once; after that the file belongs to the user
+  # Runs once the accounts and their home directories exist; otherwise root would
+  # create a new account's home and its owner could not log in
+  system.activationScripts.setupUserHomes.deps = [ "users" ];
+  system.activationScripts.setupUserHomes.text = ''
+    ${builtins.concatStringsSep "\n" (pkgs.lib.mapAttrsToList (userName: _: ''
+      declare hmConfigDir="/home/${userName}/.config/home-manager"
+
+      if [ ! -f "$hmConfigDir/flake.nix" ]
+      then
+          ${pkgs.coreutils}/bin/mkdir -p "$hmConfigDir"
+          # Mode 644: the copy from the store would be read-only for its owner
+          ${pkgs.coreutils}/bin/install -m 644 ${homeFlakes.${userName}} "$hmConfigDir/flake.nix"
+          ${pkgs.coreutils}/bin/chown -R ${userName}:users "/home/${userName}/.config"
+      fi
+    '') usersConfigs)}
+  '';
+  
   # Force micro to use system clipboard (wl-clipboard)
   environment.etc."micro/settings.json".text = ''
     {
@@ -273,12 +413,5 @@ EOF
   # Optimize storage by hardlinking identical files in the Nix store
   nix.settings.auto-optimise-store = true;
   
-  # This value determines the NixOS release from which the default
-  # settings for stateful data, like file locations and database versions
-  # on your system were taken. It‘s perfectly fine and recommended to leave
-  # this value at the release version of the first install of this system.
-  # Before changing this value read the documentation for this option
-  # (e.g. man configuration.nix or on https://nixos.org/nixos/options.html).
-  system.stateVersion = "25.11"; # Did you read the comment?
 
 }
