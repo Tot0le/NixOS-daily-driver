@@ -75,7 +75,7 @@ Your new `~/.config/home-manager/flake.nix` was written from your layout, not fr
 diff /etc/nixos.orig/users/layouts/<layout>.nix ~/home-manager-before-migration/home.nix
 ```
 
-If you had removed a feature's import, delete its line `"${daily-driver}/users/features/<name>.nix"` from the flake. An import of `waybar-custom.nix` has no counterpart: that feature no longer exists. Your own settings (packages, options of a program, a wallpaper) go below the line `Personal additions go below this line`, as a block of their own:
+If you had removed a feature's import, delete its line `"${etc-nixos}/users/features/<name>.nix"` from the flake. An import of `waybar-custom.nix` has no counterpart: that feature no longer exists. Your own settings (packages, options of a program, a wallpaper) go below the line `Personal additions go below this line`, as a block of their own:
 
 ```nix
           # Personal additions go below this line

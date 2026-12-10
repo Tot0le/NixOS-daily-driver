@@ -8,7 +8,7 @@ Every account gets GNOME. An account also has a Hyprland session, with the [Serp
 grep hyprland-custom ~/.config/home-manager/flake.nix
 ```
 
-A line such as `"${daily-driver}/users/features/hyprland-custom.nix"` means you have it; no output means you do not.
+A line such as `"${etc-nixos}/users/features/hyprland-custom.nix"` (`${daily-driver}` in an older flake) means you have it; no output means you do not.
 
 If anything about your account's desktop is unclear, ask whoever administers the machine.
 

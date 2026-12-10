@@ -29,7 +29,7 @@ It ends with `remember_window_size no`, with a comment saying that once the wind
 
 ## How to change it safely
 
-Edit the files here, then `nix flake update daily-driver` and apply in `~/.config/home-manager` ([updating](../../../user/updating.md#apply-a-change-made-in-this-repository)). Changes reach every account of a layout that imports the feature. A new flavour needs a file here, a line in `kitty-terminal.nix`, and the completion list in the zsh `initContent`.
+Edit the files here, commit, then `nix flake update etc-nixos` and apply in `~/.config/home-manager` ([updating](../../../user/updating.md#apply-a-change-made-in-this-repository)). Changes reach every account of a layout that imports the feature. A new flavour needs a file here, a line in `kitty-terminal.nix`, and the completion list in the zsh `initContent`.
 
 ## Known traps
 

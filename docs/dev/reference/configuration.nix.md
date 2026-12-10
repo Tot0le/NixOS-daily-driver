@@ -49,7 +49,7 @@ Every machine, through `flake.nix`. [`install.sh`](install.sh.md) and [`add_user
 
 - Put something here only if every machine should have it; otherwise put it in `hosts/<name>/default.nix`.
 - Build before anything else: `nixos-rebuild build --flake ".#nixos"` from `/etc/nixos`, then `rm -f result` (the `.gitignore` of the repository lists `result` for this reason, and `.claude/settings.local.json`, which is not tracked).
-- Any change to `/etc/nixos`, committed or not, breaks each user's flake with `NAR hash mismatch` until they run `nix flake update daily-driver` ([updating](../../user/updating.md#apply-a-change-made-in-this-repository)).
+- A change under `users/`, `conf/` or `scripts/` reaches the accounts only once it is committed and each runs `nix flake update etc-nixos` ([maintenance](../maintenance.md#deliver-a-change-to-the-accounts)). Accounts still on the older `daily-driver` input fail with `NAR hash mismatch` after any change to `/etc/nixos`, committed or not, until they update ([troubleshooting](../../user/troubleshooting.md#flakes-and-git)).
 - A change that affects the running desktop session is safer applied with `nixos-rebuild boot` and a reboot than with `switch` ([troubleshooting](../troubleshooting.md#system)).
 
 ## Known traps

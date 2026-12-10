@@ -9,7 +9,7 @@ The system and user rollbacks are in the [rollback ladder](../user/troubleshooti
 | What went wrong | Way back |
 | --- | --- |
 | A commit removed something | Everything is in Git. `git log --diff-filter=D --oneline -- <path>` finds the commit that deleted a file, and `git show <commit>^:<path>` prints it as it was |
-| A local commit should disappear | Only if it was never pushed: `git reset --hard <hash>` (see the warning below). A `git revert` keeps both commits in the history |
+| A local commit should disappear | Only if it was never pushed, nor fetched by an account with `nix flake update etc-nixos` ([maintenance](maintenance.md#deliver-a-change-to-the-accounts)): `git reset --hard <hash>` (see the warning below). A `git revert` keeps both commits in the history |
 
 **Before `git reset --hard`, `git status` must be empty.** It discards all uncommitted changes and nothing in Git can bring them back. A shell does not read comments: in a block of commands, a "must print nothing" comment does not stop the next line. Chain with `&&` when one command must gate the next.
 

@@ -23,7 +23,7 @@ The feature `users/features/git-token.nix` packages it as the command `copyGitTo
 
 ## How to change it safely
 
-It deletes or overwrites `~/.config/git-secret` and `~/.config/git-pass` (with `-r`, or when either is missing), so run it with care in an account that already has them. A change reaches the accounts that have the feature, after `nix flake update daily-driver` ([updating](../../../user/updating.md#apply-a-change-made-in-this-repository)).
+It deletes or overwrites `~/.config/git-secret` and `~/.config/git-pass` (with `-r`, or when either is missing), so run it with care in an account that already has them. A change reaches the accounts that have the feature once it is committed, after `nix flake update etc-nixos` ([updating](../../../user/updating.md#apply-a-change-made-in-this-repository)).
 
 ## Known traps
 

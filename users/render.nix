@@ -5,8 +5,8 @@
 let
   # Indentation of the module list in the template
   indent = "          ";
-  # ${daily-driver} stays literal: the account's flake resolves it
-  featureLine = name: ''${indent}"''${daily-driver}/users/features/${name}.nix"'';
+  # ${etc-nixos} stays literal: the account's flake resolves it
+  featureLine = name: ''${indent}"''${etc-nixos}/users/features/${name}.nix"'';
   packageLine = name: "${indent}    ${name}";
 in
 rec {

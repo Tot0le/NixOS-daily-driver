@@ -4,7 +4,7 @@
 
 Your account has its own configuration file, `~/.config/home-manager/flake.nix`. It was written once when your account was created and is never overwritten afterwards: it is yours to edit. Your own Hyprland shortcuts go in a different file, `~/.config/hypr/local.lua` (see [shortcuts](shortcuts.md#personal-shortcuts-locallua)).
 
-The file lists what your account has, in two lists written from your layout when the account was created: the **features** (one line each, such as `"${daily-driver}/users/features/hyprland-custom.nix"` for Hyprland) and the **applications** (one nixpkgs name per line, under `home.packages = with pkgs; [`). Everything else you add goes below the line `Personal additions go below this line`. Why it is laid out this way: [how this works](../dev/concepts.md#layouts-and-features).
+The file lists what your account has, in two lists written from your layout when the account was created: the **features** (one line each, such as `"${etc-nixos}/users/features/hyprland-custom.nix"` for Hyprland) and the **applications** (one nixpkgs name per line, under `home.packages = with pkgs; [`). Everything else you add goes below the line `Personal additions go below this line`. Why it is laid out this way: [how this works](../dev/concepts.md#layouts-and-features).
 
 Which section to read depends on how the application is distributed. If the application's own website distributes it officially as a Flatpak, often through Flathub, use [Flatpak](#a-flatpak-application), even if nixpkgs also has it. Otherwise look in nixpkgs first, where most applications are: [a package from nixpkgs](#a-package-from-nixpkgs). One published only as a flake goes through [a flake](#an-application-that-only-exists-as-a-flake). Each section below can be read on its own.
 
@@ -57,7 +57,7 @@ Some applications are not in nixpkgs and are only published as a flake, a self-c
 2. Add its name to the list after `outputs =`, next to `serpantinum`:
 
    ```nix
-     outputs = { nixpkgs, home-manager, daily-driver, serpantinum, monapp, ... }:
+     outputs = { nixpkgs, home-manager, etc-nixos, serpantinum, monapp, ... }:
    ```
 3. Use it between the line `Personal additions go below this line` and the `];` just below it. Most such projects provide a package:
 

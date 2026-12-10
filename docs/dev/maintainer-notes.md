@@ -4,19 +4,18 @@
 
 ## To do before merging `flake-migration` into `main`
 
-1. **Squash the branch** into a few clean commits (a merge with `git merge --squash`, or an interactive rebase). The commit hashes you may have noted in other files will not survive it; the documentation cites none.
+1. **Squash the branch** into a few clean commits (a merge with `git merge --squash`, or an interactive rebase). The commit hashes you may have noted in other files will not survive it; the documentation cites none. The accounts' locks do name commits of this branch: see [maintenance](maintenance.md#deliver-a-change-to-the-accounts) before rewriting it, and remember that the accounts follow whatever branch `/etc/nixos` has checked out after the merge.
 2. **Exercise what the virtual machine test of 7 December 2026 left out:** the warnings of `install.sh` and its reboot offer ([status](status.md#not-verified)).
 3. **Two commands could soften the cost of the copy** (a feature added to a layout later does not reach existing accounts): one that lists what a layout has beyond an account's flake, and one that rewrites an account's flake from a layout, with a `.bak` backup, which would also answer changing an account's layout.
-4. **Rename the `daily-driver` input.** Its name is historical and misleading; it appears in `users/templates/home-flake.nix`, in every existing user flake (the line is never overwritten, so each account needs the change by hand), and in the docs.
-5. **Add a "what's new" command** that prints the changes between the locked Serpantinum revision and upstream's `master` (the commands are in [updating](../user/updating.md#update-serpantinum)).
-6. **Decide the open questions:**
+4. **Add a "what's new" command** that prints the changes between the locked Serpantinum revision and upstream's `master` (the commands are in [updating](../user/updating.md#update-serpantinum)).
+5. **Decide the open questions:**
    - an automatic lock under Hyprland (Serpantinum's idle interface limited to locking, or your own `hypridle` with `lock_cmd = "serpantinum lock"`);
    - what to do with the six actions without a shortcut ([status](status.md#known-gaps));
    - whether Serpantinum's colour generation should drive kitty and fastfetch;
    - what the fan shortcuts should call on the desktop, which does not import `modules/cooling.nix` (the laptop does since 10 December 2026).
-7. **Choose a license for this repository.** The root has no `LICENSE` file. Serpantinum is inconsistent on its side: its `LICENSE.md` is the AGPL-3.0, while its Nix package metadata says MIT.
-8. **`hosts/nixos/hardware-configuration.nix` and `hosts/nixos-victus/hardware-configuration.nix` are public**, UUIDs included. Decide whether that is acceptable.
-9. **Work through the "Not verified" list** in [status](status.md#not-verified), and move each line you check to "Verified" with its date.
+6. **Choose a license for this repository.** The root has no `LICENSE` file. Serpantinum is inconsistent on its side: its `LICENSE.md` is the AGPL-3.0, while its Nix package metadata says MIT.
+7. **`hosts/nixos/hardware-configuration.nix` and `hosts/nixos-victus/hardware-configuration.nix` are public**, UUIDs included. Decide whether that is acceptable.
+8. **Work through the "Not verified" list** in [status](status.md#not-verified), and move each line you check to "Verified" with its date.
 
 ## Your machines
 

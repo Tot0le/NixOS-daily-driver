@@ -32,7 +32,7 @@ The features pick entries from it into the option `my.shortcuts`, declared in `u
 
 - An entry reaches no one until a feature adds it to `my.shortcuts`: add it in the feature that installs its command, so that dropping the feature drops the shortcut too.
 - The commands must exist for the account: `toggle_prompt` is installed by `users/features/zsh-shell.nix`, `pick_color.sh` by `users/features/pick-color.nix`, `fan_control.sh` by `modules/cooling.nix`.
-- Check with `home-manager build --flake .` from `~/.config/home-manager`, after `nix flake update daily-driver` ([updating](../../../user/updating.md#apply-a-change-made-in-this-repository)).
+- Check with `home-manager build --flake . --override-input etc-nixos git+file:///etc/nixos` from `~/.config/home-manager`, which builds the uncommitted change without touching the account's lock ([maintenance](../../maintenance.md#deliver-a-change-to-the-accounts)); accounts get it once it is committed, after `nix flake update etc-nixos` ([updating](../../../user/updating.md#apply-a-change-made-in-this-repository)).
 
 ## Known traps
 

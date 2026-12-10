@@ -14,7 +14,7 @@ An account's flake lists its own features and applications, one per line, so tha
 
 It is a plain attribute set of two functions, not a module:
 
-- `modulesBlock layout` returns the lines that go in the flake's `modules` list: a comment, one `"${daily-driver}/users/features/<name>.nix"` line per entry of `layout.features`, then a comment (which points to <https://search.nixos.org/packages?channel=26.05> to find package names, rather than `nix search nixpkgs`, which is slow) and an inline module `({ pkgs, ... }: { home.packages = with pkgs; [ ... ]; })` with one name per line from `layout.packages`. `${daily-driver}` is written literally, for the account's flake to resolve. The lines are indented with ten spaces, the indentation of the list in the template.
+- `modulesBlock layout` returns the lines that go in the flake's `modules` list: a comment, one `"${etc-nixos}/users/features/<name>.nix"` line per entry of `layout.features`, then a comment (which points to <https://search.nixos.org/packages?channel=26.05> to find package names, rather than `nix search nixpkgs`, which is slow) and an inline module `({ pkgs, ... }: { home.packages = with pkgs; [ ... ]; })` with one name per line from `layout.packages`. `${etc-nixos}` is written literally, for the account's flake to resolve. The lines are indented with ten spaces, the indentation of the list in the template.
 - `flake { template, username, nixpkgsRev, layout }` replaces `@USERNAME@`, `@NIXPKGS_REV@` and the whole line `# @MODULES@` (with its ten-space indent) in `template` with the account name, the nixpkgs revision and `modulesBlock layout`.
 
 ## Who depends on it

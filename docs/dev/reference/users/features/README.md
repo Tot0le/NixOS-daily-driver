@@ -29,11 +29,11 @@ One file per concern is what lets an account drop a feature: Nix cannot un-impor
 
 ## Who depends on it
 
-Each account's `~/.config/home-manager/flake.nix`, through the `daily-driver` input. `configuration.nix` checks that every feature named by a layout an account of the machine uses has a file here.
+Each account's `~/.config/home-manager/flake.nix`, through the `etc-nixos` input. `configuration.nix` checks that every feature named by a layout an account of the machine uses has a file here.
 
 ## How to change it safely
 
-- A new feature is a new file here; it reaches an account once that account adds its line and runs `nix flake update daily-driver` ([updating](../../../../user/updating.md#apply-a-change-made-in-this-repository)).
+- A new feature is a new file here; it reaches an account once it is committed in `/etc/nixos` and that account adds its line and runs `nix flake update etc-nixos` ([updating](../../../../user/updating.md#apply-a-change-made-in-this-repository)).
 - Renaming or deleting a file breaks every account that lists it, until the account removes the line.
 - A feature that sets `my.shortcuts` needs `base.nix`: without it, the evaluation stops because the option is not declared.
 

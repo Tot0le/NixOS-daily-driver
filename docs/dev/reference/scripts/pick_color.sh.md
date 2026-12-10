@@ -20,7 +20,7 @@ The feature `users/features/pick-color.nix` installs it as the command `pick_col
 
 ## How to change it safely
 
-Keep the command name, since the catalog calls it by that name. A change reaches the accounts that have the feature, after `nix flake update daily-driver`.
+Keep the command name, since the catalog calls it by that name. A change reaches the accounts that have the feature once it is committed, after `nix flake update etc-nixos`.
 
 ## Known traps
 

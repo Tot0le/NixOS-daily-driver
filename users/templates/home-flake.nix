@@ -14,10 +14,15 @@
       # Same nixpkgs everywhere, to avoid downloading a second copy
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    # Shared features: the local checkout, i.e. the code the
-    # administrator maintains. Refresh with: nix flake update daily-driver
-    daily-driver = {
-      url = "path:/etc/nixos";
+    # Shared features: this repository at its last commit on the
+    # branch checked out in /etc/nixos; uncommitted changes are not
+    # seen. Take newer commits with: nix flake update etc-nixos
+    etc-nixos = {
+      # The lock records a commit, not a hash of the whole folder, so
+      # that the administrator's work does not break this flake. Reading
+      # another account's repository relies on the system's
+      # safe.directory setting (configuration.nix).
+      url = "git+file:///etc/nixos?ref=HEAD";
       # Used as a plain source tree, not as a flake
       flake = false;
     };
@@ -29,7 +34,7 @@
     serpantinum.url = "github:ilyamiro/serpantinum/e0c1d79375bc7adfd01fecb8a4e319d521df1ea9";
   };
 
-  outputs = { nixpkgs, home-manager, daily-driver, serpantinum, ... }:
+  outputs = { nixpkgs, home-manager, etc-nixos, serpantinum, ... }:
     let
       pkgs = import nixpkgs {
         system = "x86_64-linux";

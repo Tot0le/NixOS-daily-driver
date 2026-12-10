@@ -8,7 +8,7 @@ This page explains how the pieces fit together and why. It contains no procedure
 
 A flake is a directory with a `flake.nix` that declares where its dependencies come from (`inputs`) and what it produces (`outputs`), plus a `flake.lock` that pins the exact revision of every input. It plays the same role as a `package.json` with its lock file: the system builds the same way tomorrow as today, and an update is a deliberate act (`nix flake update <input>`), never a surprise.
 
-One rule explains several oddities in these pages: **a flake that lives in a Git repository only sees files tracked by Git.** Anything in `.gitignore` is invisible to it. The one exception used here is the `daily-driver` input described below, which is a plain directory snapshot and also sees uncommitted files.
+One rule explains several oddities in these pages: **a flake that lives in a Git repository only sees files tracked by Git.** Anything in `.gitignore` is invisible to it. The `etc-nixos` input described below is stricter still: it reads a commit, so it sees neither uncommitted changes nor files only added to the index.
 
 ## The path of a change
 
@@ -19,10 +19,10 @@ One rule explains several oddities in these pages: **a flake that lives in a Git
      |
      |-- nixos-rebuild ---------------------> the system          (sudo)
      |
-     `-- pinned as input "daily-driver" in each user's flake.lock
+     `-- pinned at a commit, as input "etc-nixos", in each user's flake.lock
             |
    ~/.config/home-manager/flake.nix           one per user, created once
-     inputs: nixpkgs, home-manager, serpantinum, daily-driver
+     inputs: nixpkgs, home-manager, serpantinum, etc-nixos
             |
             `-- home-manager switch --------> that user's home    (no sudo)
                   |-- packages, dotfiles, zsh, kitty, ...
@@ -50,9 +50,9 @@ One rule explains several oddities in these pages: **a flake that lives in a Git
 **User flake.** Home Manager is *not* a NixOS module here, on purpose: with that design a user could edit their configuration but could not apply it without `sudo`. Instead each user owns a small flake:
 
 - It is created **once**, at system activation, by `system.activationScripts.setupUserHomes` in `configuration.nix`, from `users/templates/home-flake.nix`, whose placeholders `users/render.nix` fills with the account name, the system's nixpkgs revision and the lines of the account's layout (see [layouts and features](#layouts-and-features)). After that the file belongs to the user and is never overwritten. Anything personal goes below the line `Personal additions go below this line`.
-- Its inputs are `nixpkgs`, `home-manager` (following `nixpkgs` to avoid a second copy), `serpantinum`, and **`daily-driver`**.
-- `daily-driver` is this repository as checked out in `/etc/nixos`, declared as `path:/etc/nixos` with `flake = false`: it is read as a plain source tree, not as a flake. `path:` is used instead of `git+file:`; why that choice was made, and what is still unchecked about it, is in [status](status.md#not-verified). The name is historical and misleading.
-- The user's `flake.lock` pins the contents of `/etc/nixos`, so **a change in the repository reaches a user only after `nix flake update daily-driver`**. The snapshot includes uncommitted changes, and also the `.git` directory: a commit alone, with no file changed, counts as a change. That command moves only the `daily-driver` pin: `nixpkgs`, `home-manager` and `serpantinum` stay locked where they were. Because `daily-driver` is a `path:` input, the lock records a content hash of the whole directory, not a revision: once anything in `/etc/nixos` changes on disk, building or activating the user flake fails with `NAR hash mismatch in input 'path:/etc/nixos'` until that command runs, while the command itself is unaffected, since updating the pin is exactly what makes it match again.
+- Its inputs are `nixpkgs`, `home-manager` (following `nixpkgs` to avoid a second copy), `serpantinum`, and **`etc-nixos`**.
+- `etc-nixos` is this repository, read from `/etc/nixos` as a Git repository: `git+file:///etc/nixos?ref=HEAD` with `flake = false`, a plain source tree rather than a flake. `ref=HEAD` means the branch checked out in `/etc/nixos`, at its last commit, so changes not committed are not seen, nor files only added to the index, such as a `hosts/<machine>/` kept local on a machine other than the maintainer's (no feature reads `hosts/`, so the accounts lose nothing by it). Without `?ref=`, Nix reads the working tree, uncommitted changes included, and records no commit when the tree has changes. The repository belongs to the administrator's account, and `git`, like Nix, refuses by default to work in a repository owned by someone else, because the repository's own `.git/config` can make whoever runs `git` in it run commands. The system therefore declares exactly `/etc/nixos` as trusted (`safe.directory`, in [`configuration.nix`](reference/configuration.nix.md)), so that the other accounts can read it: its owner already has `sudo` and already writes the code every account builds.
+- The user's `flake.lock` records a commit, so **a change reaches a user only once it is committed on the branch checked out in `/etc/nixos`, and the user runs `nix flake update etc-nixos`**. Until then the account keeps building the commit it recorded, whatever is committed or changed in `/etc/nixos` meanwhile. That command moves only the `etc-nixos` pin: `nixpkgs`, `home-manager` and `serpantinum` stay locked where they were. Accounts seeded by a system activated before this configuration have the older form of this input, `daily-driver` at `path:/etc/nixos`, which records a hash of the whole folder, `.git` included, so that any change there made their builds fail with `NAR hash mismatch` until they updated: [updating](../user/updating.md#move-an-older-flake-to-the-current-format) moves them to the current one.
 - The first activation is started by a hook in `environment.interactiveShellInit` when a user opens a terminal and finds a flake but no `home-manager` command, or a flake that was never built (no `flake.lock` next to it, as on a machine moved from the older `home.nix` setup, where a `home-manager` command already exists). It first shows the path of the flake and asks: Enter alone installs, `e` opens the flake in an editor and installs once it is closed, anything else installs nothing, and the question comes back in each new terminal opened from the desktop until the environment is installed (see [first login](../user/first-login.md)).
 
 ## Machines

@@ -12,11 +12,11 @@ Primary branch under active work: `flake-migration` (not yet merged to `main`).
 
 **Two levels of flakes.**
 - System: `/etc/nixos/flake.nix`. Its only input is `nixpkgs` (pinned to `nixos-26.05`). Built with `nixos-rebuild` (needs `sudo`).
-- User: `~/.config/home-manager/flake.nix`, one per account. Inputs: `nixpkgs`, `home-manager`, `serpantinum`, and `daily-driver`. Built with `home-manager` (no `sudo`).
+- User: `~/.config/home-manager/flake.nix`, one per account. Inputs: `nixpkgs`, `home-manager`, `serpantinum`, and `etc-nixos`. Built with `home-manager` (no `sudo`).
 
 **Host discovery.** `flake.nix` reads the directory names under `hosts/` at eval time (`builtins.readDir ./hosts`) and builds one `nixosConfigurations.<name>` per directory automatically. Adding a machine means adding `hosts/<name>/` (at least `default.nix` and `users.nix`); `flake.nix` itself does not need editing. The directory name must equal `networking.hostName`.
 
-**The `daily-driver` input.** Every user flake declares `daily-driver.url = "path:/etc/nixos"; daily-driver.flake = false;`: this repository read as a plain source tree, not as a flake. `path:` is used instead of `git+file:` — the stated reason is that `git+file:` can refuse an account that does not own `/etc/nixos`, but this has never actually been tested (`docs/dev/status.md`'s "Not verified" list); treat it as a hypothesis, not a fact. The user's `flake.lock` pins the contents of `/etc/nixos`, including uncommitted changes and the `.git` directory itself (verified 10 December 2026: commits made from another working tree, which only wrote into `.git`, were enough) — a change here reaches a user only after `nix flake update daily-driver` in their flake directory. Consequence: any change to `/etc/nixos`, committed or not, and any commit even with no file changed, makes `home-manager build`/`switch` fail with `NAR hash mismatch in input 'path:/etc/nixos'` for every user until they run that update. The input name is historical and known to be misleading (see `docs/dev/maintainer-notes.md`); do not assume renaming it is free — it appears in the template, in every already-created user flake, and in the docs.
+**The `etc-nixos` input.** Every user flake seeded by a system that has this configuration active declares `etc-nixos = { url = "git+file:///etc/nixos?ref=HEAD"; flake = false; };`: this repository read as a plain source tree, not as a flake, at the last commit of the branch checked out in `/etc/nixos`. The user's `flake.lock` records that commit, so uncommitted changes and files only added to the index are invisible to the accounts, and a new commit or uncommitted work does not break their builds; a change reaches a user once it is committed and they run `nix flake update etc-nixos` (verified 10 December 2026, see `docs/dev/status.md`). Other accounts are meant to read the repository through the `safe.directory = /etc/nixos` that `configuration.nix` writes to `/etc/gitconfig` (Nix, through libgit2, otherwise refuses with `not owned by current user`); that libgit2 reads `/etc/gitconfig` is still in status.md's "Not verified" list. Keep it to that exact path, never `*`. Never leave a branch other than the one the machine runs checked out in `/etc/nixos`: the accounts follow `HEAD`; use a separate working tree (`git worktree add`) instead. Accounts seeded earlier have `daily-driver` at `path:/etc/nixos`, whose lock hashes the whole folder, `.git` included, so that any change there fails their builds with `NAR hash mismatch` until they update; `tools/migrate-home-flake.sh` moves them to `etc-nixos`.
 
 **Layouts and features.** Everything a user can have lives under `users/`:
 - `users/features/*.nix` — Home Manager modules, one concern each. `base.nix` is required (it declares `my.shortcuts`); each feature adds the catalog shortcuts that call its own commands.
@@ -41,10 +41,9 @@ rm -f result
 ```
 `hardware-configuration.nix` is a regular tracked file under `hosts/<host>/`, so no `git add -N` dance is needed to evaluate it — a new host just needs `git add` once its directory exists.
 
-**User** (from `~/.config/home-manager`, not from `/etc/nixos` — the system flake has no `daily-driver` input):
+**User** (from `~/.config/home-manager`, not from `/etc/nixos` — the system flake has no `etc-nixos` input). The account's lock only sees committed work; to build tracked but uncommitted changes without touching the lock (untracked files stay invisible, as they will be in the commit):
 ```bash
-nix flake update daily-driver
-home-manager build --flake .
+home-manager build --flake . --override-input etc-nixos git+file:///etc/nixos
 rm -f result
 ```
 

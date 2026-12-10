@@ -20,6 +20,26 @@ rm -f result
 
 Do not use `git commit -a`.
 
+## Deliver a change to the accounts
+
+Each account reads this repository at a commit of the branch checked out in `/etc/nixos` ([concepts](concepts.md#two-levels-two-flakes)). A change under `users/`, `conf/` or `scripts/` therefore reaches the accounts once it is committed there; each account then takes it when it chooses, with `nix flake update etc-nixos` ([updating](../user/updating.md#apply-a-change-made-in-this-repository)). Work not committed yet is invisible to them, and neither a new commit nor uncommitted work breaks their builds.
+
+To try an uncommitted change on your own account first, build it from the working tree without recording anything in your lock. `git+file:` without `?ref=` reads tracked files as they are on disk and leaves out untracked ones, as the commit will: a new file you forgot to `git add` fails here too.
+
+```bash
+cd ~/.config/home-manager
+home-manager build --flake . --override-input etc-nixos git+file:///etc/nixos
+rm -f result
+```
+
+**Keep only the branch the machine runs checked out in `/etc/nixos`.** The accounts follow `HEAD`: an account that updates while another branch is checked out takes that branch. Work on any other branch in a separate working tree, which shares the repository but leaves `/etc/nixos` on its branch:
+
+```bash
+git -C /etc/nixos worktree add ~/dev/<name> <branch>
+```
+
+Rewriting the history of the branch the accounts follow (a squash, a rebase) can leave an account's lock naming a commit the repository no longer has; what Nix does then is not verified ([status](status.md#not-verified)).
+
 ## Move to a newer nixpkgs
 
 Update the system first, then bring each user to the same revision; otherwise a user flake locks a newer nixpkgs than the system, which can fail to build something the system builds (see [troubleshooting](../user/troubleshooting.md#flakes-and-git)).
