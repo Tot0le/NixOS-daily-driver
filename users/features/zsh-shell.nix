@@ -1,7 +1,13 @@
 # /etc/nixos/users/features/zsh-shell.nix
 { pkgs, lib, ... }:
 
+let
+  shortcutCatalog = import ../../conf/shortcuts.list.nix;
+in
 {
+  # toggle_prompt is installed just below
+  my.shortcuts.terminalTools.togglePrompt = shortcutCatalog.terminalTools.togglePrompt;
+
   home.packages = [
     pkgs.starship
     (pkgs.writeShellScriptBin "toggle_prompt" (builtins.readFile ../../scripts/toggle_prompt.sh))
