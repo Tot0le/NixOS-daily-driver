@@ -21,7 +21,7 @@ Pressing **Ctrl+C** during the installation stops it, with the message `Installa
 
 What each line is, and how to add or remove one later, is in [add software](add-software.md#remove-or-add-a-feature-or-an-application).
 
-If it ends with `Installation failed` instead, read the error printed above it: a mistake made while editing the file shows up here. Fix the file, then open a new terminal: the question comes back until the setup has succeeded once.
+If it ends with `Installation failed` instead, read the error printed above it: a mistake made while editing the file shows up here. Fix the file, then open a new terminal: the question comes back until the setup has succeeded once. On a machine moved from the older setup ([move a machine](migrate.md)) it may not come back, because your account already had a `home-manager` command: start the setup yourself as below.
 
 If nothing happens when you open a terminal, or you would rather not answer the question, start the setup yourself:
 

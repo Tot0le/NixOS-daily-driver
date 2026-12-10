@@ -224,6 +224,16 @@ in
         echo "   one line per feature and one name per application. To leave something out,"
         echo "   delete its line there (keep base.nix)."
         echo ""
+        # A home.nix means a machine moved from the older setup: installing from
+        # that setup's Hyprland session once failed on hypridle.service and
+        # broke the session, while GNOME worked
+        if [ -e "$HOME/.config/home-manager/home.nix" ] && [[ "$XDG_CURRENT_DESKTOP" == *Hyprland* ]]
+        then
+            echo "⚠️  This account comes from the older setup and this is a Hyprland session:"
+            echo "   install from GNOME instead. Answer anything but Enter or e, log out, and"
+            echo "   choose GNOME with the gear icon of the login screen."
+            echo ""
+        fi
         echo "   Enter alone     install now"
         echo "   e, then Enter   open that file first in $hmFirstEditorName, then install"
         echo "                   when it closes: $hmFirstEditorKeys"
@@ -319,6 +329,10 @@ in
             else
                 echo "❌ Installation failed: the messages above say why. It is often a line of"
                 echo "   $HOME/.config/home-manager/flake.nix: fix it, then open a new terminal to try again."
+                # flake.lock is written before the build: on an account that
+                # already has a home-manager command, nothing will ask again
+                echo "   If it does not ask, run:"
+                echo "   nix run github:nix-community/home-manager/release-26.05 -- switch --flake ~/.config/home-manager -b bak"
             fi
         fi
         unset hmFirstEditor hmFirstEditorName hmFirstEditorKeys hmFirstEditorErrors hmFirstAnswer hmFirstInstall hmFirstStopped hmFirstPid hmFirstStatus hmFirstTries
