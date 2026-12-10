@@ -2,7 +2,7 @@
 
 *Afterwards: [first login](first-login.md). This procedure has not yet been followed on another real machine: [status](../dev/status.md#not-verified) lists what has been tested.*
 
-This page turns a freshly installed NixOS into a machine running this configuration. You run a few commands, answer four questions, and restart. Commands that start with `sudo` change the whole machine and ask for your password.
+This page turns a freshly installed NixOS into a machine running this configuration. A machine that runs the older version of this repository, from before flakes, follows [move a machine from the older configuration](migrate.md) instead, which reuses the steps below. You run a few commands, answer four questions, and restart. Commands that start with `sudo` change the whole machine and ask for your password.
 
 ## Requirements
 

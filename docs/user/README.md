@@ -2,7 +2,7 @@
 
 Start here if you are installing this configuration on a machine, or using an account on one that already has it.
 
-1. [Install](install.md) — set up a fresh NixOS machine.
+1. [Install](install.md) — set up a fresh NixOS machine, or [move one from the older configuration](migrate.md) of this repository.
 2. [First login](first-login.md) — what happens the first time an account logs in.
 3. [GNOME or Hyprland](desktop.md) — the two desktop choices.
 4. [Add software](add-software.md) — install a package or application for your own account.
