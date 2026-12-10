@@ -4,7 +4,7 @@
 
 After the restart, the login screen lists your account. Log in with GNOME: the gear icon at the bottom right of the login screen is where you choose between GNOME and Hyprland (see [GNOME or Hyprland](desktop.md)). Then open a terminal.
 
-Do the first installation from GNOME even if you mean to use Hyprland afterwards, and above all on a machine moved from an older setup that already had a Hyprland session of its own. The installation replaces the services that run inside your session; started from that older Hyprland session, it once failed while stopping one of them (`hypridle.service`, `NoSuchUnit`) and broke the session ([troubleshooting](troubleshooting.md#home-manager)). GNOME does not depend on what is being replaced.
+Do the first installation from GNOME even if you mean to use Hyprland afterwards, and above all on a machine moved from an older setup that already had a Hyprland session of its own. The installation replaces the services that run inside your session; started from that older Hyprland session, it once failed while stopping one of them (`hypridle.service`, `NoSuchUnit`) and broke the session ([troubleshooting](troubleshooting.md#home-manager)). Started again from GNOME, after `systemctl --user daemon-reload`, it succeeded.
 
 ## The first terminal
 
