@@ -1,10 +1,10 @@
 # `hosts/nixos-victus/default.nix`
 
-*Back to the [reference index](../../README.md). Written from reading `hosts/nixos-victus/default.nix`, `hosts/nixos-victus/hardware-configuration.nix` and `modules/cooling.nix`, and from `nix eval` of the host on 10 December 2026. This is the maintainer's laptop, an HP Victus, versioned alongside [`hosts/nixos`](../nixos/default.nix.md).*
+*Back to the [reference index](../../README.md). Written from reading `hosts/nixos-victus/default.nix`, `hosts/nixos-victus/hardware-configuration.nix` `modules/cooling.nix`, `modules/syncthing.nix` and `modules/avahi.nix`, and from `nix eval` of the host on 10 and 11 December 2026. This is the maintainer's laptop, an HP Victus, versioned alongside [`hosts/nixos`](../nixos/default.nix.md).*
 
 ## What it is for
 
-Everything specific to the laptop: its boot loader, its fan control, Steam and graphics settings for its AMD GPU, `nix-ld`, the GNOME keyring at console login, Bluetooth, its time zone, locale and keyboard, and the release it was first installed with. What every machine shares is in [`configuration.nix`](../../configuration.nix.md).
+Everything specific to the laptop: its boot loader, its fan control, Syncthing and `.local` name resolution, Steam and graphics settings for its AMD GPU, `nix-ld`, the GNOME keyring at console login, Bluetooth, its time zone, locale and keyboard, and the release it was first installed with. What every machine shares is in [`configuration.nix`](../../configuration.nix.md).
 
 ## Why it exists
 
@@ -12,10 +12,12 @@ Everything specific to the laptop: its boot loader, its fan control, Steam and g
 
 ## What it reads and what it produces
 
-It reads nothing; it imports [`hardware-configuration.nix`](hardware-configuration.nix.md), [`users.nix`](users.nix.md) and `../../modules/cooling.nix`, and declares:
+It reads nothing; it imports [`hardware-configuration.nix`](hardware-configuration.nix.md), [`users.nix`](users.nix.md), `../../modules/cooling.nix`, [`../../modules/syncthing.nix`](../../modules/syncthing.nix.md) and [`../../modules/avahi.nix`](../../modules/avahi.nix.md), and declares:
 
 - **Boot loader.** GRUB for UEFI (`device = "nodev"`, `efiSupport`), with `os-prober` on and `canTouchEfiVariables`. Unlike `hosts/nixos`, the EFI partition is mounted at `/boot` itself (no `efiSysMountPoint`).
 - **Fan control**, through the import of `modules/cooling.nix`: because the host name is `nixos-victus`, the module uses its own `nbfc-linux` 0.4.1 build with the fan curve of [`conf/nbfc`](../../conf/nbfc.md), makes `nbfc_service` wait for an `amdgpu` sensor, and sets automatic mode at boot (`nbfc-auto`), as `nix eval` of the host shows.
+- **Syncthing**, through the import of `modules/syncthing.nix`, run under the maintainer's account: `services.syncthing.user = "anatole"`, `group = "users"` (otherwise nixpkgs creates and uses a `syncthing` group), `dataDir = "/home/anatole"`. Its settings and database go to `/home/anatole/.config/syncthing`.
+- **`.local` names** resolved through NSS, through the import of `modules/avahi.nix`.
 - **Steam.** `extest` off, the firewall opened for Remote Play, dedicated servers and local transfers, Proton GE as an extra compatibility tool, and Steam's package given `mesa`, `libglvnd`, `vulkan-loader` and `vulkan-validation-layers`. The comment gives the reasons: `ELFCLASS32` errors with `extest`, games that only Proton GE runs, and GPU detection.
 - **Graphics.** `hardware.graphics` with 32-bit libraries (for Proton) and the ROCm OpenCL driver (`rocmPackages.clr.icd`).
 - **`nix-ld`**, with `stdenv.cc.cc`, so that prebuilt binaries such as language servers downloaded by editors run.

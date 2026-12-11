@@ -31,11 +31,13 @@ Pages land in batches; unchecked items below don't exist yet.
 
 ## `modules/`
 
+- [x] `avahi.nix` → [`modules/avahi.nix.md`](modules/avahi.nix.md)
 - [x] `cooling.nix` → [`modules/cooling.nix.md`](modules/cooling.nix.md)
 - [x] `corsair.nix` → [`modules/corsair.nix.md`](modules/corsair.nix.md)
 - [x] `docker.nix` → [`modules/docker.nix.md`](modules/docker.nix.md)
 - [x] `keyd.nix` → [`modules/keyd.nix.md`](modules/keyd.nix.md)
 - [x] `monitoring.nix` → [`modules/monitoring.nix.md`](modules/monitoring.nix.md)
+- [x] `syncthing.nix` → [`modules/syncthing.nix.md`](modules/syncthing.nix.md)
 - [x] `users.nix` → [`modules/users.nix.md`](modules/users.nix.md)
 - [x] `virtualization.nix` → [`modules/virtualization.nix.md`](modules/virtualization.nix.md)
 

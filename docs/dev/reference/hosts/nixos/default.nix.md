@@ -1,10 +1,10 @@
 # `hosts/nixos/default.nix`
 
-*Back to the [reference index](../../README.md). Written from reading `hosts/nixos/default.nix`, `hosts/nixos/hardware-configuration.nix` and `install.sh`. This is the maintainer's desktop; the maintainer's laptop, [`hosts/nixos-victus`](../nixos-victus/default.nix.md), is the other versioned host.*
+*Back to the [reference index](../../README.md). Written from reading `hosts/nixos/default.nix`, `hosts/nixos/hardware-configuration.nix`, `install.sh`, `modules/syncthing.nix` and `modules/avahi.nix`, and from `nix eval` of the host on 11 December 2026. This is the maintainer's desktop; the maintainer's laptop, [`hosts/nixos-victus`](../nixos-victus/default.nix.md), is the other versioned host.*
 
 ## What it is for
 
-Everything that is specific to this machine and not shared: the boot loader and how the disk is laid out for it, a suspend workaround for its chipset, its time zone, locale and keyboard, and the release it was first installed with. What every machine shares is in [`configuration.nix`](../../configuration.nix.md).
+Everything that is specific to this machine and not shared: the boot loader and how the disk is laid out for it, a suspend workaround for its chipset, Syncthing and `.local` name resolution, its time zone, locale and keyboard, and the release it was first installed with. What every machine shares is in [`configuration.nix`](../../configuration.nix.md).
 
 ## Why it exists
 
@@ -12,10 +12,12 @@ Everything that is specific to this machine and not shared: the boot loader and 
 
 ## What it reads and what it produces
 
-It reads nothing; it only declares settings and imports two siblings, [`hardware-configuration.nix`](hardware-configuration.nix.md) and [`users.nix`](users.nix.md).
+It reads nothing; it declares settings and imports two siblings, [`hardware-configuration.nix`](hardware-configuration.nix.md) and [`users.nix`](users.nix.md), and two modules, [`../../modules/syncthing.nix`](../../modules/syncthing.nix.md) and [`../../modules/avahi.nix`](../../modules/avahi.nix.md).
 
 - **Boot loader.** GRUB for UEFI, with `boot.loader.grub.device = "nodev"`, with `os-prober` on so that the Windows entry appears (the machine is a dual boot). The EFI system partition is small and shared with Windows, which cannot hold two sets of kernels; so it is mounted on `/boot/efi` (`boot.loader.efi.efiSysMountPoint`), which keeps `/boot` (kernels, `grub.cfg`) on the root partition and leaves only the GRUB binary on the EFI partition. `boot.loader.efi.canTouchEfiVariables` is set to `true`.
 - **`xhci-fix`.** A script installed as `/etc/systemd/system-sleep/xhci-fix` (mode `0755`). Before sleep it unbinds one USB controller from the `xhci_hcd` driver, after waking it binds it again. Its own comment says this works around an XHCI resume bug of the AMD A520 chipset and that the resume errors disappeared in testing. The controller is designated by a fixed PCI address, written in the script and not repeated here.
+- **Syncthing**, through the import of `modules/syncthing.nix`, run under the maintainer's account: `services.syncthing.user = "anatole"`, `group = "users"` (otherwise nixpkgs creates and uses a `syncthing` group), `dataDir = "/home/anatole"`. Its settings and database go to `/home/anatole/.config/syncthing`. The other account of this machine does not get its own instance.
+- **`.local` names** resolved through NSS, through the import of `modules/avahi.nix`.
 - **Time zone, locale and keyboard.** A French time zone, `en_US.UTF-8` as the language, `fr_FR.UTF-8` for the regional formats (address, measurement, money, names, numbers, paper, telephone, time), and a French layout for both the graphical keyboard and the console.
 - **`system.stateVersion = "25.11"`**, with the comment "never change it": the comment in the file says it is the release this machine was first installed with.
 
