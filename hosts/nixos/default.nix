@@ -6,7 +6,18 @@
   imports = [
     ./hardware-configuration.nix
     ./users.nix
+    ../../modules/syncthing.nix
+    ../../modules/avahi.nix
   ];
+
+  # Syncthing runs under the maintainer's own account, not a dedicated user,
+  # so that synced folders belong to that account
+  services.syncthing = {
+    user = "anatole";
+    # Without it the module creates a "syncthing" group and runs under it
+    group = "users";
+    dataDir = "/home/anatole";
+  };
 
   # GRUB on UEFI, with os-prober so that the Windows entry shows up (dual boot)
   boot.loader.grub.enable = true;

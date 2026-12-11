@@ -8,7 +8,18 @@
     ./users.nix
     # Fan curve for this HP Victus (NBFC); only applies on this host name
     ../../modules/cooling.nix
+    ../../modules/syncthing.nix
+    ../../modules/avahi.nix
   ];
+
+  # Syncthing runs under the maintainer's own account, not a dedicated user,
+  # so that synced folders belong to that account
+  services.syncthing = {
+    user = "anatole";
+    # Without it the module creates a "syncthing" group and runs under it
+    group = "users";
+    dataDir = "/home/anatole";
+  };
 
   # Boot loader, as chosen by the NixOS installer for this machine
   boot.loader.grub.enable = true;
