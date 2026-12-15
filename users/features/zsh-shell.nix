@@ -49,6 +49,10 @@ in
     autosuggestion.enable = true;
     syntaxHighlighting.enable = true;
 
+    shellAliases = {
+      gittree = "git ls-files | tree --fromfile .";
+    };
+    
     initContent = ''
       declare -x ZSH_AUTOSUGGEST_HISTORY_IGNORE="*git commit*|*git clone*"
       
