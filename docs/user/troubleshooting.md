@@ -21,6 +21,21 @@ Going back to an earlier state of the repository in `/etc/nixos`, with Git: [dev
 
 ## Known pitfalls
 
+### The machine freezes
+
+When memory runs out, the whole machine can stop responding: no mouse, no keyboard. On a machine that uses the [`memory-safety`](../dev/reference/modules/memory-safety.nix.md) module (both of the maintainer's machines import it), two things try to prevent it (what has been tried so far: [status](../dev/status.md#not-verified)):
+
+- **zram**, a compressed swap kept in memory, which gives some extra room before memory is full;
+- **earlyoom**, which watches memory and, when almost none is left, stops the program using the most of it (often a game or a Minecraft server). It asks the program to quit first, so it may have time to save. The desktop itself is spared as far as possible.
+
+If the machine freezes anyway, use the emergency keys before holding the power button. Hold `Alt` and the `SysRq` key (usually `Print Screen`; on some laptops together with `Fn`), and while holding them, type one letter at a time. These letters are in the same place on AZERTY and QWERTY keyboards.
+
+- **`F`** stops the program the kernel judges the biggest, usually the one using the most memory, without letting it save. Try it first: if the machine comes back, you lose only that program.
+- **`R`, `E`, `I`, `S`, `U`, `B`**, slowly, waiting a few seconds after each letter (longer after `E`, `I` and `S`), restart the machine cleanly: `R` takes the keyboard back, `E` asks every program to quit, `I` forces those still running to stop (unsaved work is lost), `S` writes what is pending to the disk, `U` makes the disks read-only, `B` restarts.
+- **Never type `K`**: it immediately closes your whole session, with everything open in it.
+
+These keys go through `keyd`, the program that remaps the keyboard on this machine. If `keyd` itself is stuck for lack of memory, the keys may do nothing; only then hold the power button.
+
 ### Flakes and Git
 
 - **`warning: 'etc-nixos' does not match any input of this flake`.** The update was run from `/etc/nixos`, whose own flake has no such input: run it from `~/.config/home-manager` instead. Run from there, it means your flake still calls that input `daily-driver`: move it to the [current format](updating.md#move-an-older-flake-to-the-current-format).
