@@ -59,7 +59,7 @@ Some applications are not in nixpkgs and are only published as a flake, a self-c
    ```nix
      outputs = { nixpkgs, home-manager, etc-nixos, serpantinum, monapp, ... }:
    ```
-3. Use it between the line `Personal additions go below this line` and the `];` just below it. Most such projects provide a package:
+3. Use it anywhere between the line `Personal additions go below this line` and the `];` that closes the list of modules. Most such projects provide a package:
 
    ```nix
              ({ pkgs, ... }: { home.packages = [ monapp.packages.${pkgs.stdenv.hostPlatform.system}.default ]; })

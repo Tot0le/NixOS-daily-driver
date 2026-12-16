@@ -188,6 +188,7 @@ On the maintainer's desktop (`hosts/nixos`), 16 December 2026, Serpantinum short
 - An account with only `base.nix` that sets `my.serpantinum.shortcuts` evaluates; the same flake on the previous commit fails with ``The option `my.serpantinum' does not exist``.
 - With a default moving `SUPER + Q`, the account's `"SUPER + Q" = "SUPER + Q"` kept the upstream line `hl.bind(mainMod .. " + Q", hl.dsp.window.close())` in the built `keybinds.lua`.
 - The maintainer's flake as it is, without the block, built on the new code: the four shortcuts are back on Serpantinum's keys (`SUPER + Q`, `R`, `C` and `V`).
+- The empty `my.serpantinum.shortcuts` block of `users/templates/home-flake.nix`: flakes rendered with `users/render.nix` for the `simple` and `all-Feature` layouts built, with and without the block, to the same Home Manager generation for each layout; the example line, uncommented in the `all-Feature` flake, evaluated to `SUPER + Q` moved to `SUPER + X` and `SUPER + V` disabled, with no failed assertion. Not tried: the seeding of such a flake by the activation script on a new account.
 
 On two clones of this repository in a scratch folder, 16 December 2026, with a `hosts/foo/` staged and not committed in the administrator's clone, as `install.sh` leaves it ([maintenance](maintenance.md#keep-receiving-upstream-updates)):
 

@@ -54,6 +54,14 @@
             programs.home-manager.enable = true;
           }
           # Personal additions go below this line
+          # Serpantinum shortcuts (does nothing without hyprland-custom.nix):
+          # a new key moves one, null disables it. Every key, as written here:
+          # /etc/nixos/conf/hyprland-shortcuts.nix
+          {
+            my.serpantinum.shortcuts = {
+              # "SUPER + Q" = "SUPER + X"; "SUPER + V" = null;
+            };
+          }
         ];
       };
     };
