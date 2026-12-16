@@ -11,6 +11,9 @@ in
   home.packages = [
     pkgs.starship
     (pkgs.writeShellScriptBin "toggle_prompt" (builtins.readFile ../../scripts/toggle_prompt.sh))
+    # Called by the gittree alias below; hyprland-custom.nix installs it too,
+    # but an account can have this feature without that one
+    pkgs.tree
   ];
 
   # Initialize prompt state to Starship by default
@@ -50,9 +53,11 @@ in
     syntaxHighlighting.enable = true;
 
     shellAliases = {
+      # With --fromfile, "." means standard input (tree(1)); tree 2.3.2 does
+      # not read "-" that way and fails with "error opening dir"
       gittree = "git ls-files | tree --fromfile .";
     };
-    
+
     initContent = ''
       declare -x ZSH_AUTOSUGGEST_HISTORY_IGNORE="*git commit*|*git clone*"
       

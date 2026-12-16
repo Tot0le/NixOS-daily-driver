@@ -18,7 +18,7 @@ One file per concern is what lets an account drop a feature: Nix cannot un-impor
 | `git.nix` | Git with the identity read from `~/.config/git/identity` and `user.useConfigOnly`; `micro` as Git's editor and as `EDITOR`/`VISUAL`; `GIT_ASKPASS` and `SSH_ASKPASS` set empty. |
 | `gnome-custom.nix` | GNOME theme, the `Adwaita` cursor theme (dconf), extensions, wallpaper and the wallpaper tutorial in `~/Pictures`, with the options `my.gnome.wallpaper`, `my.gnome.desktopIcons` and `my.gnome.taskbar` ([`conf/theme/`](../../conf/theme.md)). |
 | `kitty-terminal.nix` | kitty and fastfetch with their files ([`conf/kitty/`](../../conf/kitty.md), [`conf/fastfetch/`](../../conf/fastfetch.md)); the `terminal` shortcut. |
-| `zsh-shell.nix` | zsh with oh-my-zsh, Starship and `toggle_prompt`; the `togglePrompt` shortcut. |
+| `zsh-shell.nix` | zsh with oh-my-zsh, Starship and `toggle_prompt`; the `togglePrompt` shortcut; the alias `gittree` (`git ls-files \| tree --fromfile .`: the files Git tracks, drawn as a tree; with `--fromfile`, `.` makes `tree` read the list from standard input); and installs `tree`, which the alias calls. |
 | `hyprland-custom.nix` | Serpantinum and the Hyprland configuration ([concepts](../../../concepts.md#the-desktop-shell)). Loads Serpantinum's module itself when the account's flake hands over the `serpantinum` input with `extraSpecialArgs`. |
 | `kathara.nix` | Kathará, built from PyPI. |
 | `curseforge.nix` | CurseForge as an AppImage. No layout lists it. |
@@ -40,4 +40,5 @@ Each account's `~/.config/home-manager/flake.nix`, through the `etc-nixos` input
 ## Known traps
 
 - The same shortcut name may be defined only once: within a group the option type refuses a second definition, and across groups an assertion in `base.nix` stops the build.
+- An alias can be set by several modules only if they all give it the same value. An account whose own flake sets `programs.zsh.shellAliases.gittree` to a different value stops building with ``The option `programs.zsh.shellAliases.gittree' has conflicting definition values`` once its lock reaches the commit that added the alias (`nix flake update etc-nixos`).
 - `hyprland-custom.nix` binds every group of `my.shortcuts` except `fans`, so a new group would be bound under Hyprland as well.
