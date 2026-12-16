@@ -25,3 +25,5 @@ The mapping is the `settings` set of the file. Build with `nixos-rebuild build -
 ## Known traps
 
 What this mapping does when `keyd` runs, and for which keyboards and sessions, is in [status](../../status.md#not-verified), not here.
+
+- **Magic SysRq goes through `keyd`.** With `ids = [ "*" ]`, `keyd` takes every keyboard for itself and sends their keys again through its own virtual keyboard (`keyd virtual keyboard` in `/proc/bus/input/devices`), so the kernel only sees `Alt+SysRq` if `keyd` is running and responsive. When memory is exhausted it may not be; whether this is why `Alt+SysRq+S` did nothing during the freeze of 12 December 2026 is not established ([status](../../status.md#not-verified), [`modules/memory-safety.nix`](memory-safety.nix.md)).
