@@ -12,7 +12,7 @@ Which section to read depends on how the application is distributed. If the appl
 
 Open `~/.config/home-manager/flake.nix`, for example with `micro ~/.config/home-manager/flake.nix`.
 
-To remove a feature or an application, delete its line. Keep the line of `base.nix`: the other features need it. A feature's keyboard shortcuts go with it. The features that exist are the files in `/etc/nixos/users/features/`; to add one, copy one of the feature lines and change the name before `.nix`. A feature that the administrator adds later does not appear in your file by itself: you add its line.
+To remove a feature or an application, delete its line. Keep the line of `base.nix`: the other features need it. A feature's keyboard shortcuts go with it. The features that exist are the files in `/etc/nixos/users/features/`; to add one, copy one of the feature lines and change the name before `.nix`. A feature that the administrator adds later does not appear in your file by itself: you add its line, once the administrator has committed it and you have fetched and applied it ([pick up a change made in `/etc/nixos`](updating.md#apply-a-change-made-in-this-repository)).
 
 Then apply the change:
 
@@ -74,7 +74,7 @@ home-manager switch --flake . -b bak
 
 Later, to update that application on its own, run `nix flake update monapp` in `~/.config/home-manager`, then apply as above. Your previous version stays available if you need to go back (see [undoing a change](troubleshooting.md#rollback-ladder)).
 
-None of this touches the system or other accounts. Software for every account, or a background service for the whole machine, is a change the administrator makes in `/etc/nixos`.
+None of this touches the system or other accounts. Software for every account, or a background service for the whole machine, is a change the administrator makes in `/etc/nixos`; it reaches your account as described in [pick up a change made in `/etc/nixos`](updating.md#apply-a-change-made-in-this-repository). To choose between the two: [your file or a shared feature?](customize.md#your-file-or-a-shared-feature)
 
 ### Translating a project's README
 

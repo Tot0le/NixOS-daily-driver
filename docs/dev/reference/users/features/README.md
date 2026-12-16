@@ -40,5 +40,5 @@ Each account's `~/.config/home-manager/flake.nix`, through the `etc-nixos` input
 ## Known traps
 
 - The same shortcut name may be defined only once: within a group the option type refuses a second definition, and across groups an assertion in `base.nix` stops the build.
-- An alias can be set by several modules only if they all give it the same value. An account whose own flake sets `programs.zsh.shellAliases.gittree` to a different value stops building with ``The option `programs.zsh.shellAliases.gittree' has conflicting definition values`` once its lock reaches the commit that added the alias (`nix flake update etc-nixos`).
+- An alias can be set by several modules only if they all give it the same value. An account whose own flake sets `programs.zsh.shellAliases.gittree` to a different value stops building with ``The option `programs.zsh.shellAliases.gittree' has conflicting definition values`` once its lock reaches the commit that added the alias (`nix flake update etc-nixos`). This happened on 16 December 2026; what an account does about it: [one setting, one place](../../../../user/customize.md#one-setting-one-place).
 - `hyprland-custom.nix` binds every group of `my.shortcuts` except `fans`, so a new group would be bound under Hyprland as well.
