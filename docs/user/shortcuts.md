@@ -16,7 +16,20 @@ Serpantinum's own shortcuts, as this repository ships them, are listed in `/etc/
 
 *Only for an account whose flake lists `hyprland-custom.nix` (see [GNOME or Hyprland](desktop.md)). Without it, these lines are accepted and do nothing.*
 
-Your `~/.config/home-manager/flake.nix` has a line `# Personal additions go below this line`. Add a block like this one under it:
+An account created since 16 December 2026 finds, in its `~/.config/home-manager/flake.nix`, just under the line `# Personal additions go below this line`, an empty block ready to fill:
+
+```nix
+          # Serpantinum shortcuts (does nothing without hyprland-custom.nix):
+          # a new key moves one, null disables it. Every key, as written here:
+          # /etc/nixos/conf/hyprland-shortcuts.nix
+          {
+            my.serpantinum.shortcuts = {
+              # "SUPER + Q" = "SUPER + X"; "SUPER + V" = null;
+            };
+          }
+```
+
+Write your changes between the braces, one per line; the commented line is only an example. Empty, the block changes nothing. An older account does not have it: add a block like this one under that same line, then fill it in the same way:
 
 ```nix
           # Serpantinum shortcuts moved (new key) or disabled (null). The full
