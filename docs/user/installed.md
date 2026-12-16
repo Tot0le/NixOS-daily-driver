@@ -37,7 +37,7 @@ On the maintainer's two machines (each machine chooses in its `hosts/<machine>/d
 
 - **[`syncthing`](../dev/reference/modules/syncthing.nix.md)** — Syncthing, which keeps folders in sync with other devices, runs under the maintainer's account; configured in its web interface, `http://127.0.0.1:8384`.
 - **[`avahi`](../dev/reference/modules/avahi.nix.md)** — lets every program reach devices on the local network by their `.local` name.
-- **[`memory-safety`](../dev/reference/modules/memory-safety.nix.md)** — keeps the machine usable when memory runs out: compressed swap, a program that stops the biggest process before a freeze, and the emergency keys ([the machine freezes](troubleshooting.md#the-machine-freezes)). Not activated yet ([status](../dev/status.md#not-verified)).
+- **[`memory-safety`](../dev/reference/modules/memory-safety.nix.md)** — keeps the machine usable when memory runs out: compressed swap, a program that stops the biggest process before a freeze, and the emergency keys ([the machine freezes](troubleshooting.md#the-machine-freezes)).
 - **[`cooling`](../dev/reference/modules/cooling.nix.md)** — fan control, on the laptop only.
 
 Not imported by any machine, for a machine that needs them:
