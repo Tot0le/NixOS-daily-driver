@@ -8,6 +8,7 @@
     ./users.nix
     ../../modules/syncthing.nix
     ../../modules/avahi.nix
+    ../../modules/memory-safety.nix
   ];
 
   # Syncthing runs under the maintainer's own account, not a dedicated user,
