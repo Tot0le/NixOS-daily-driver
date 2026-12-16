@@ -58,26 +58,28 @@ A change the administrator makes in a shared feature reaches your account only o
 
 ## One setting, one place
 
-Never set the same thing both in your own file and in a feature you list: the same alias, or the same option of a configured program. For most settings (an alias, a file, a single value), when the two values differ, the build stops.
+Never set the same option, with a single value (an alias, a file, a setting), both in your own file and in a feature your file lists. For example, if your file has
 
-This happened on 16 December 2026. An account's own file defined an alias `gittree`, `git ls-files | tree --fromfile`. The administrator then added an alias with the same name to `zsh-shell.nix`, with a slightly different command (a `.` at the end). After `nix flake update etc-nixos`, `home-manager build` stopped with:
+```nix
+          { programs.zsh.shellAliases.ll = "ls -l"; }
+```
+
+and one of your features sets `ll` to `ls -la`, the build stops, and nothing is applied:
 
 ```text
-error: The option `programs.zsh.shellAliases.gittree' has conflicting definition values:
-- In `<unknown-file>': "git ls-files | tree --fromfile"
-- In `/nix/store/…-source/users/features/zsh-shell.nix': "git ls-files | tree --fromfile ."
+error: The option `programs.zsh.shellAliases.ll' has conflicting definition values:
+- In `/nix/store/…-source/users/features/<feature>.nix': "ls -la"
+- In `<unknown-file>': "ls -l"
 Use `lib.mkForce value` or `lib.mkDefault value` to change the priority on any of these definitions.
 ```
 
-Nothing had been applied: the account kept working as before. `<unknown-file>` is your own `flake.nix`; the other line names the feature. To fix it:
+`<unknown-file>` is your own `flake.nix`; the other line names the feature (the two may come in either order). This often shows up just after `nix flake update etc-nixos`, when a feature starts setting something your file already set. To fix it, either:
 
-- **usually, delete your own line** and keep the feature's version. That is what was done here;
-- **if you really want your own version**, keep your line but mark it as the one that wins, with `lib.mkForce`. The block needs `lib` for that:
+- **delete your own line**, and keep the feature's value;
+- or **keep your value**, marked with `lib.mkForce` so that it wins. The block then needs `lib`:
 
   ```nix
-            ({ lib, ... }: { programs.zsh.shellAliases.gittree = lib.mkForce "git ls-files | tree --fromfile"; })
+            ({ lib, ... }: { programs.zsh.shellAliases.ll = lib.mkForce "ls -l"; })
   ```
 
-Then [apply the change](#apply-a-change). Two definitions with exactly the same value do not conflict, but they are still worth removing: the day the feature changes its value, yours conflicts again.
-
-Lists and blocks of shell lines are different: both are combined instead. A package that appears both in your list of applications and in a feature is simply installed once, without any error.
+Then [apply the change](#apply-a-change). Lists, such as the list of applications, are combined instead: a package listed both in your file and in a feature is installed once, without error.
