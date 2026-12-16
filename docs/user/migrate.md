@@ -1,6 +1,6 @@
 # Move a machine from the older configuration
 
-*Afterwards: [first login](first-login.md). Its sequence was followed once, before the page was written, on the maintainer's laptop on 10 December 2026, which hit the four problems listed at the end of this page: [status](../dev/status.md#verified).*
+*Afterwards: [first login](first-login.md). What has been tried: [status](../dev/status.md#verified). The pitfalls of a migration are listed [at the end of this page](#known-pitfalls).*
 
 This page is for a machine that already runs the older version of this repository, the one on the `main` branch before flakes. You recognise it by three things: `/etc/nixos` holds a `configuration.nix` that declares the accounts itself (in a `usersConfigs` block), next to a `hardware-configuration.nix` and possibly a `local.nix` that Git ignores; and each account has a `~/.config/home-manager/home.nix`, installed through a `home-manager` channel. A machine with a NixOS configuration of its own, not taken from this repository, follows [install](install.md) instead.
 
@@ -39,7 +39,7 @@ Run `sudo ./install.sh` from `/etc/nixos`, as in [install](install.md#2-run-the-
 
 Give your existing username, so that your account and its home folder carry on. Any other account of the old configuration is not declared yet; you add it at the next step. For the machine name, reuse the host name the machine already had (`hostname` prints it): it is also the name of the folder under `hosts/`, and a module can depend on it, as the fan curve of `modules/cooling.nix` does for `nixos-victus`.
 
-Before writing anything, the script shows the file systems it will mount at every boot. A Docker container left running put its own mount there on the laptop, and the machine then stopped in emergency mode at the next start (problem 1 below). The script now leaves such mounts out and names them; check the list anyway, and unmount anything you mounted by hand.
+Before writing anything, the script shows the file systems it will mount at every boot. A Docker container left running can put its own mount there, which stops the machine in emergency mode at the next start ([below](#emergency-mode-at-the-first-restart)). The script leaves such mounts out and names them; check the list anyway, and unmount anything you mounted by hand.
 
 At the end, **answer no to the offer to restart**: the machine settings of the next step are not there yet.
 
@@ -57,15 +57,15 @@ nixos-rebuild build --flake ".#<machine>"
 sudo nixos-rebuild boot --flake /etc/nixos#<machine>
 ```
 
-The first command works without `sudo` because `install.sh` gave the folder to your account. A repository cloned before that change still belongs to `root`, and the build then stops with `repository path '/etc/nixos' is not owned by current user` (problem 2): `sudo chown -R <username>:users /etc/nixos` fixes it. The first command also leaves a `result` link in `/etc/nixos`; `rm result` removes it. Then restart.
+The first command works without `sudo` because `install.sh` gave the folder to your account. A repository cloned before that change still belongs to `root`, and the build then stops with `repository path '/etc/nixos' is not owned by current user`: `sudo chown -R <username>:users /etc/nixos` fixes it ([below](#repository-path-etcnixos-is-not-owned-by-current-user)). The first command also leaves a `result` link in `/etc/nixos`; `rm result` removes it. Then restart.
 
 ## 5. Install your environment from GNOME
 
-After the restart, log in with **GNOME**, even if you use Hyprland every day: the installation replaces your session's services, and started from the older setup's Hyprland session, it failed and broke that session (problem 4). Open a terminal and answer the question as described in [first login](first-login.md#the-first-terminal).
+After the restart, log in with **GNOME**, even if you use Hyprland every day: the installation replaces your session's services, and started from the older setup's Hyprland session, it can fail and break that session. Open a terminal and answer the question as described in [first login](first-login.md#the-first-terminal).
 
-If the terminal asks nothing, the system was built from a version of this repository older than 10 December 2026, which only asked when no `home-manager` command existed, and the older setup provides one (problem 3). Start the installation yourself with the command given in [first login](first-login.md#the-first-terminal).
+If the terminal asks nothing, the system was built from a version of this repository older than 10 December 2026, which only asked when no `home-manager` command existed, and the older setup provides one ([below](#the-first-terminal-asks-nothing)). Start the installation yourself with the command given in [first login](first-login.md#the-first-terminal).
 
-If it fails while stopping `hypridle.service` (`NoSuchUnit`), follow [troubleshooting](troubleshooting.md#home-manager).
+If it fails while stopping `hypridle.service` (`NoSuchUnit`), see [below](#the-installation-fails-while-stopping-hypridleservice).
 
 ## 6. Carry over your `home.nix`
 
@@ -86,9 +86,20 @@ If you had removed a feature's import, delete its line `"${etc-nixos}/users/feat
 
 An option your `home.nix` set may no longer exist under the same name in the new features: the build stops and names it. Apply as in [add software](add-software.md#remove-or-add-a-feature-or-an-application). Once you are satisfied, `/etc/nixos.orig` and the copies of step 1 are only kept as a reference.
 
-## The four problems of the first migration
+## Known pitfalls
 
-1. **Emergency mode at the first restart.** `nixos-generate-config` recorded the overlay mount of a running Docker container. Removing that block from `hosts/<machine>/hardware-configuration.nix` fixed it; the script now leaves such mounts out ([dev/troubleshooting](../dev/troubleshooting.md#system)).
-2. **`repository path '/etc/nixos' is not owned by current user`.** The clone made with `sudo` belonged to `root`. `sudo chown -R <username>:users /etc/nixos` fixed it; the script now does it.
-3. **The first terminal asked nothing.** The older setup's `home-manager` command made the hook believe the environment was installed. The installation was started by hand; the hook now also asks when the flake was never built.
-4. **The installation failed while stopping `hypridle.service` and broke the Hyprland session.** Started again from GNOME after `systemctl --user daemon-reload`, it succeeded ([troubleshooting](troubleshooting.md#home-manager)).
+### Emergency mode at the first restart
+
+`nixos-generate-config` records every file system mounted when it runs, including the overlay mount of a running Docker container; at the next start that mount no longer exists and the machine stops in emergency mode. Remove that block from `hosts/<machine>/hardware-configuration.nix`, then run `sudo nixos-rebuild boot --flake /etc/nixos#<machine>` and restart. `install.sh` leaves such mounts out and names them ([dev/troubleshooting](../dev/troubleshooting.md#system)).
+
+### `repository path '/etc/nixos' is not owned by current user`
+
+A clone made with `sudo` belongs to `root`, and Nix refuses to read it from your account. `sudo chown -R <username>:users /etc/nixos` fixes it; `install.sh` does it too.
+
+### The first terminal asks nothing
+
+The older setup already installed a `home-manager` command, and an older version of the first-terminal check took that to mean your environment was installed. Start the installation yourself with the command given in [first login](first-login.md#the-first-terminal).
+
+### The installation fails while stopping `hypridle.service`
+
+Started from the older setup's Hyprland session, the installation can fail while stopping `hypridle.service` (`NoSuchUnit`) and break that session. Log in with GNOME, run `systemctl --user daemon-reload`, then start the installation again ([troubleshooting](troubleshooting.md#home-manager)).
