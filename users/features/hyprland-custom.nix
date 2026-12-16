@@ -1,4 +1,4 @@
-args@{ config, pkgs, lib, ... }:
+args@{ config, options, pkgs, lib, ... }:
 
 let
   # Source tree the serpantinum package is built from. It also carries the
@@ -18,8 +18,10 @@ let
       (lib.attrValues (removeAttrs config.my.shortcuts [ "fans" ]))
   ) coveredByUpstream;
 
-  # Upstream shortcuts moved (new key) or disabled (null): see conf/hyprland-shortcuts.nix
-  remaps = import ../../conf/hyprland-shortcuts.nix;
+  # Upstream shortcuts moved (new key) or disabled (null): the defaults of
+  # conf/hyprland-shortcuts.nix merged with the account's my.serpantinum.shortcuts.
+  # A key mapped to itself only cancels a default, so it is not a remap at all.
+  remaps = lib.filterAttrs (from: to: to != from) config.my.serpantinum.shortcuts;
   movedRemaps = lib.filterAttrs (_: to: to != null) remaps;
   disabledKeys = lib.attrNames (lib.filterAttrs (_: to: to == null) remaps);
 
@@ -85,6 +87,40 @@ let
   cmdOf = data: builtins.elemAt data 1;
   allKeys = (lib.attrValues movedRemaps) ++ lib.mapAttrsToList (_: keyOf) hyprlandShortcuts;
 
+  # A block written inline in a flake's module list has no file name of its own
+  fileName = file:
+    if file == "<unknown-file>"
+    then "an inline block of the account's flake.nix"
+    else file;
+  # The files that set a key of my.serpantinum.shortcuts, so that a failed
+  # assertion says which file to fix: the account's flake or upstream's defaults
+  filesSetting = key: lib.unique (map (def: fileName def.file)
+    (lib.filter (def: def.value ? ${key})
+      options.my.serpantinum.shortcuts.definitionsWithLocations));
+  describeRemap = from:
+    "  \"${from}\" (set in ${lib.concatStringsSep ", " (filesSetting from)})";
+
+  # What breaks each rule, checked on the merged result
+  duplicateKeys = lib.filter (key: lib.count (k: k == key) allKeys > 1) (lib.unique allKeys);
+  describeDuplicate = key:
+    "  \"${key}\", the target of:\n"
+    + lib.concatMapStringsSep "\n" (from: "  ${describeRemap from}")
+        (lib.attrNames (lib.filterAttrs (_: to: to == key) movedRemaps))
+    + lib.concatMapStrings (name: "\n    catalog entry ${name} (conf/shortcuts.list.nix)")
+        (lib.attrNames (lib.filterAttrs (_: data: keyOf data == key) hyprlandShortcuts));
+  unboundKeys = lib.filter (key: !(isBoundUpstream key)) (lib.attrNames remaps);
+  takenTargets = lib.attrNames (lib.filterAttrs
+    (_: to: isBoundUpstream to && !(remaps ? ${to})) movedRemaps);
+
+  # Upstream's defaults, one mkDefault per key: a whole-set mkDefault would be
+  # dropped entirely as soon as an account set any key. _file makes errors
+  # point at the defaults file rather than at this one.
+  upstreamDefaults = {
+    _file = toString ../../conf/hyprland-shortcuts.nix;
+    my.serpantinum.shortcuts =
+      lib.mapAttrs (_: lib.mkDefault) (import ../../conf/hyprland-shortcuts.nix);
+  };
+
   # Each catalog shortcut replaces any upstream bind on the same key.
   # pcall: unbinding a key nothing is bound to must not abort the config.
   catalogBinds = lib.concatStringsSep "\n" (lib.mapAttrsToList (_: data: ''
@@ -99,7 +135,8 @@ in
   # an argument set in _module.args would silently not be seen here. Flakes
   # created before 9 December 2026 list the module themselves and hand nothing
   # over; loading it from both places would fail ("already declared").
-  imports = lib.optional (args ? serpantinum) args.serpantinum.homeManagerModules.default;
+  imports = [ upstreamDefaults ]
+    ++ lib.optional (args ? serpantinum) args.serpantinum.homeManagerModules.default;
 
   programs.serpantinum = {
     enable = true;
@@ -110,16 +147,19 @@ in
 
   assertions = [
     {
-      assertion = builtins.length allKeys == builtins.length (lib.unique allKeys);
-      message = "Two shortcuts resolve to the same Hyprland key (conf/hyprland-shortcuts.nix and conf/shortcuts.list.nix).";
+      assertion = duplicateKeys == [ ];
+      message = "my.serpantinum.shortcuts: two shortcuts end up on the same Hyprland key:\n"
+        + lib.concatMapStringsSep "\n" describeDuplicate duplicateKeys;
     }
     {
-      assertion = lib.all isBoundUpstream (lib.attrNames remaps);
-      message = "conf/hyprland-shortcuts.nix lists a key serpantinum no longer binds: it was renamed or removed upstream.";
+      assertion = unboundKeys == [ ];
+      message = "my.serpantinum.shortcuts: serpantinum binds no such key (misspelt, or renamed or removed upstream; write it as conf/hyprland-shortcuts.nix does):\n"
+        + lib.concatMapStringsSep "\n" describeRemap unboundKeys;
     }
     {
-      assertion = lib.all (to: (!(isBoundUpstream to)) || (remaps ? ${to})) (lib.attrValues movedRemaps);
-      message = "conf/hyprland-shortcuts.nix moves a shortcut onto a key serpantinum already uses: move or disable that one too.";
+      assertion = takenTargets == [ ];
+      message = "my.serpantinum.shortcuts: these shortcuts move onto a key serpantinum already uses; move or disable that key too:\n"
+        + lib.concatMapStringsSep "\n" (from: "${describeRemap from} -> \"${movedRemaps.${from}}\"") takenTargets;
     }
   ];
 

@@ -36,7 +36,10 @@ One rule explains several oddities in these pages: **a flake that lives in a Git
 | A layout | Only accounts created afterwards | Nothing to apply: an existing account adds the line itself ([add software](../user/add-software.md)) |
 | `configuration.nix` or `flake.nix` | The whole system | An administrator: [maintenance](maintenance.md#build-and-activate-the-system) |
 | The Serpantinum version | One user, through their own pin | The user: [updating](../user/updating.md#update-serpantinum) |
+| `my.serpantinum.shortcuts` in a user's flake | That user's Hyprland | The user, as any change to their flake, then `hyprctl reload`: [shortcuts](../user/shortcuts.md#move-or-disable-a-serpantinum-shortcut-for-yourself) |
 | `~/.config/hypr/local.lua` | That user's Hyprland | `hyprctl reload`: [shortcuts](../user/shortcuts.md#personal-shortcuts-locallua) |
+
+A setting people are expected to change has a default in this repository and an override in each account's flake, so that nobody edits a file someone else maintains: [settings levels](settings-levels.md).
 
 ## Two levels, two flakes
 
@@ -98,7 +101,7 @@ Serpantinum is consumed as a flake input. Nothing of it is copied into this repo
 `users/features/hyprland-custom.nix` wires it in:
 
 1. **Loads and enables the shell for the user.** It imports Serpantinum's Home Manager module from the `serpantinum` input, which the account's flake hands over with `extraSpecialArgs`, so that the feature's line is the only one to delete to drop the shell. It sets `programs.serpantinum.enable = true` with `systemd.enable = false`. The default systemd unit is tied to `graphical-session.target` and would also start in a GNOME session; the Hyprland autostart (`serpantinumd start`) launches it instead.
-2. **Links the upstream compositor configuration.** `compositors/hyprland/config` is taken from the source tree the Serpantinum package was built from (`config.programs.serpantinum.package.src`, because the package itself does not install `compositors/`) and linked as `~/.config/hypr/config`. Its `keybinds.lua` is rewritten at build time according to `conf/hyprland-shortcuts.nix` (see [shortcuts](../user/shortcuts.md)).
+2. **Links the upstream compositor configuration.** `compositors/hyprland/config` is taken from the source tree the Serpantinum package was built from (`config.programs.serpantinum.package.src`, because the package itself does not install `compositors/`) and linked as `~/.config/hypr/config`. Its `keybinds.lua` is rewritten at build time according to `my.serpantinum.shortcuts`: the defaults of `conf/hyprland-shortcuts.nix`, which ship Serpantinum's shortcuts unchanged, overridden key by key by the account's flake (see [shortcuts](../user/shortcuts.md) and [settings levels](settings-levels.md)).
 3. **Generates `~/.config/hypr/hyprland.lua`:** the upstream entry point followed by this repository's overrides, so that they win:
    - `kb_layout = "fr"`: upstream defaults to a US layout. This stays until upstream offers a setting for it.
    - One `hl.unbind` followed by `hl.bind` for each entry of `my.shortcuts`, the catalog entries that the account's features add (see [`conf/shortcuts.list.nix`](reference/conf/shortcuts.list.nix.md)). Each binding, written in GNOME's syntax, is converted to Lua key syntax (`<Super><Shift>f` becomes `SUPER + SHIFT + F`); a single letter is upper-cased because `hl.unbind` is case-sensitive and upstream writes `SUPER + F`. The entries listed in `coveredByUpstream` (volume and media keys) are not pushed: upstream sends them through the shell so that its on-screen display stays in sync, and with both bindings the volume rose by 10 per key press. The `fans` group is not pushed either.

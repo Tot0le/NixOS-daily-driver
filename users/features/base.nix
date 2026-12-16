@@ -77,6 +77,21 @@ in
     '';
   };
 
+  # Declared here rather than in hyprland-custom.nix so that an account without
+  # Hyprland that sets it (copied from the docs, say) still builds: the option
+  # is then simply unused.
+  options.my.serpantinum.shortcuts = lib.mkOption {
+    type = lib.types.attrsOf (lib.types.nullOr lib.types.str);
+    default = { };
+    example = { "SUPER + Q" = "SUPER + X"; "SUPER + V" = null; };
+    description = ''
+      Serpantinum shortcuts to move or disable, keyed by the key as upstream's
+      keybinds.lua writes it: a new key, null to disable, or the key itself to
+      keep it unchanged. Defaults come from conf/hyprland-shortcuts.nix, one
+      mkDefault per key, so that an account overrides them key by key.
+    '';
+  };
+
   config = {
     # Home Manager requires the state version to match the system installation
     home.stateVersion = "25.11";
