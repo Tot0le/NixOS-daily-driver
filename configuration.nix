@@ -45,9 +45,9 @@ in
   imports = [
     ./modules/users.nix
 
-    # System-level modules shared by every machine. The optional ones (cooling,
-    # corsair, virtualization) are imported from hosts/<host>/default.nix by a
-    # machine that needs them; no host imports them at the moment.
+    # System-level modules shared by every machine. Optional modules live in
+    # modules/ and are imported from hosts/<host>/default.nix by the machines
+    # that need them; see docs/dev/reference/README.md for the list.
     ./modules/monitoring.nix
     ./modules/docker.nix
     ./modules/keyd.nix
@@ -81,7 +81,6 @@ in
 
   # Enable networking
   networking.networkmanager.enable = true;
-  hardware.steam-hardware.enable = true;
 
   # Time zone, locale and keyboard are machine settings: see hosts/<host>/default.nix
 
@@ -125,8 +124,7 @@ in
     
     # Base groups for everyone
     # Add 'wheel' only if isAdmin is true
-    extraGroups = [ "networkmanager" ] 
-      ++ (if info.isAdmin then [ "wheel" ] else []);
+    extraGroups = [ "networkmanager" ] ++ lib.optional info.isAdmin "wheel";
   }) usersConfigs;
 
   # Install firefox.
@@ -139,6 +137,11 @@ in
   # This exposes the SSH agent and stored secrets without prompting for passwords post-login.
   security.pam.services.login.enableGnomeKeyring = true;
 
+  # Controllers need no group. Steam turns on hardware.steam-hardware, whose
+  # udev rules load uinput and tag /dev/uinput and supported pads "uaccess",
+  # so the user of the active session gets an ACL on them; evdev pads get the
+  # same from systemd. The "uinput" group comes from keyd (hardware.uinput).
+  # "input" is left out on purpose: it would let an account read every keyboard.
   programs.steam = {
     enable = true;
     remotePlay.openFirewall = true; # Open ports in the firewall for Steam Remote Play

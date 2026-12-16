@@ -12,7 +12,7 @@ The file states no reason.
 
 ## What it reads and what it produces
 
-It reads nothing and produces that service configuration.
+It reads nothing and produces that service configuration. Enabling `services.keyd` also sets `hardware.uinput.enable` with `mkDefault` (nixpkgs `nixos/modules/services/hardware/keyd.nix`), which creates the `uinput` group and a udev rule giving it `/dev/uinput` (`GROUP="uinput"`, `MODE="0660"`); this is where that group on every machine comes from.
 
 ## Who depends on it
 
