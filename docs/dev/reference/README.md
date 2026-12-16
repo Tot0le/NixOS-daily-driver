@@ -36,6 +36,7 @@ Pages land in batches; unchecked items below don't exist yet.
 - [x] `corsair.nix` → [`modules/corsair.nix.md`](modules/corsair.nix.md)
 - [x] `docker.nix` → [`modules/docker.nix.md`](modules/docker.nix.md)
 - [x] `keyd.nix` → [`modules/keyd.nix.md`](modules/keyd.nix.md)
+- [x] `memory-safety.nix` → [`modules/memory-safety.nix.md`](modules/memory-safety.nix.md)
 - [x] `monitoring.nix` → [`modules/monitoring.nix.md`](modules/monitoring.nix.md)
 - [x] `syncthing.nix` → [`modules/syncthing.nix.md`](modules/syncthing.nix.md)
 - [x] `users.nix` → [`modules/users.nix.md`](modules/users.nix.md)
