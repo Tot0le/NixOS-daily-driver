@@ -1,6 +1,6 @@
 # Add software
 
-*Before: [first login](first-login.md). Everything here only affects your own account and needs no `sudo`.*
+*Before: [GNOME or Hyprland](desktop.md). Everything here only affects your own account and needs no `sudo`.*
 
 Your account has its own configuration file, `~/.config/home-manager/flake.nix`. It was written once when your account was created and is never overwritten afterwards: it is yours to edit. Your own Hyprland shortcuts go in a different file, `~/.config/hypr/local.lua` (see [shortcuts](shortcuts.md#personal-shortcuts-locallua)).
 
