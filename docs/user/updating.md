@@ -27,6 +27,31 @@ If the change concerns Hyprland, run `hyprctl reload` afterwards so that the run
 
 If the build stops with ``has conflicting definition values`` after the update, your own file sets something the shared configuration now sets too: [one setting, one place](customize.md#one-setting-one-place).
 
+## Serpantinum shortcuts now live in your own flake
+
+*Only for an account whose flake lists `hyprland-custom.nix`, and only once.*
+
+Until December 2026, `/etc/nixos/conf/hyprland-shortcuts.nix` moved four Serpantinum shortcuts for every Hyprland account: closing a window on `SUPER + X` instead of `SUPER + Q`, reloading the shell on `SUPER + SHIFT + R` instead of `SUPER + R`, the clipboard on `SUPER + V` instead of `SUPER + C`, and the volume panel, on `SUPER + V`, disabled. That file now ships Serpantinum's shortcuts unchanged, and each account moves its own in its flake ([shortcuts](shortcuts.md#move-or-disable-a-serpantinum-shortcut-for-yourself)).
+
+To keep those four shortcuts, add this block to your `~/.config/home-manager/flake.nix`, under `# Personal additions go below this line`, **before** fetching the new commit:
+
+```nix
+          # Serpantinum shortcuts moved (new key) or disabled (null). The full
+          # list of keys is in /etc/nixos/conf/hyprland-shortcuts.nix
+          {
+            my.serpantinum.shortcuts = {
+              "SUPER + Q" = "SUPER + X";          # close the window
+              "SUPER + R" = "SUPER + SHIFT + R";  # serpantinum reload
+              "SUPER + C" = "SUPER + V";          # clipboard
+              "SUPER + V" = null;                 # volume panel, frees the key
+            };
+          }
+```
+
+Then fetch, build, compare and apply as [above](#apply-a-change-made-in-this-repository), and run `hyprctl reload`.
+
+The order matters, though neither mistake breaks anything. Fetch first without the block, and the build succeeds, but your four shortcuts quietly go back to Serpantinum's. Add the block but do not fetch, and the build stops with ``The option `my.serpantinum' does not exist``, because the commit your account reads does not have it yet; nothing is applied, and `nix flake update etc-nixos` fixes it. If you do not want these four shortcuts, fetch without the block: Serpantinum's own come back.
+
 ## Check a change without applying it
 
 To make sure a change builds before applying it, run these two instead of `home-manager switch`, from `~/.config/home-manager`. The first builds everything but changes nothing on your account; the second deletes the `result` link it leaves in the folder. To also see what would change, see [apply a change](customize.md#apply-a-change).
@@ -75,7 +100,7 @@ Serpantinum, the desktop shell around Hyprland, only changes on your account whe
    git -C "$clone" diff "$old" origin/master -- CHANGELOG.md compositors/hyprland/config/keybinds.lua
    ```
 
-   The first two lines remember where the copy is and which version you have now; the next three update the copy and show what changed since your version, then the changes to its changelog and to its shortcuts. Before going further, write down the version you have now: the value of `old`, which `echo "$old"` prints. It is what lets you go back if step 2 goes wrong. Look for shortcuts that appeared, moved or were renamed, and check that none of the keys listed in `conf/hyprland-shortcuts.nix` now does something else. If a shortcut that this configuration moves was renamed or removed, the next step fails with a message saying so.
+   The first two lines remember where the copy is and which version you have now; the next three update the copy and show what changed since your version, then the changes to its changelog and to its shortcuts. Before going further, write down the version you have now: the value of `old`, which `echo "$old"` prints. It is what lets you go back if step 2 goes wrong. Look for shortcuts that appeared, moved or were renamed, and check that none of the keys you move in your own `my.serpantinum.shortcuts` ([shortcuts](shortcuts.md#move-or-disable-a-serpantinum-shortcut-for-yourself)) now does something else. If a shortcut that you move was renamed or removed, the next step fails with a message saying so.
 
 2. **Fetch the new version and only build it.** How depends on the `serpantinum.url` line of your `~/.config/home-manager/flake.nix`.
 

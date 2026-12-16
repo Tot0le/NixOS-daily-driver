@@ -2,6 +2,48 @@
 
 *Before: [concepts](concepts.md). For whoever administers the machine: everything here needs `sudo`, or changes what every user gets. Per-user tasks are in [updating](../user/updating.md) and [add software](../user/add-software.md). Adding or changing an account is in [add an account](../user/add-account.md). If something goes wrong, read the [rollback ladder](../user/troubleshooting.md#rollback-ladder) first.*
 
+## Keep receiving upstream updates
+
+> [!WARNING]
+> **Never modify a file that came with this repository.** On a machine installed from this public repository, every tracked file except your own `hosts/<machine>/` is upstream: the maintainer's next commits rewrite it. If you edit one, Git refuses every later update that touches the same file, until you undo your edit.
+
+Personal settings go in each account's own `~/.config/home-manager/flake.nix`: applications ([add software](../user/add-software.md)), aliases and other options ([change your own environment](../user/customize.md)), Serpantinum shortcuts ([shortcuts](../user/shortcuts.md#move-or-disable-a-serpantinum-shortcut-for-yourself)). Settings shared by every account of one machine are not provided yet ([settings levels](settings-levels.md)): until then, set them in each account's flake. Your `hosts/<machine>/` is the only part of `/etc/nixos` that is yours to edit; it stays staged and never committed ([machines](concepts.md#machines)).
+
+To fetch the maintainer's updates, run this as the administrator, who owns `/etc/nixos` since the installation (no `sudo`):
+
+```bash
+git -C /etc/nixos pull --ff-only
+```
+
+`--ff-only` only moves your copy forward to the maintainer's last commit, and refuses anything else instead of mixing your changes with the maintainer's. Your staged `hosts/<machine>/` is left as it is. Then [build and activate the system](#build-and-activate-the-system) if the update changed it, and each account takes the new commit when it chooses ([deliver a change to the accounts](#deliver-a-change-to-the-accounts)).
+
+**If you already modified an upstream file**, the pull stops:
+
+- with `Your local changes to the following files would be overwritten by merge` when the change is not committed. Save it, put the file back as upstream wrote it, then pull again:
+
+  ```bash
+  cd /etc/nixos
+  git diff -- <file> > ~/my-change.diff
+  git restore <file>
+  git pull --ff-only
+  ```
+
+  `git restore` throws your edit away, which is why it is saved in `~/my-change.diff` first. Then redo it at the right level, usually in the accounts' flakes, reading that file for what you had changed.
+- with `Diverging branches can't be fast-forwarded` when you committed it. Save your commits, then move your copy back onto the maintainer's history:
+
+  ```bash
+  cd /etc/nixos
+  git fetch
+  git log --oneline origin/main..HEAD
+  git format-patch origin/main -o ~/my-commits
+  git reset --keep origin/main
+  git add hosts/<machine>
+  ```
+
+  The second command lists the commits that are only yours; the third saves each of them as a file in `~/my-commits`. `git reset --keep` stops rather than overwrite a file you changed without committing. It also **unstages** your `hosts/<machine>/`, which then shows as untracked and becomes invisible to the system flake: the last command stages it again, so do not skip it. An account whose lock names one of the commits you dropped is in the situation described under [deliver a change to the accounts](#deliver-a-change-to-the-accounts) (rewritten history). Then redo your changes at the right level.
+
+These three outcomes (a clean pull with `hosts/<machine>/` staged, and both ways out) were reproduced on two clones of this repository on 16 December 2026 ([status](status.md#verified)).
+
 ## Build and activate the system
 
 `hardware-configuration.nix` is a normally tracked file under `hosts/<host>/`, like the rest of that directory, so a new one just needs `git add` before the flake can see it (flakes only see Git-tracked files).

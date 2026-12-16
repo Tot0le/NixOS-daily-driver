@@ -179,6 +179,22 @@ On the maintainer's desktop (`hosts/nixos`), 16 December 2026, after a `nixos-re
 - A zram swap of 7.8 GiB is active (25 % of the 31 GiB of RAM), `kernel.sysrq` is `244`, and `earlyoom` is active.
 - The controller works with Celeste under Steam Input, after being disconnected and reconnected, with no account in the `input` or `uinput` group.
 
+On the maintainer's desktop (`hosts/nixos`), 16 December 2026, Serpantinum shortcuts moved from `conf/hyprland-shortcuts.nix` to the option `my.serpantinum.shortcuts` ([settings levels](settings-levels.md)), on a branch in a separate working tree and on copies of the maintainer's flake in a scratch folder, with `etc-nixos` overridden to that working tree. Evaluated and built only; nothing was activated:
+
+- With `lib.evalModules` on the system's nixpkgs: a `lib.mkDefault` on each value of an `attrsOf` option is overridden key by key by an ordinary definition, and the other defaults stay; a single `lib.mkDefault` around the whole set is dropped entirely as soon as another definition sets any key.
+- In the maintainer's flake: a default moving `SUPER + Q` and another moving `SUPER + D`, against the account's `SUPER + Q`, gave the account's value for `SUPER + Q` and kept the default for `SUPER + D`.
+- `home-manager build` of the maintainer's flake with the four former shortcuts of `conf/hyprland-shortcuts.nix` written in it: the generated `keybinds.lua` and `hyprland.lua` are identical to those in use, and `nix store diff-closures` against the current Home Manager generation shows nothing.
+- Each assertion stops the evaluation with its message and the file that set the key: two shortcuts on one key (twice from the flake, and once from the flake and once from the catalog), a key already used upstream (from the flake, and from the defaults file, which the message names), and a key that upstream does not bind.
+- An account with only `base.nix` that sets `my.serpantinum.shortcuts` evaluates; the same flake on the previous commit fails with ``The option `my.serpantinum' does not exist``.
+- With a default moving `SUPER + Q`, the account's `"SUPER + Q" = "SUPER + Q"` kept the upstream line `hl.bind(mainMod .. " + Q", hl.dsp.window.close())` in the built `keybinds.lua`.
+- The maintainer's flake as it is, without the block, built on the new code: the four shortcuts are back on Serpantinum's keys (`SUPER + Q`, `R`, `C` and `V`).
+
+On two clones of this repository in a scratch folder, 16 December 2026, with a `hosts/foo/` staged and not committed in the administrator's clone, as `install.sh` leaves it ([maintenance](maintenance.md#keep-receiving-upstream-updates)):
+
+- `git pull --ff-only` took a new upstream commit and left `hosts/foo/` staged.
+- With an upstream file changed and not committed, and the same file changed upstream: the pull stopped with `Your local changes to the following files would be overwritten by merge`; after `git diff` into a file and `git restore`, it went through.
+- With that change committed: the pull stopped with `Diverging branches can't be fast-forwarded`; `git format-patch origin/main` saved the commit and `git reset --keep origin/main` brought the clone back to upstream, but left `hosts/foo/` untracked, and `git add` staged it again.
+
 ## Not verified
 
 - The `chown` of `/etc/nixos` that `install.sh` runs before its build (10 December 2026): that root's `nixos-rebuild boot` still works on a repository it no longer owns is expected from the maintainer's own machine, whose repository belongs to the maintainer's account, and was not run in an installation.
@@ -198,6 +214,7 @@ On the maintainer's desktop (`hosts/nixos`), 16 December 2026, after a `nixos-re
 - Adding Flathub system-wide: on 30 October 2026, `flatpak remote-add --if-not-exists flathub <url>` run without `--user` printed `GPG verification enabled, but no summary found`, and `flatpak remote-ls flathub` then failed with the same message. The cause is unknown. The `--user` installation above is not affected.
 
 - Moving or disabling a shortcut from `local.lua`. It follows Hyprland's documented `hl.unbind`; adding one works.
+- `my.serpantinum.shortcuts` in a running Hyprland session (16 December 2026): only built (see Verified). The generated files were identical to those in use, so the same behaviour is expected after `home-manager switch` and `hyprctl reload`; not tried.
 - The seeding of `local.lua` on a freshly created account.
 - Adding an application from an external flake with `home-manager switch` on a real account, as described in [add software](../user/add-software.md#an-application-that-only-exists-as-a-flake): only built on a copy, with a stand-in project (see Verified, 9 December 2026). `nix flake update monapp`, the `follows` line, and a project's settings module (`homeManagerModules`) placed in the list of `modules` were not tried.
 - The size of the personal environment for `simple`, and for any list other than the whole of `all-Feature` (see Verified, 10 December 2026).

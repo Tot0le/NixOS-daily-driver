@@ -1,37 +1,54 @@
 # Shortcuts
 
-*Before: [change your own environment](customize.md). Most of this page is about Hyprland; the GNOME part is at [the GNOME side](#the-gnome-side). Changing your own shortcuts needs no `sudo`; changing them for everyone means editing files in `/etc/nixos`, which is the administrator's job, and reaches your account once committed, fetched and applied ([pick up a change made in `/etc/nixos`](updating.md#apply-a-change-made-in-this-repository)).*
+*Before: [change your own environment](customize.md). Most of this page is about Hyprland; the GNOME part is at [the GNOME side](#the-gnome-side). Changing your own shortcuts needs no `sudo` and happens in your own files; nothing in `/etc/nixos` needs editing for that.*
 
-Under Hyprland, the shortcuts you start with are Serpantinum's own. On top of them, three places can change shortcuts. Pick the one that matches who should get the change:
+Under Hyprland, the shortcuts you start with are Serpantinum's own. Pick the place that matches what you want:
 
-| You want to | Edit | Applies to | Then |
+| You want to | Where | Applies to | Then |
 | --- | --- | --- | --- |
-| Move or disable a Serpantinum shortcut | `conf/hyprland-shortcuts.nix` | every user whose flake lists `hyprland-custom.nix` | apply the change ([updating](updating.md#apply-a-change-made-in-this-repository)), then `hyprctl reload` |
-| Change an application shortcut that GNOME shows too | `conf/shortcuts.list.nix` | every account that has the feature bringing it, under GNOME and Hyprland | apply the change ([updating](updating.md#apply-a-change-made-in-this-repository)), then `hyprctl reload` |
-| Add, move or disable a shortcut for one user only | `~/.config/hypr/local.lua` | that user | `hyprctl reload` |
+| Move or disable a Serpantinum shortcut | `my.serpantinum.shortcuts` in your `~/.config/home-manager/flake.nix` | you | [apply the change](customize.md#apply-a-change), then `hyprctl reload` |
+| Add a shortcut, or change a Hyprland setting, for yourself | `~/.config/hypr/local.lua` | you | `hyprctl reload` |
+| Change an application shortcut that GNOME shows too | `conf/shortcuts.list.nix`, in `/etc/nixos` (administrator) | every account that has the feature bringing it | [pick up the change](updating.md#apply-a-change-made-in-this-repository), then `hyprctl reload` |
 
-In that table, "every user whose flake lists `hyprland-custom.nix`" means every account created with the `all-Feature` layout that kept that line, plus any account that added it ([GNOME or Hyprland](desktop.md)). For a change that only concerns you, go straight to [personal shortcuts](#personal-shortcuts-locallua).
+Serpantinum's own shortcuts, as this repository ships them, are listed in `/etc/nixos/conf/hyprland-shortcuts.nix`. That file is not edited to suit one machine or one account: see [what upstream provides](#what-upstream-provides-confhyprland-shortcutsnix).
 
-## Move or disable a Serpantinum shortcut
+## Move or disable a Serpantinum shortcut for yourself
 
-*This changes the shortcut for every Hyprland account.*
+*Only for an account whose flake lists `hyprland-custom.nix` (see [GNOME or Hyprland](desktop.md)). Without it, these lines are accepted and do nothing.*
 
-`conf/hyprland-shortcuts.nix` lists every Serpantinum shortcut, as of version 2.3.0. A line that starts with `#` is left as Serpantinum defines it. To change one, remove the `#` at the start of its line, then put the new key on the right, or `null` to disable the shortcut. Leave the left side exactly as it is, capital letters included: it is how Serpantinum writes the key. The comment at the end of each line shows what the shortcut does.
+Your `~/.config/home-manager/flake.nix` has a line `# Personal additions go below this line`. Add a block like this one under it:
 
 ```nix
-  "SUPER + R" = "SUPER + SHIFT + R";  # hl.dsp.exec_cmd("serpantinum reload")
-  "SUPER + V" = null;                 # hl.dsp.exec_cmd("serpantinum msg toggle volume")
+          # Serpantinum shortcuts moved (new key) or disabled (null). The full
+          # list of keys is in /etc/nixos/conf/hyprland-shortcuts.nix
+          {
+            my.serpantinum.shortcuts = {
+              "SUPER + Q" = "SUPER + X";          # close the window
+              "SUPER + C" = "SUPER + V";          # clipboard
+              "SUPER + V" = null;                 # volume panel, frees the key
+            };
+          }
 ```
 
-Mistakes are caught before anything reaches your desktop: applying the change **stops with a message explaining the problem**, instead of creating a wrong shortcut, when:
+On the left, the key as Serpantinum binds it. Copy it from `/etc/nixos/conf/hyprland-shortcuts.nix`, which lists every Serpantinum shortcut with a comment saying what it does, and leave it exactly as written there, capital letters included. On the right, the new key, or `null` to disable the shortcut. A key written to itself (`"SUPER + Q" = "SUPER + Q";`) keeps Serpantinum's shortcut where it is, even if the shared file one day moves it. Then [apply the change](customize.md#apply-a-change) and run `hyprctl reload`.
 
-- a key you changed no longer exists in Serpantinum (renamed or removed in a newer version);
-- the new key is already taken by another Serpantinum shortcut that you did not also move or disable;
-- two shortcuts end up on the same key.
+Mistakes are caught before anything reaches your desktop: the build **stops with a message** naming the key and the file that set it, instead of creating a wrong shortcut, when:
 
-The shortcuts that switch workspace are not in this list: they are set up separately so that they work on a French (AZERTY) keyboard (see [how this works](../dev/concepts.md#the-desktop-shell)).
+- a key on the left is not a Serpantinum shortcut (misspelt, or renamed or removed in a newer version);
+- the new key is already taken by another Serpantinum shortcut that you did not also move or disable (in the example above, `SUPER + V` is free only because the volume panel is disabled);
+- two shortcuts end up on the same key, including an application shortcut of the [catalog](#application-shortcuts-the-catalog).
 
-This list is not updated by itself when Serpantinum is. A shortcut that a new version adds only appears in it once someone reads what changed ([updating](updating.md#update-serpantinum)) and adds a line.
+If the build stops with ``The option `my.serpantinum' does not exist``, your account still reads a commit of `/etc/nixos` from before this option: fetch a newer one with `nix flake update etc-nixos` ([updating](updating.md#serpantinum-shortcuts-now-live-in-your-own-flake)).
+
+The shortcuts that switch workspace cannot be moved this way: they are set up separately so that they work on a French (AZERTY) keyboard (see [how this works](../dev/concepts.md#the-desktop-shell)). Use `local.lua` for them.
+
+## What upstream provides: `conf/hyprland-shortcuts.nix`
+
+`/etc/nixos/conf/hyprland-shortcuts.nix` lists every Serpantinum shortcut, as of version 2.3.0, each on a commented line: this repository ships Serpantinum's shortcuts unchanged. Each line is a ready-made example to copy into your own flake.
+
+**Do not edit this file to suit your machine or your account.** It belongs to the repository you installed from. An administrator who changes it there gets a conflict every time they fetch an update of the repository ([maintenance](../dev/maintenance.md#keep-receiving-upstream-updates)). A line uncommented there would become a default for every Hyprland account of every machine that installs this repository; each account could still override it key by key in its own flake. Settings shared by every account of one machine are not provided yet ([settings levels](../dev/settings-levels.md)); until then, each account sets its own.
+
+The list is not updated by itself when Serpantinum is. A shortcut that a new version adds only appears in it once someone reads what changed ([updating](updating.md#update-serpantinum)) and adds a line.
 
 ## Application shortcuts: the catalog
 
@@ -43,9 +60,13 @@ GNOME reads each entry when you log in; under Hyprland, an entry replaces any Se
 
 An account only gets the entries its features bring: the `commonApps` group and two fan keys for everyone, the terminal shortcut with kitty, the prompt switch with zsh, the colour picker with its own feature, the other fan keys with `fan-shortcuts`. So a shortcut disappears with the feature whose command it calls. A **new** entry in the catalog reaches no account until a feature in `/etc/nixos/users/features/` adds it, which is a change for the administrator ([how the catalog is read](../dev/reference/conf/shortcuts.list.nix.md)) and reaches your account as in [pick up a change made in `/etc/nixos`](updating.md#apply-a-change-made-in-this-repository); the exception is a new entry in `commonApps`, which every account gets.
 
+This file does not yet have a per-account override like `my.serpantinum.shortcuts`. Changing its entries is the administrator's job, and the same warning applies as for upstream files ([settings levels](../dev/settings-levels.md)).
+
 ## Personal shortcuts: `local.lua`
 
-`~/.config/hypr/local.lua` is your own file: nobody else's changes touch it, and it is read last, after every other shortcut, so what you write there wins. There is nothing to rebuild: edit it, then run `hyprctl reload`.
+`~/.config/hypr/local.lua` is your own file, for what your flake does not express: adding a shortcut that runs any command, or changing a Hyprland setting for yourself alone. Nobody else's changes touch it, and it is read last, after every other shortcut, so what you write there wins. There is nothing to rebuild: edit it, then run `hyprctl reload`.
+
+To move or disable one of Serpantinum's own shortcuts, prefer [your flake](#move-or-disable-a-serpantinum-shortcut-for-yourself): there, a misspelt key or a key already taken stops the build with a message. In `local.lua`, the same mistake just does nothing, silently.
 
 An account gets this file the first time its environment is set up, with every example below already written but turned off (each line starts with `--`). An account created before this was added keeps the one-line file it was given.
 
