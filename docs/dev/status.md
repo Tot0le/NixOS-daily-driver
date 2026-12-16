@@ -158,7 +158,9 @@ On the maintainer's laptop (`hosts/nixos-victus`), 11 December 2026, activating 
 On the maintainer's laptop (`hosts/nixos-victus`), 16 December 2026, a conflict between an account's own file and a feature:
 
 - As reported by the maintainer: the account's own flake set `programs.zsh.shellAliases.gittree` to `git ls-files | tree --fromfile`; after `nix flake update etc-nixos` brought `a53d9fc`, where `zsh-shell.nix` sets the same alias with a final `.`, `home-manager build` stopped with ``The option `programs.zsh.shellAliases.gittree' has conflicting definition values``. Nothing was activated; removing the personal definition fixed it.
-- Reproduced on a copy of that flake in a scratch folder, by evaluating the alias: a personal definition with a different value gave the error quoted in [change your own environment](../user/customize.md#one-setting-one-place); with the same value, no error; with `lib.mkForce`, no error and the personal value won.
+- Reproduced on a copy of that flake in a scratch folder, by evaluating the alias: a personal definition with a different value gave the same ``conflicting definition values`` error, of the form shown in [change your own environment](../user/customize.md#one-setting-one-place); with the same value, no error; with `lib.mkForce`, no error and the personal value won.
+
+On the maintainer's laptop, 16 December 2026, on another scratch copy of that flake: an alias `ll` set to `ls -l` in the flake and to `ls -la` in a separate module file gave the error quoted in [change your own environment](../user/customize.md#one-setting-one-place), with the module file's line first and `<unknown-file>` second.
 
 ## Not verified
 
