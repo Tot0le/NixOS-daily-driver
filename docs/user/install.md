@@ -58,7 +58,10 @@ After the restart, your own environment is not installed yet: see [after the res
 
 ## 3. Review what is shared by every machine
 
-Some settings apply to every machine that uses this configuration, and were chosen for the maintainer's computer. Know that they are there before relying on the result, and change them in `configuration.nix` or `modules/` if they do not suit you:
+> [!WARNING]
+> `configuration.nix`, `modules/` and every other file that came with the repository are **upstream**: the maintainer's updates rewrite them. Editing one on your machine makes Git refuse every later update that touches it. Before changing anything there, read [keep receiving upstream updates](../dev/maintenance.md#keep-receiving-upstream-updates); your own `hosts/<machine>/` is the only part that is yours.
+
+Some settings apply to every machine that uses this configuration, and were chosen for the maintainer's computer. Know that they are there before relying on the result:
 
 - Steam, Lunar Client, LibreOffice and Firefox are installed for everyone, and network port 25565 (used by Minecraft servers) is open.
 - Every account is added to the `docker` group. In practice this gives every account full administrator power over the machine, even one created as a non-administrator.

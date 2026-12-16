@@ -7,6 +7,7 @@ The maintainer uses this setup day to day, but it has not yet been installed on 
 ## Where to start
 
 - **Setting up a machine, or adding an account:** [install](docs/user/install.md) or [add an account](docs/user/add-account.md).
+- **Administering a machine installed from this repository:** never edit the files that came with it, or every update you fetch will conflict with your edits. Put your settings in your accounts' own flakes, and fetch updates with `git -C /etc/nixos pull --ff-only`: [keep receiving upstream updates](docs/dev/maintenance.md#keep-receiving-upstream-updates).
 - **Using your own account day to day:** [docs/user](docs/user/README.md) — first login, GNOME or Hyprland, adding software, shortcuts, updating.
 - **What this configuration installs**, feature by feature and module by module: [what is installed](docs/user/installed.md).
 - **Common tasks on an account that is already installed:**
