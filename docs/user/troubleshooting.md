@@ -30,11 +30,14 @@ When memory runs out, the whole machine can stop responding: no mouse, no keyboa
 
 If the machine freezes anyway, use the emergency keys before holding the power button. Hold `Alt` and the `SysRq` key (usually `Print Screen`; on some laptops together with `Fn`), and while holding them, type one letter at a time. These letters are in the same place on AZERTY and QWERTY keyboards.
 
-- **`F`** stops the program the kernel judges the biggest, usually the one using the most memory, without letting it save. Try it first: if the machine comes back, you lose only that program.
-- **`R`, `E`, `I`, `S`, `U`, `B`**, slowly, waiting a few seconds after each letter (longer after `E`, `I` and `S`), restart the machine cleanly: `R` takes the keyboard back, `E` asks every program to quit, `I` forces those still running to stop (unsaved work is lost), `S` writes what is pending to the disk, `U` makes the disks read-only, `B` restarts.
-- **Never type `K`**: it immediately closes your whole session, with everything open in it.
+1. **`F`** first. It stops the program the kernel judges the biggest, usually the one using the most memory, without letting it save. Wait several seconds: if the machine comes back, you lose only that program.
+2. If nothing comes back, **`S`, then `U`, then `B`**, slowly, waiting a few seconds after each letter, longer after `S`: `S` writes what is pending to the disk, `U` makes the disks read-only, `B` restarts. Skip `E` and `I`: they also stop `keyd`, the program that remaps the keyboard and that the keys go through on these machines, and while it restarts the next letters may be lost; `S`, `U`, `B` are enough to restart safely.
 
-These keys go through `keyd`, the program that remaps the keyboard on this machine. If `keyd` itself is stuck for lack of memory, the keys may do nothing; only then hold the power button.
+**Never type `K`**: it immediately closes your whole session, with everything open in it.
+
+Elsewhere you may read the full sequence `R`, `E`, `I`, `S`, `U`, `B`, which also asks every program to quit (`E`) then forces them to stop (`I`) before the restart. It is meant for machines where the keyboard does not go through such a program; here, the reason above applies.
+
+Because these keys go through `keyd`, they may also do nothing at all if `keyd` itself is stuck for lack of memory; only then hold the power button.
 
 ### Flakes and Git
 
