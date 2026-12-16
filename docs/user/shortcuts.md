@@ -1,6 +1,6 @@
 # Shortcuts
 
-*Before: [GNOME or Hyprland](desktop.md). Most of this page is about Hyprland; the GNOME part is at [the GNOME side](#the-gnome-side). Changing your own shortcuts needs no `sudo`; changing them for everyone means editing files in `/etc/nixos`, which is the administrator's job, and reaches your account once committed, fetched and applied ([pick up a change made in `/etc/nixos`](updating.md#apply-a-change-made-in-this-repository)).*
+*Before: [change your own environment](customize.md). Most of this page is about Hyprland; the GNOME part is at [the GNOME side](#the-gnome-side). Changing your own shortcuts needs no `sudo`; changing them for everyone means editing files in `/etc/nixos`, which is the administrator's job, and reaches your account once committed, fetched and applied ([pick up a change made in `/etc/nixos`](updating.md#apply-a-change-made-in-this-repository)).*
 
 Under Hyprland, the shortcuts you start with are Serpantinum's own. On top of them, three places can change shortcuts. Pick the one that matches who should get the change:
 

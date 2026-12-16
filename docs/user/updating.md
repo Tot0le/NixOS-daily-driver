@@ -1,6 +1,6 @@
 # Updating
 
-*Before: [change your own environment](customize.md). Everything here only affects your own account and needs no `sudo`.*
+*Before: [shortcuts](shortcuts.md). Everything here only affects your own account and needs no `sudo`.*
 
 Your account does not pick up changes by itself: it keeps exactly the versions it was last set up with until you ask for newer ones. That is deliberate, so nothing changes under your feet. Updating is always two steps, fetching the newer version and then applying it, and you can check that it builds in between without changing anything. Why it works this way: [how this works](../dev/concepts.md#version-pinning).
 
