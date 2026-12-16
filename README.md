@@ -8,6 +8,7 @@ The maintainer uses this setup day to day, but it has not yet been installed on 
 
 - **Setting up a machine, or adding an account:** [install](docs/user/install.md) or [add an account](docs/user/add-account.md).
 - **Using your own account day to day:** [docs/user](docs/user/README.md) — first login, GNOME or Hyprland, adding software, shortcuts, updating.
+- **What this configuration installs**, feature by feature and module by module: [what is installed](docs/user/installed.md).
 - **Common tasks on an account that is already installed:**
   - [add software for yourself](docs/user/add-software.md#a-package-from-nixpkgs);
   - [add an alias for yourself](docs/user/customize.md#add-an-alias-for-yourself);
