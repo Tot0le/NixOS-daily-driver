@@ -155,6 +155,11 @@ On the maintainer's laptop (`hosts/nixos-victus`), 11 December 2026, activating 
 - `syncthing.service` was active, running under the account `anatole`, with its configuration in `/home/anatole/.config/syncthing`.
 - `ss -ltnp` showed port 8384 listening on `127.0.0.1` only.
 
+On the maintainer's laptop (`hosts/nixos-victus`), 16 December 2026, a conflict between an account's own file and a feature:
+
+- As reported by the maintainer: the account's own flake set `programs.zsh.shellAliases.gittree` to `git ls-files | tree --fromfile`; after `nix flake update etc-nixos` brought `a53d9fc`, where `zsh-shell.nix` sets the same alias with a final `.`, `home-manager build` stopped with ``The option `programs.zsh.shellAliases.gittree' has conflicting definition values``. Nothing was activated; removing the personal definition fixed it.
+- Reproduced on a copy of that flake in a scratch folder, by evaluating the alias: a personal definition with a different value gave the error quoted in [change your own environment](../user/customize.md#one-setting-one-place); with the same value, no error; with `lib.mkForce`, no error and the personal value won.
+
 ## Not verified
 
 - The `chown` of `/etc/nixos` that `install.sh` runs before its build (10 December 2026): that root's `nixos-rebuild boot` still works on a repository it no longer owns is expected from the maintainer's own machine, whose repository belongs to the maintainer's account, and was not run in an installation.

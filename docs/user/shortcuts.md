@@ -1,13 +1,13 @@
 # Shortcuts
 
-*Before: [GNOME or Hyprland](desktop.md). Most of this page is about Hyprland; the GNOME part is at [the GNOME side](#the-gnome-side). Changing your own shortcuts needs no `sudo`; changing them for everyone means editing files in `/etc/nixos`, which is the administrator's job.*
+*Before: [GNOME or Hyprland](desktop.md). Most of this page is about Hyprland; the GNOME part is at [the GNOME side](#the-gnome-side). Changing your own shortcuts needs no `sudo`; changing them for everyone means editing files in `/etc/nixos`, which is the administrator's job, and reaches your account once committed, fetched and applied ([pick up a change made in `/etc/nixos`](updating.md#apply-a-change-made-in-this-repository)).*
 
 Under Hyprland, the shortcuts you start with are Serpantinum's own. On top of them, three places can change shortcuts. Pick the one that matches who should get the change:
 
 | You want to | Edit | Applies to | Then |
 | --- | --- | --- | --- |
 | Move or disable a Serpantinum shortcut | `conf/hyprland-shortcuts.nix` | every user whose flake lists `hyprland-custom.nix` | apply the change ([updating](updating.md#apply-a-change-made-in-this-repository)), then `hyprctl reload` |
-| Change an application shortcut that GNOME shows too | `conf/shortcuts.list.nix` | every account that has the feature bringing it, under GNOME and Hyprland | apply the change, then `hyprctl reload` |
+| Change an application shortcut that GNOME shows too | `conf/shortcuts.list.nix` | every account that has the feature bringing it, under GNOME and Hyprland | apply the change ([updating](updating.md#apply-a-change-made-in-this-repository)), then `hyprctl reload` |
 | Add, move or disable a shortcut for one user only | `~/.config/hypr/local.lua` | that user | `hyprctl reload` |
 
 In that table, "every user whose flake lists `hyprland-custom.nix`" means every account created with the `all-Feature` layout that kept that line, plus any account that added it ([GNOME or Hyprland](desktop.md)). For a change that only concerns you, go straight to [personal shortcuts](#personal-shortcuts-locallua).
@@ -41,7 +41,7 @@ This list is not updated by itself when Serpantinum is. A shortcut that a new ve
 
 GNOME reads each entry when you log in; under Hyprland, an entry replaces any Serpantinum shortcut on the same key. Two kinds of entry only work under GNOME: the volume and media keys, which keep Serpantinum's own behaviour under Hyprland, and the `fans` group. How an entry is turned into a Hyprland shortcut: [how this works](../dev/concepts.md#the-desktop-shell).
 
-An account only gets the entries its features bring: the `commonApps` group and two fan keys for everyone, the terminal shortcut with kitty, the prompt switch with zsh, the colour picker with its own feature, the other fan keys with `fan-shortcuts`. So a shortcut disappears with the feature whose command it calls. A **new** entry in the catalog reaches no account until a feature in `/etc/nixos/users/features/` adds it, which is a change for the administrator ([how the catalog is read](../dev/reference/conf/shortcuts.list.nix.md)); the exception is a new entry in `commonApps`, which every account gets.
+An account only gets the entries its features bring: the `commonApps` group and two fan keys for everyone, the terminal shortcut with kitty, the prompt switch with zsh, the colour picker with its own feature, the other fan keys with `fan-shortcuts`. So a shortcut disappears with the feature whose command it calls. A **new** entry in the catalog reaches no account until a feature in `/etc/nixos/users/features/` adds it, which is a change for the administrator ([how the catalog is read](../dev/reference/conf/shortcuts.list.nix.md)) and reaches your account as in [pick up a change made in `/etc/nixos`](updating.md#apply-a-change-made-in-this-repository); the exception is a new entry in `commonApps`, which every account gets.
 
 ## Personal shortcuts: `local.lua`
 

@@ -1,28 +1,35 @@
 # Updating
 
-*Before: [add software](add-software.md). Everything here only affects your own account and needs no `sudo`.*
+*Before: [change your own environment](customize.md). Everything here only affects your own account and needs no `sudo`.*
 
 Your account does not pick up changes by itself: it keeps exactly the versions it was last set up with until you ask for newer ones. That is deliberate, so nothing changes under your feet. Updating is always two steps, fetching the newer version and then applying it, and you can check that it builds in between without changing anything. Why it works this way: [how this works](../dev/concepts.md#version-pinning).
 
 ## Apply a change made in this repository
 
-When the administrator changes the shared configuration in `/etc/nixos`, for example a feature or the shortcut list, and commits the change, your account sees nothing until you run:
+When the administrator changes the shared configuration in `/etc/nixos`, for example a feature or the shortcut list, your account does not see it at once. It arrives in three steps:
 
-```bash
-cd ~/.config/home-manager
-nix flake update etc-nixos
-home-manager switch --flake . -b bak
-```
+1. the administrator **commits** the change in `/etc/nixos` (with Git); what is not committed yet cannot be fetched at all;
+2. you **fetch** it, from your own configuration folder:
 
-The first line moves to your own configuration folder; the commands only work from there. The second fetches the last commit of `/etc/nixos` (`etc-nixos` is the name your configuration gives to that repository) without updating anything else; what the administrator has not committed yet is not fetched. The third applies it. If you run the second one from `/etc/nixos` by mistake, it only prints `warning: 'etc-nixos' does not match any input of this flake` and changes nothing. The `-b bak` at the end keeps any file it would overwrite under the same name with `.bak` added, instead of stopping.
+   ```bash
+   cd ~/.config/home-manager
+   nix flake update etc-nixos
+   ```
+
+   This fetches the last commit of `/etc/nixos` (`etc-nixos` is the name your configuration gives to that repository) without updating anything else. The commands only work from your configuration folder: run from `/etc/nixos` by mistake, the second one only prints `warning: 'etc-nixos' does not match any input of this flake` and changes nothing;
+3. you **apply** it, as after any change to your own file: build, compare, switch, as described in [apply a change](customize.md#apply-a-change). In short, `home-manager switch --flake . -b bak` from the same folder.
+
+Why it takes a command: next to your `flake.nix`, the file `flake.lock` records the exact commit of `/etc/nixos` your account was built from, and your account keeps using that commit until `nix flake update etc-nixos` replaces it with the latest one.
 
 Nothing breaks if you wait: your account keeps building the commit it last fetched, whatever the administrator commits or changes in `/etc/nixos` meanwhile. If your `flake.nix` still has an input named `daily-driver`, move it to the current format first ([below](#move-an-older-flake-to-the-current-format)).
 
 If the change concerns Hyprland, run `hyprctl reload` afterwards so that the running session reads it.
 
+If the build stops with ``has conflicting definition values`` after the update, your own file sets something the shared configuration now sets too: [one setting, one place](customize.md#one-setting-one-place).
+
 ## Check a change without applying it
 
-To make sure a change builds before applying it, replace the last command with these two. The first builds everything but changes nothing on your account; the second deletes the `result` link it leaves in the folder:
+To make sure a change builds before applying it, run these two instead of `home-manager switch`, from `~/.config/home-manager`. The first builds everything but changes nothing on your account; the second deletes the `result` link it leaves in the folder. To also see what would change, see [apply a change](customize.md#apply-a-change).
 
 ```bash
 home-manager build --flake .
