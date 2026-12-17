@@ -1,33 +1,36 @@
 # `templates/minecraft-server-start.sh`
 
-*Back to the [reference index](../README.md). Written from reading `templates/minecraft-server-start.sh` and `scripts/setup_minecraft_server.sh`.*
+*Back to the [reference index](../README.md). Written from reading `templates/minecraft-server-start.sh` and [`scripts/setup_minecraft_server.py`](../scripts/setup_minecraft_server.py.md). For users: [run a Minecraft server](../../../user/minecraft-server.md).*
 
 ## What it is for
 
-The launcher of a Minecraft server folder. Its header says it starts the server in a `tmux` session named `mc`, with a first window `minecraft` (the server console) and a second window `playit` (the Playit tunnel), and lists the keys to switch windows, detach and reattach.
+The launcher of a Minecraft server folder: it runs the server in a `tmux` session with a restart loop, an optional Playit window, and one window per executable file of `start.d/`.
 
 ## Why it exists
 
-The file does not state a reason beyond that header.
+A server should keep running when its terminal closes, restart after a crash, and keep its helpers (a tunnel, a bot) next to it. The session name and the marker files (`.server_running`, `.sleep_stop`, `.auto_restart`) are the interface that scripts kept outside this repository, such as a bot or a `sleep_mode.sh`, already rely on, so they are kept as they were.
 
 ## What it reads and what it produces
 
-It runs in two modes, chosen by whether it is already inside the `mc` session.
+It runs in two modes, chosen by its first argument.
 
-- **Outside the session:** it kills any leftover `mc` session, creates a detached one with the window `minecraft` (running this same script, with `TMUX_SESSION_NAME=mc`), adds the window `playit` running `playit --socket-path /tmp/playit.sock`, selects window 0 and attaches.
-- **Inside the session:** a loop. It creates the marker `.server_running`, runs `./run.sh nogui` from the script's folder under `systemd-inhibit` (`idle:sleep:handle-lid-switch`), removes the marker, then: if `.sleep_stop` exists, removes it and stops; if `.auto_restart` exists, removes it and restarts at once; otherwise asks `Restart the server? (Y/n)` with a 10-second timeout and restarts unless the answer is `n` or `N`. When the loop ends it kills the `mc` session.
-
-A trap on `EXIT`, `SIGINT` and `SIGTERM` removes `.server_running`.
+- **Outside the session** (no argument). The session is `$MC_SESSION`, `mc` by default, and must match `[A-Za-z0-9_-]+`: tmux turns `.` and `:` into `_`, after which the name no longer finds the session. `tmux` is not installed system-wide: when it is not on `PATH`, the script asks `shell.nix` for its path (`nix-shell --run 'command -v tmux'`) and runs that binary from its own environment. It does not run itself inside `nix-shell`: a tmux server started there keeps nix-shell's `TMPDIR`, which is deleted when that nix-shell exits, and every `nix-shell` started in the session then fails (seen on 17 December 2026). It needs `shell.nix` and `run.sh`. If the session exists (`tmux has-session -t "=<name>"`, exact name), it attaches to it and starts nothing, unless the session was created in another folder (`#{session_path}`, read with `list-sessions`): it then stops and suggests `MC_SESSION`. The folder is taken with `pwd -P`, so that a path through a symbolic link still matches the session's. Otherwise it stops unless `eula.txt` has a line `eula=true` (any case, Windows line ends allowed) (the server would exit at once and the loop restart it every 10 seconds), builds `shell.nix`'s `inputDerivation` with `nix-build --out-link .nix-gc-root`, then creates the session with `-e TMPDIR=<this environment's, or /tmp>` (a tmux server already running may hold the `TMPDIR` of a nix-shell long gone, which would make every `nix-shell` in the session fail); it stops if that fails. The session's first window, `minecraft`, runs `start.sh --server-loop <session> <path of tmux>`. The script then adds a window `playit` (`nix-shell shell.nix --run 'playit --socket-path $XDG_RUNTIME_DIR/playit-<session>.sock'`, `/tmp` when that variable is unset) unless `PLAYIT=0`, then one window per file of `start.d/` that is a regular executable file and does not end in `~`, named after it and started in the server folder. The `playit` and `start.d/` windows run their program through a small `bash -c` wrapper (`held`) that, once the program ends, prints its exit status and waits for Enter, so an error stays readable. `remain-on-exit`, set after the window was created, left only `Pane is dead (status 3)` for a script that failed at once (seen on 17 December 2026). It selects `minecraft` and attaches (`switch-client` when already inside tmux).
+- **`--server-loop`** (inside the session). A loop: it creates `.server_running`, runs `nix-shell shell.nix --run './run.sh nogui'` under `systemd-inhibit --what=idle:sleep:handle-lid-switch` when that command exists, removes the marker, then: if `.sleep_stop` exists, removes it and stops; if `.auto_restart` exists, removes it and restarts at once; otherwise, if the server ran 30 seconds or more, asks `Restart the server? (Y/n)` with a 10-second timeout and restarts unless the answer is `n` or `N`; if it ran less, asks `Restart it? (y/N)` with no timeout and restarts only on `y` or `Y`, so that a server failing at once (a port in use, a wrong option) is not restarted every 10 seconds. When the loop ends it kills the session, which ends the other windows too. Its `EXIT` trap removes `.server_running`; `INT` has an empty handler, so `Ctrl+C` reaches Java and the loop goes on to the question once Java has exited. Minecraft 26.4 then exits with code 130 and writes `level.dat`, but logs none of the `Stopping server` and `Saving worlds` lines that `stop` logs; `stop` is the way the user page gives.
 
 ## Who depends on it
 
-[`scripts/setup_minecraft_server.sh`](../scripts/setup_minecraft_server.sh.md) copies it to `./start.sh` and makes it executable, only when `shell.nix` does not already exist and `start.sh` does not exist. [`minecraft-server-kit.nix`](minecraft-server-kit.nix.md) provides `tmux` and `playit` and mentions `start.sh`.
+[`scripts/setup_minecraft_server.py`](../scripts/setup_minecraft_server.py.md) copies it to `start.sh`, mode `0755`, and never replaces an existing one. It runs `run.sh` and the programs of [`minecraft-server-kit.nix`](minecraft-server-kit.nix.md).
 
 ## How to change it safely
 
-The comments say `.sleep_stop` is written by `sleep_mode.sh` and `.auto_restart` by the Discord bot (`!restart`). A copy already in a server folder is not updated by a change here.
+- Keep the session name `mc` by default and the three marker files: scripts outside this repository use them.
+- Keep the `=` before session names in `tmux -t`: without it, `mc` also matches a session called `mctest`.
+- A copy already in a server folder is not updated by a change here.
 
 ## Known traps
 
-- It needs `./run.sh` in the server folder; the repository does not provide one.
-- The file mentions `sleep_mode.sh` and a Discord bot, and neither is in the repository ([status](../../status.md#known-gaps)).
+- Tools that type into the console with `tmux send-keys -t mc` reach the *active* window: the script selects `minecraft` before attaching, but a user who stays on another window redirects them. Naming the window (`-t mc:minecraft`) avoids it.
+- A window named after a file keeps its dot (`bot.sh`), and tmux reads `mc:bot.sh` as window `bot`, pane `sh` (`can't find pane: sh`, seen on 17 December 2026): target such a window by its number.
+- The Playit socket is per session and per account; the former kit used `/tmp/playit.sock`, shared by every account ([status](../../status.md#not-verified)).
+- `.nix-gc-root` is there because `nix-shell` registers no garbage-collector root. Files that running processes use are protected anyway (they appear as `{censored}` runtime roots in `nix-store --gc --print-roots`), but the rest of `shell.nix`'s environment would go with the weekly `nix.gc`, and the next start would download it again, or fail offline.
+- All servers created by the script use ports 25565 and 25575; a second server running at the same time needs other ports in its `server.properties`.

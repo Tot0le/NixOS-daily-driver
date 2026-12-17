@@ -73,7 +73,7 @@ Pages land in batches; unchecked items below don't exist yet.
 - [x] `set_opacity.sh` → [`scripts/set_opacity.sh.md`](scripts/set_opacity.sh.md)
 - [x] `setup_db.sh` → [`scripts/setup_db.sh.md`](scripts/setup_db.sh.md)
 - [x] `setup_java.sh` → [`scripts/setup_java.sh.md`](scripts/setup_java.sh.md)
-- [x] `setup_minecraft_server.sh` → [`scripts/setup_minecraft_server.sh.md`](scripts/setup_minecraft_server.sh.md)
+- [x] `setup_minecraft_server.py` → [`scripts/setup_minecraft_server.py.md`](scripts/setup_minecraft_server.py.md)
 - [x] `setup_php.sh` → [`scripts/setup_php.sh.md`](scripts/setup_php.sh.md)
 - [x] `switch_theme.sh` → [`scripts/switch_theme.sh.md`](scripts/switch_theme.sh.md)
 - [x] `toggle_prompt.sh` → [`scripts/toggle_prompt.sh.md`](scripts/toggle_prompt.sh.md)

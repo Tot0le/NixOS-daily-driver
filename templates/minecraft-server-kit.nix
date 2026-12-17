@@ -1,13 +1,21 @@
-# templates/minecraft-server-kit.nix
+# shell.nix of a Minecraft server folder, copied unchanged by
+# setup-minecraft-server (scripts/setup_minecraft_server.py).
+#
+# The JDK is not written here: it comes from minecraft-kit.json, next to this
+# file, so changing it means changing one number there instead of editing Nix.
+# A bot or other extra brings its own environment (see start.d/ in
+# docs/user/minecraft-server.md), so this shell stays the same for every server.
 { pkgs ? import <nixpkgs> {} }:
 
 let
-  # Default JDK — overwritten automatically by `setup-minecraft-server` (see
-  # scripts/setup_minecraft_server.sh). JDK 21 covers most current loaders:
-  # NeoForge 1.21.x, recent Fabric, Paper 1.20.5+.
-  targetJava = pkgs.jdk21;
+  kit = builtins.fromJSON (builtins.readFile ./minecraft-kit.json);
+  jdkName = "jdk${toString kit.java}";
+  targetJava =
+    if builtins.hasAttr jdkName pkgs then pkgs.${jdkName}
+    else throw "minecraft-kit.json asks for Java ${toString kit.java}, but this nixpkgs has no pkgs.${jdkName}";
 
-  # Custom derivation to fetch Playit directly since it's not in Nixpkgs yet
+  # Not packaged in nixpkgs (checked 17 December 2026), so fetched from the
+  # project's GitHub releases with a fixed hash.
   playit = pkgs.stdenv.mkDerivation rec {
     pname = "playit";
     version = "1.0.10";
@@ -22,21 +30,12 @@ let
       chmod +x $out/bin/playit
     '';
   };
-
-  customPython = pkgs.python3.withPackages (ps: with ps; [ discordpy ]);
 in
 pkgs.mkShell {
-  buildInputs = [ targetJava playit pkgs.tmux customPython ];
+  packages = [ targetJava playit pkgs.tmux pkgs.mcrcon ];
 
   shellHook = ''
-    echo "--- Minecraft Server Shell (${targetJava.pname}) ---"
-
     export JAVA_HOME="${targetJava.home}"
-
-    echo "Info:"
-    echo "  - Java: $(java -version 2>&1 | head -n 1)"
-    echo ""
-    echo "This shell provides Java, tmux, playit, and Python+discord.py."
-    echo "See your launch script (start.sh) to run the server."
+    echo ${pkgs.lib.escapeShellArg "--- Minecraft server shell: ${kit.loader or "unknown"} ${kit.minecraft or ""}, ${targetJava.name}, nixpkgs ${pkgs.lib.version} ---"}
   '';
 }

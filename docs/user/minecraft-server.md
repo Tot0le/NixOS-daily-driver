@@ -1,0 +1,129 @@
+# Run a Minecraft server
+
+*Before: [what is installed](installed.md). How to create a Minecraft server folder with `setup-minecraft-server`, start it, stop it, and add your own programs next to it. The technical details are on the [reference page](../dev/reference/scripts/setup_minecraft_server.py.md).*
+
+You need the `setup-minecraft-server` feature in your own `~/.config/home-manager/flake.nix` (`grep minecraft ~/.config/home-manager/flake.nix` shows whether it is there; [add software](add-software.md#remove-or-add-a-feature-or-an-application) explains how to add it).
+
+## Create a server
+
+Make an empty folder, go into it, and run the command:
+
+```bash
+mkdir -p ~/servers/my-server
+cd ~/servers/my-server
+setup-minecraft-server
+```
+
+It asks, in this order:
+
+1. **The server type**: Vanilla (Mojang's own server), Paper (faster, runs plugins), Fabric, Forge or NeoForge (run mods).
+2. **The Minecraft version.** Only the versions that this server type supports are listed. Press Enter for the newest one that has a stable release (with `--unstable`, snapshots and test versions are listed too, and Enter takes the newest of all, except for Paper, where it still takes the newest one with a stable build).
+3. **The version of the server type** (for example the Paper build or the NeoForge version). Press Enter for the newest stable one.
+4. **The memory** the server may use at most (`-Xmx`). The default is a quarter of the machine's memory, at least 1G and at most 4G. A server and a game client on the same machine share its memory: do not give the server more than you can spare ([the machine freezes](troubleshooting.md#the-machine-freezes)).
+5. **The Minecraft EULA** ([read it](https://aka.ms/MinecraftEULA)). The server only starts once you accept it. If you say no, the folder is still created, `./start.sh` refuses to start, and you can accept later by writing `eula=true` in `eula.txt`.
+
+You can also give the answers on the command line, which skips those questions:
+
+```bash
+setup-minecraft-server --loader neoforge --mc 1.21.1 --xmx 6G
+```
+
+`setup-minecraft-server --help` lists every option.
+
+The command downloads from the official sites, and checks each file it downloads itself against the checksum that site publishes; if one does not match, it stops and deletes it. The Fabric, Forge and NeoForge installers then download their own libraries; this command does not check those. It picks the right Java version by itself, from what Mojang says each Minecraft version needs.
+
+### What the folder contains afterwards
+
+| File | What it is |
+|---|---|
+| `start.sh` | Starts the server. This is the file you run. |
+| `run.sh` | Starts Java with the server. `start.sh` runs it for you. |
+| `shell.nix` | Gives `start.sh` the right Java, `tmux`, Playit and `mcrcon`. Same file for every server. |
+| `minecraft-kit.json` | What was installed: server type, versions, and the Java version (`"java": 21`). Change that number to use another Java. Going down to 8 also needs a new `run.sh`, since Java 8 cannot read `@user_jvm_args.txt`. |
+| `user_jvm_args.txt` | Java options. `-Xmx4G` is the memory limit; change it here. |
+| `server.properties` | The server settings (port, game mode, ...). The server adds the missing ones the first time it starts. |
+| `eula.txt` | Whether you accepted the EULA. |
+| `start.d/` | Programs that start with the server ([below](#add-a-program-that-starts-with-the-server)). Empty at first. |
+| `.nix-gc-root` | Created by `start.sh`: a link that keeps the Java, `tmux`, Playit and `mcrcon` of this server through the weekly cleanup of the Nix store, so a start does not have to download them again. |
+
+### If the folder already holds a server
+
+The command never touches an existing server: it installs only into an empty folder, or one holding nothing but a `start.d/` folder and copies of this version's `shell.nix` and `start.sh`. As soon as there is anything else (a world, a `server.properties`, a `run.sh`...), it installs nothing. A `shell.nix` or `start.sh` from an older version of this command also stops it: move them away first. It only offers to add the kit files that are missing (`shell.nix`, `start.sh`, `start.d/`), and never replaces one that is there. Without a `minecraft-kit.json`, give the Java version yourself:
+
+```bash
+setup-minecraft-server --repair --java 21
+```
+
+## Start the server
+
+```bash
+./start.sh
+```
+
+The server runs inside `tmux`, a program that keeps it running even when you close the terminal. You see the server console, where you can type server commands (`list`, `op <name>`, `stop`...). The session is called `mc`. Inside it, each program has its own tab, called a *window*:
+
+- **Ctrl+B then D** leaves the console without stopping the server (*detach*).
+- **`./start.sh`** again brings you back to it. If the server is already running, it is not started a second time.
+- **Ctrl+B then a number**, or **Ctrl+B then N / P**, switches between windows: `minecraft` (the first one), `playit`, and one per program of `start.d/`.
+
+A session belongs to one server folder: if `mc` is already used by the server of another folder, `./start.sh` says so and starts nothing. To run two servers at once, the second one needs its own ports: in its `server.properties`, change `server-port` (for example to 25566) and `rcon.port` (for example to 25576, and the same number after `-P` in the `mcrcon` command below), then give its session another name, made of letters, digits, `_` and `-` only: `MC_SESSION=other ./start.sh`. Players on the local network can only reach the second server if its port is opened too, which only the administrator can do.
+
+## Stop the server
+
+Type `stop` in the server console (rather than pressing Ctrl+C, which stops the server without showing what it saves). The server saves the world and stops; `start.sh` then asks whether to restart it, and restarts by itself after 10 seconds unless you answer `n`. If the server stopped less than 30 seconds after starting, something is wrong (a port already in use, a wrong setting...): `start.sh` then waits for your answer, without restarting by itself, and stops unless you answer `y`. Answering `n` closes the whole session, including the programs of `start.d/` and Playit.
+
+Without opening the console, the same `stop` can be sent over RCON, the remote-console protocol the server listens to on port 25575:
+
+```bash
+MCRCON_PASS="$(sed -n 's/^rcon\.password=//p' server.properties)" nix-shell --run 'mcrcon -H 127.0.0.1 -P 25575 stop'
+```
+
+`start.sh` then asks whether to restart, as above.
+
+The RCON password is in `server.properties`, generated when the folder was created. **Never open port 25575**: neither in the firewall, nor in Playit. Whoever reaches it with the password controls the server. Only port 25565, the game port, is meant for players.
+
+## Play with friends
+
+- **On the same network**: port 25565 is open on this machine, so friends connect to its address.
+- **From elsewhere**: the `playit` window runs [Playit](https://playit.gg) (this window has not been tried with this kit yet: [status](../dev/status.md#not-verified)), which makes the server reachable from the internet without opening anything on your router. Linking it to your Playit account and creating the tunnel are explained in [Playit's documentation](https://playit.gg/support/); the tunnel goes to port 25565, and nothing ever goes to 25575. If you do not use Playit, start with `PLAYIT=0 ./start.sh`.
+
+## Add a program that starts with the server
+
+The `start.d/` folder is for programs that should run next to the server, a Discord bot for example. It works like this:
+
+- Put a script in `start.d/` and make it executable (`chmod +x start.d/bot.sh`).
+- Each time `./start.sh` opens the session, every executable script of `start.d/` gets its own window, named after the file, and starts in the server folder.
+- It keeps running when the server restarts, and stops when the session closes.
+- To disable it without deleting it, make it non-executable: `chmod -x start.d/bot.sh`.
+- When it stops, its window stays open with the message `exited with status N` under its last output, so an error can be read; press Enter to close the window.
+
+A program that needs something the kit does not give, such as Python with `discord.py`, asks for it in its own first lines. This launcher, saved as `start.d/bot.sh`, starts a bot kept in `bot/bot.py`:
+
+```bash
+#!/usr/bin/env nix-shell
+#!nix-shell -i bash -p "python3.withPackages (ps: [ ps.discordpy ])"
+exec python3 ./bot/bot.py
+```
+
+The first time, Nix downloads Python and `discord.py` into the local Nix store; the weekly cleanup of that store may remove them, and the next start then downloads them again. That way, servers without a bot get no Python at all.
+
+A bot can ask `start.sh` to restart the server right away by creating the file `.auto_restart` and then stopping the server. While the server runs, the file `.server_running` exists.
+
+### `sleep_mode.sh` and other scripts you run yourself
+
+A script that you start by hand when you need it, like a `sleep_mode.sh` that stops an empty server, stays in the server folder itself, not in `start.d/`: `start.sh` never starts it. Such a script can ask `start.sh` not to restart the server by creating `.sleep_stop` before stopping it. If it types commands into the console with `tmux send-keys`, it should name the window, `-t mc:minecraft`, and not only the session, `-t mc`: otherwise the keys go to whichever window is open.
+
+## Back up the world
+
+Stop the server, then copy its folder (or at least `world/`) elsewhere. A copy made while the server runs can be incomplete.
+
+## Official documentation
+
+| Server type | Documentation |
+|---|---|
+| Vanilla | [Minecraft server on the Minecraft wiki](https://minecraft.wiki/w/Server), [EULA](https://aka.ms/MinecraftEULA) |
+| Paper | <https://docs.papermc.io/paper/> |
+| Fabric | <https://docs.fabricmc.net/> |
+| Forge | <https://docs.minecraftforge.net/> |
+| NeoForge | <https://docs.neoforged.net/> |
+| Playit | <https://playit.gg/support/> |
