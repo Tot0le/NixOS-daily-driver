@@ -24,7 +24,8 @@ One file per concern is what lets an account drop a feature: Nix cannot un-impor
 | `curseforge.nix` | CurseForge as an AppImage. No layout lists it. |
 | `pick-color.nix` | `pick_color.sh` and the `picker` shortcut ([page](../../scripts/pick_color.sh.md)). |
 | `git-token.nix` | `copyGitToken` ([page](../../scripts/copy_git_token.sh.md)). |
-| `setup-db.nix`, `setup-php.nix`, `setup-java.nix`, `setup-minecraft-server.nix` | One `setup-*` command each ([`scripts/setup_db.sh`](../../scripts/setup_db.sh.md) and its neighbours). |
+| `setup-db.nix`, `setup-php.nix`, `setup-java.nix` | One `setup-*` command each ([`scripts/setup_db.sh`](../../scripts/setup_db.sh.md) and its neighbours). |
+| `setup-minecraft-server.nix` | The command `setup-minecraft-server`: a `writeShellApplication` that runs [`scripts/setup_minecraft_server.py`](../../scripts/setup_minecraft_server.py.md) with nixpkgs' `python3 -I`, `cacert`'s certificates, and the two Minecraft templates as store paths. |
 | `fan-shortcuts.nix` | The six `fans` shortcuts `base.nix` leaves out. |
 
 ## Who depends on it

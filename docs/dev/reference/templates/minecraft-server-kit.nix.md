@@ -1,28 +1,28 @@
 # `templates/minecraft-server-kit.nix`
 
-*Back to the [reference index](../README.md). Written from reading `templates/minecraft-server-kit.nix`, `scripts/setup_minecraft_server.sh` and `users/features/setup-minecraft-server.nix`.*
+*Back to the [reference index](../README.md). Written from reading `templates/minecraft-server-kit.nix`, [`scripts/setup_minecraft_server.py`](../scripts/setup_minecraft_server.py.md) and `users/features/setup-minecraft-server.nix`.*
 
 ## What it is for
 
-A `shell.nix` for a Minecraft server folder: Java, `tmux`, a `playit` binary and a Python with `discordpy`.
+The `shell.nix` of a Minecraft server folder: the JDK the server needs, `tmux`, `playit` and `mcrcon`.
 
 ## Why it exists
 
-The file does not state a reason beyond its comments: "Default JDK — overwritten automatically by `setup-minecraft-server`", and a note that Playit is fetched directly "since it's not in Nixpkgs yet".
+`start.sh`, `run.sh` and the installers need a given Java, and `tmux` is not installed system-wide. The file is copied unchanged into every server folder: what differs between servers, the JDK, is read from `minecraft-kit.json` next to it, so it is never edited with `sed`. Playit is fetched from GitHub because nixpkgs does not package it (checked 17 December 2026).
 
 ## What it reads and what it produces
 
-It takes `pkgs`. `targetJava` is `pkgs.jdk21`. `playit` is a derivation, version 1.0.10, whose source is a file downloaded from the GitHub releases of the Playit agent (`playit-linux-amd64`), copied to `$out/bin/playit` and made executable. `customPython` is `python3` with `discordpy`. The shell (`mkShell`) has `targetJava`, `playit`, `tmux` and `customPython`; on entering it exports `JAVA_HOME`, prints the first line of `java -version` and a short message that points to `start.sh`.
+It takes `pkgs`, by default `import <nixpkgs> {}`; on the maintainer's desktop `<nixpkgs>` is the nixpkgs of the running system, checked on 17 December 2026 by comparing `nix-instantiate --find-file nixpkgs` with the system flake's locked input. It reads `./minecraft-kit.json` and takes `pkgs.jdk<java>`, failing with a message when nixpkgs has no such attribute. `playit` is a derivation, version 1.0.10, whose source is `playit-linux-amd64` from the agent's GitHub releases, with a fixed hash. The shell (`mkShell`) has the JDK, `playit`, `tmux` and `mcrcon`; on entering it exports `JAVA_HOME` and prints one line: loader, Minecraft version, JDK and nixpkgs version.
 
 ## Who depends on it
 
-[`scripts/setup_minecraft_server.sh`](../scripts/setup_minecraft_server.sh.md) copies it to `./shell.nix` and rewrites `targetJava = pkgs.jdk<number>` with `sed`, both only when `shell.nix` does not already exist. The command is `setup-minecraft-server`. [`templates/minecraft-server-start.sh`](minecraft-server-start.sh.md) is the launcher that goes with it.
+[`scripts/setup_minecraft_server.py`](../scripts/setup_minecraft_server.py.md) copies it to `shell.nix` and runs the installers inside it. [`templates/minecraft-server-start.sh`](minecraft-server-start.sh.md) runs `run.sh`, Playit and itself (when `tmux` is missing) inside it.
 
 ## How to change it safely
 
-Keep the line `targetJava = pkgs.jdk...` in its current shape, since the script's `sed` pattern is `targetJava = pkgs\.jdk[0-9]*`. The Playit version is the `version` attribute of the `playit` derivation; the download URL is built from it, and the `sha256` attribute is a separate line.
+The Playit version is the `version` attribute; the URL is built from it, and the `sha256` line must change with it. Version 2.1.1 (15 December 2026) still has `--socket-path` in its help, and its file hashes to `sha256-t+w9WJQleIG0ewlV9nxeI5YTOMk05f27q/5ErZMw6wk=` ([status](../../status.md#not-verified) for moving an existing agent). A copy already in a server folder is not updated by a change here.
 
 ## Known traps
 
-- The script also substitutes `# Using JDK .*`; no line of this template begins like that (the comment above `targetJava` starts with `# Default JDK`), so that substitution changes nothing.
-- The shell provides `discordpy`, but no file of the repository contains a Discord bot ([status](../../status.md#known-gaps)).
+- `<nixpkgs>` follows the running system, not `flake.lock`: between `nix flake update` and the next `switch` they differ, and a personal channel named `nixpkgs` in `~/.nix-defexpr/channels` would come first.
+- No Python: a bot brings its own environment from `start.d/` ([run a Minecraft server](../../../user/minecraft-server.md#add-a-program-that-starts-with-the-server)).

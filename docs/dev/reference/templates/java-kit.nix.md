@@ -24,5 +24,5 @@ Edit the list in `targetPkgs` or the JDK in the `let` block. The copy in a proje
 
 ## Known traps
 
-- The JDK is fixed at 21 here, unlike the Minecraft template whose JDK line is rewritten by its script.
+- The JDK is fixed at 21 here, unlike the Minecraft template, which reads it from a `minecraft-kit.json` written by its script.
 - What this environment does when entered is in [status](../../status.md#not-verified).

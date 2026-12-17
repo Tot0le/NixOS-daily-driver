@@ -21,7 +21,7 @@ All features are described on [one reference page](../dev/reference/users/featur
 - **`curseforge`** — the CurseForge Minecraft mod manager. Unfinished: no layout lists it.
 - **`pick-color`** — a shortcut that picks a colour on screen and copies its code ([page](../dev/reference/scripts/pick_color.sh.md)).
 - **`git-token`** — `copyGitToken`, which keeps a GitHub token and copies it to the clipboard after an access code ([page](../dev/reference/scripts/copy_git_token.sh.md)).
-- **`setup-db`, `setup-php`, `setup-java`, `setup-minecraft-server`** — one command each that prepares a work folder for a project (PostgreSQL, PHP, Java, a Minecraft server) in the current directory ([setup-db](../dev/reference/scripts/setup_db.sh.md), [setup-php](../dev/reference/scripts/setup_php.sh.md), [setup-java](../dev/reference/scripts/setup_java.sh.md), [setup-minecraft-server](../dev/reference/scripts/setup_minecraft_server.sh.md)).
+- **`setup-db`, `setup-php`, `setup-java`, `setup-minecraft-server`** — one command each that prepares a work folder for a project (PostgreSQL, PHP, Java, a Minecraft server) in the current directory ([setup-db](../dev/reference/scripts/setup_db.sh.md), [setup-php](../dev/reference/scripts/setup_php.sh.md), [setup-java](../dev/reference/scripts/setup_java.sh.md), [setup-minecraft-server](../dev/reference/scripts/setup_minecraft_server.py.md)). `setup-minecraft-server` also installs the server itself: see [run a Minecraft server](minecraft-server.md).
 - **`fan-shortcuts`** — the other fan shortcuts, under GNOME. They only do something on a machine with fan control (below).
 
 ## Modules (the whole machine)
