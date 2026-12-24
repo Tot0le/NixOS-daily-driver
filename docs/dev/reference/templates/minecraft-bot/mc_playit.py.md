@@ -32,4 +32,5 @@ It asks the Playit agent of the machine for the public address of the Minecraft 
 
 - This is the interface of Playit's own tools, not a documented one.
 - A listed tunnel is not a working tunnel: one disabled on Playit's website was still listed (seen by the maintainer on 24 December 2026).
+- The answer does not say whether a tunnel is TCP or UDP: a voice chat set to the same port number as the game would look the same.
 - An agent installed as a system service runs under another account: it is refused.

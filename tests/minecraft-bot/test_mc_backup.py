@@ -727,21 +727,52 @@ class State(Base):
         (self.srv / b.RUNNING_MARKER).touch()
         self.assertTrue(b.probe_state(self.srv).running)
 
-    def test_before_minecraft_1_16(self):
-        (self.srv / "world/session.lock").write_bytes(b"12345678")
-        (self.srv / b.RUNNING_MARKER).touch()
-        self.age(b.RUNNING_MARKER, 5000)
-        for is_open in (True, False):
-            with mock.patch.object(b, "rcon_port_open", return_value=is_open):
-                self.assertEqual(b.probe_state(self.srv).running, is_open)
+    def java(self):
+        """A program called java, running in the server's folder."""
+        folder = self.tmp / "bin"
+        folder.mkdir(exist_ok=True)
+        if not (folder / "java").exists():
+            (folder / "java").symlink_to(os.path.realpath(sys.executable))
+        command = [folder / "java", "-c", "print(1, flush=True); input()"]
+        process = subprocess.Popen(
+            command, cwd=self.srv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL
+        )
+        process.stdout.readline()
 
-    def test_runs_are_told_apart_before_1_16(self):
+        def end():
+            process.stdin.close()
+            process.stdout.close()
+            process.wait()
+
+        self.addCleanup(end)
+        return process
+
+    def test_java_without_a_locked_world(self):
+        """Before 1.16, while the world loads, and until Java has ended."""
         (self.srv / "world/session.lock").write_bytes(b"12345678")
-        (self.srv / b.RUNNING_MARKER).touch()
-        first = b.probe_state(self.srv).run_id
-        self.assertEqual(b.probe_state(self.srv).run_id, first)
-        self.age(b.RUNNING_MARKER, -1)
-        self.assertNotEqual(b.probe_state(self.srv).run_id, first)
+        self.assertFalse(b.probe_state(self.srv).running)
+        process = self.java()
+        first = b.probe_state(self.srv)
+        self.assertTrue(first.running)
+        self.assertEqual(b.java_process(self.srv), process.pid)
+        self.assertEqual(b.java_process(self.srv / "world"), 0)
+        process.kill()
+        process.wait()
+        self.assertFalse(b.probe_state(self.srv).running)
+        self.java()
+        self.assertNotEqual(b.probe_state(self.srv).run_id, first.run_id)
+
+    def test_level_name_changed_while_the_server_runs(self):
+        code = 'import fcntl,sys;f=open(sys.argv[1],"r+");fcntl.lockf(f,fcntl.LOCK_EX);print(1,flush=True);input()'
+        command = [sys.executable, "-c", code, str(self.srv / "world/session.lock")]
+        process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        process.stdout.readline()
+        (self.srv / "server.properties").write_text("level-name=next\n")
+        self.assertTrue(b.probe_state(self.srv).running)
+        process.stdin.close()
+        process.stdout.close()
+        process.wait()
+        self.assertFalse(b.probe_state(self.srv).running)
 
     def test_properties(self):
         (self.srv / "server.properties").write_text(

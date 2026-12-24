@@ -665,27 +665,49 @@ async def request_stop(marker: Path) -> bool:
 
 
 async def stop_and_wait(limit_seconds: float = 300) -> bool:
-    """Stops the server and waits until Java has released the world, so that
-    it is fully saved. Asks again as long as the request does not get through.
-    False if the server still runs at the end."""
+    """Stops the server and waits until it is really gone, so that the world is
+    fully saved. Asks again as long as no request got through. False if the
+    server still runs at the end."""
     deadline = time.monotonic() + limit_seconds
-    requested = False
-    while is_server_running() and time.monotonic() < deadline:
-        if not requested:
-            requested = await request_stop(SLEEP_STOP)
+    asked = False
+    while is_server_running():
+        if time.monotonic() > deadline:
+            if not get_server_state().stopping:
+                SLEEP_STOP.unlink(missing_ok=True)  # nothing to obey: it would act on a later stop
+            return False
+        # Also when a !restart is on its way: the marker must say "stop", and
+        # that request may still fail.
+        if not asked or not get_server_state().stopping:
+            asked = await request_stop(SLEEP_STOP)
         await asyncio.sleep(1)
-    return not is_server_running()
+    return True
 
 
-async def stop_and_power_off(channel: discord.abc.Messageable) -> None:
+async def tell(channel: discord.abc.Messageable, text: str) -> None:
+    """Sends a message whose loss must not stop what is being done."""
+    try:
+        await channel.send(text)
+    except Exception as error:
+        print(f"[mc_bot] Message not sent ({error}): {text}")
+
+
+def release_poweroff() -> None:
+    global poweroff_pending
+    poweroff_pending = False
+
+
+async def stop_and_power_off(channel: discord.abc.Messageable, announcement: str = "") -> None:
     """Stops the server, then powers the whole machine off, once nothing is
     left to save or say. Never with a world still open."""
     global poweroff_pending
     poweroff_pending = True  # refuses new backups and restarts meanwhile
+    going_down = False
     try:
+        if announcement:
+            await tell(channel, announcement)
         await wait_for_backups()
         if not await stop_and_wait():
-            await channel.send(t("cmd.shutdown.server_still_running"))
+            await tell(channel, t("cmd.shutdown.server_still_running"))
             return
         set_sleep_info(None)
         await sleep_notice(channel, t("cmd.shutdown.now"))
@@ -695,18 +717,27 @@ async def stop_and_power_off(channel: discord.abc.Messageable) -> None:
         # have started the server again while Discord was answering.
         await wait_for_backups()
         if not await stop_and_wait():
-            await channel.send(t("cmd.shutdown.server_still_running"))
+            await tell(channel, t("cmd.shutdown.server_still_running"))
             return
-        result = await asyncio.get_running_loop().run_in_executor(
-            None,
-            lambda: subprocess.run(["systemctl", "--no-ask-password", "poweroff"], capture_output=True, text=True),
-        )
-        if result.returncode != 0:
+        try:
+            result = await asyncio.get_running_loop().run_in_executor(
+                None,
+                lambda: subprocess.run(["systemctl", "--no-ask-password", "poweroff"], capture_output=True, text=True),
+            )
+            going_down, problem = result.returncode == 0, result.stderr
+        except OSError as error:
+            problem = str(error)
+        if not going_down:
             # For example another account is logged in: systemd then asks for
             # an administrator.
-            await channel.send(t("cmd.shutdown.failed", error=result.stderr.strip()[:500]))
+            await tell(channel, t("cmd.shutdown.failed", error=problem.strip()[:500]))
     finally:
-        poweroff_pending = False
+        if going_down:
+            # systemctl returns before the machine is off: still no backup nor
+            # restart, but not for ever if something holds it back.
+            asyncio.get_running_loop().call_later(300, release_poweroff)
+        else:
+            release_poweroff()
 
 
 def describe_backup_error(error: Exception) -> str:
@@ -859,9 +890,13 @@ async def update_status() -> None:
 
         if not message_handled:
             # Create the message only once (first run, or if truly deleted).
-            new_message = await channel.send(embed=embed)
-            state["status_message_id"] = new_message.id
-            save_state(state)
+            try:
+                new_message = await channel.send(embed=embed)
+                state["status_message_id"] = new_message.id
+                save_state(state)
+            except Exception as error:
+                print(f"[update_status] Status message not created or not saved: {error}")
+                return
             try:
                 await new_message.pin()
             except Exception:
@@ -869,9 +904,13 @@ async def update_status() -> None:
 
 
 def set_sleep_info(text: str | None) -> None:
-    """Updates the persisted sleep-mode info text."""
+    """Updates the persisted sleep-mode info text. A full disk must not end
+    the sleep mode or a power-off for the sake of a text."""
     state["sleep_info"] = text
-    save_state(state)
+    try:
+        save_state(state)
+    except OSError as error:
+        print(f"[mc_bot] State not saved: {error}")
 
 
 async def set_status_no_data() -> None:
@@ -1165,7 +1204,9 @@ async def run_sleep_mode(
                     )
                     warned = True
 
-                if elapsed_seconds >= timeout_seconds:
+                if elapsed_seconds >= timeout_seconds and backups_running:
+                    pass  # look again in a moment: someone may join during the backup
+                elif elapsed_seconds >= timeout_seconds:
                     set_sleep_info(t("sleep.status_stopping"))
                     await update_status()
                     await sleep_notice(channel, t("sleep.notice_stopping"))
@@ -1173,9 +1214,8 @@ async def run_sleep_mode(
                         if shutdown:
                             await stop_and_power_off(channel)
                         else:
-                            await wait_for_backups()
                             if not await stop_and_wait():
-                                await channel.send(t("cmd.stop.still_running"))
+                                await tell(channel, t("cmd.stop.still_running"))
                         set_sleep_info(None)
                         await update_status()
                     sleep_task = None
@@ -1269,6 +1309,11 @@ async def handle_stop(message: discord.Message, args: list[str]) -> None:
         async with must_finish():
             delivered = await request_stop(SLEEP_STOP)
             await message.channel.send(t("cmd.stop.stopping" if delivered else "cmd.stop.not_delivered"))
+    elif AUTO_RESTART.exists():
+        # Java has just ended, and the launch script is about to start it again.
+        SLEEP_STOP.touch()
+        AUTO_RESTART.unlink(missing_ok=True)
+        await message.channel.send(t("cmd.stop.stopping"))
     else:
         await message.channel.send(t("cmd.stop.already_stopped"))
 
@@ -1292,8 +1337,7 @@ async def handle_shutdown(message: discord.Message, args: list[str]) -> None:
         await message.channel.send(t("cmd.shutdown.already_pending"))
     else:
         async with must_finish():
-            await message.channel.send(t("cmd.shutdown.stopping"))
-            await stop_and_power_off(message.channel)
+            await stop_and_power_off(message.channel, t("cmd.shutdown.stopping"))
 
 
 HOST_LABEL = re.compile(r"(?!-)[A-Za-z0-9_-]{1,63}(?<!-)")
@@ -1348,9 +1392,9 @@ def shown_address() -> str | None:
     return playit["address"] if playit else None
 
 
-async def refresh_playit_address() -> bool:
+async def refresh_playit_address() -> mc_playit.Lookup:
     """Asks Playit, and updates the status if the address changed. Without an
-    answer, the last known address stays. Returns whether an agent answered."""
+    answer, the last known address stays."""
     known = state.get("playit") or {}
     port = mc_backup.read_properties(SERVER_DIR).get("server-port", "25565")
     lookup = await asyncio.get_running_loop().run_in_executor(
@@ -1374,7 +1418,7 @@ async def refresh_playit_address() -> bool:
         state["playit"] = playit
         if shown_address() != before:
             await update_status()
-    return bool(lookup.answered)
+    return lookup
 
 
 async def watch_playit() -> None:
@@ -1395,13 +1439,13 @@ async def describe_address() -> str:
     if mode == "manual":
         return t("cmd.address.manual", address=state.get("address"))
     try:
-        answered = await refresh_playit_address()
+        lookup = await refresh_playit_address()
     except OSError as error:
         return t("cmd.address.not_saved", error=error)
     playit = state.get("playit")
     if not playit:
-        return t("cmd.address.auto_no_tunnel" if answered else "cmd.address.auto_no_answer")
-    if not answered:
+        return t("cmd.address.auto_no_tunnel" if lookup.answered else "cmd.address.auto_no_answer")
+    if not lookup.found:
         return t("cmd.address.auto_last_known", address=playit["address"])
     return t("cmd.address.auto_disabled" if playit["disabled"] else "cmd.address.auto", address=playit["address"])
 
@@ -1880,10 +1924,19 @@ async def handle_fixschem(message: discord.Message, args: list[str]) -> None:
     await send_command_output(message, "\n".join(report), filename="fixschem_report.txt")
 
 
+def reload_obstacle() -> str | None:
+    if pending_work:
+        return t("cmd.reload.busy")
+    if sleep_task and not sleep_task.done():
+        return t("cmd.reload.sleep_active")  # the new program would not know about it
+    return None
+
+
 async def handle_reload(message: discord.Message, args: list[str]) -> None:
     global reload_requested
-    if pending_work:
-        await message.channel.send(t("cmd.reload.busy"))
+    obstacle = reload_obstacle()
+    if obstacle:
+        await message.channel.send(obstacle)
         return
     bot_file_path = os.path.abspath(__file__)
 
@@ -1903,7 +1956,11 @@ async def handle_reload(message: discord.Message, args: list[str]) -> None:
             await update_status()
         except Exception:
             pass
-        reload_requested = True
+        obstacle = reload_obstacle()  # begun while Discord was answering
+        if obstacle:
+            await message.channel.send(obstacle)
+            return
+        reload_requested = True  # from here on, no new command is taken
         await client.close()  # ends main(), which starts the new code
 
 
@@ -2037,7 +2094,7 @@ async def dispatch_command(message: discord.Message) -> None:
 
 @client.event
 async def on_message(message: discord.Message) -> None:
-    if message.author == client.user or closing:
+    if message.author == client.user or closing or reload_requested:
         pass
     elif message.channel.id == CHAT_CHANNEL_ID and not message.content.startswith("!"):
         # ── Chat channel: any member can write into the game ──
@@ -2116,8 +2173,10 @@ async def connect_to_discord() -> None:
         except Exception as error:
             if closing:
                 return  # the connection was closed under this attempt
-            # 5xx: Discord itself is out of order for a while.
-            if not isinstance(error, OSError) and getattr(error, "status", 0) < 500:
+            # 4xx: Discord refuses this bot. The rest (no network, 5xx, a cut
+            # connection) can pass.
+            refused = isinstance(error, (discord.LoginFailure, discord.PrivilegedIntentsRequired))
+            if refused or 400 <= getattr(error, "status", 0) < 500:
                 raise
             print(f"[mc_bot] Discord cannot be reached, new attempt in 30 s: {error}")
             await asyncio.sleep(30)

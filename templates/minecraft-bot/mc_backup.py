@@ -22,7 +22,6 @@
 from __future__ import annotations
 
 import argparse
-import contextlib
 import errno
 import fcntl
 import hashlib
@@ -30,7 +29,6 @@ import json
 import os
 import re
 import shutil
-import socket
 import struct
 import sys
 import time
@@ -357,12 +355,17 @@ def log_says_stopping(server_dir: Path) -> bool:
         return False
 
 
-def rcon_port_open(server_dir: Path) -> bool:
-    try:
-        with socket.create_connection(rcon_address(server_dir), timeout=1):
-            return True
-    except (OSError, ValueError, OverflowError):
-        return False
+def java_process(server_dir: Path) -> int:
+    """PID of a Java that runs in the server's folder, 0 if none. It is there
+    before the world is locked and after it is released."""
+    folder = str(server_dir.resolve())
+    for process in Path("/proc").glob("[0-9]*"):
+        try:
+            if (process / "comm").read_text().strip() == "java" and os.readlink(process / "cwd") == folder:
+                return int(process.name)
+        except (OSError, ValueError):
+            pass  # ended meanwhile, or belongs to another account
+    return 0
 
 
 def is_starting(server_dir: Path, opened_ns: int) -> bool:
@@ -376,26 +379,27 @@ def is_starting(server_dir: Path, opened_ns: int) -> bool:
 
 
 def probe_state(server_dir: Path) -> ServerState:
-    """The lock Java holds on the world is the evidence. The marker alone is
-    not: a crash leaves it behind, and some launch scripts delete it too early."""
-    session_lock = world_dir(server_dir) / "session.lock"
-    holder = world_lock_holder(session_lock)
+    """The lock Java holds on the world, or Java itself, is the evidence. The
+    marker alone is not: a crash leaves it behind, and some launch scripts
+    delete it too early. It only tells that a start is in progress."""
+    current = world_dir(server_dir) / "session.lock"
+    # Every world of the folder: level-name may have been changed for the next
+    # start while the server still runs with the former one.
+    for session_lock in (current, *sorted(server_dir.glob("*/session.lock"))):
+        process = world_lock_holder(session_lock)
+        if process:
+            break
+    else:
+        # Before Minecraft 1.16 the world is never locked.
+        session_lock, process = current, java_process(server_dir)
     try:
         # Rewritten each time the world is opened: also reveals a server that
         # started and stopped between two checks.
-        info = session_lock.stat()
-        opened, size = info.st_mtime_ns, info.st_size
+        opened = session_lock.stat().st_mtime_ns
     except OSError:
-        opened, size = 0, 0
-    running = bool(holder) or is_starting(server_dir, opened)
-    run_id = f"{holder}/{opened}"
-    if size == 8 and (server_dir / RUNNING_MARKER).exists():
-        # Before Minecraft 1.16 the file holds a date and is never locked, so
-        # only the marker tells one run from the next.
-        running = running or rcon_port_open(server_dir)
-        with contextlib.suppress(OSError):
-            run_id += f"/{(server_dir / RUNNING_MARKER).stat().st_mtime_ns}"
-    return ServerState(running, running and log_says_stopping(server_dir), run_id)
+        opened = 0
+    running = bool(process) or is_starting(server_dir, opened)
+    return ServerState(running, running and log_says_stopping(server_dir), f"{process}/{opened}")
 
 
 def state_changes(before: ServerState, after: ServerState) -> list[str]:
