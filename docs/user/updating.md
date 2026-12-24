@@ -80,6 +80,18 @@ rm -f result
 
 Run it as yourself, not with `sudo`. A file already in the current format gets `nothing to do`. It stops without writing anything if `flake.nix.bak` already exists, if `flake.nix` cannot be written, if the file has more than one layout line, or neither a layout line nor a line for `base.nix`, if its layout no longer exists in `/etc/nixos`, if it does not have exactly one line `url = "path:/etc/nixos";`, if it already uses the name `etc-nixos` besides `daily-driver`, or if the result would not be valid Nix. To go back, put `flake.nix.bak` back in place of `flake.nix`. The lists it writes are the layout's lists as they are today. From then on, removing or adding a feature works as in [add software](add-software.md#remove-or-add-a-feature-or-an-application).
 
+## Update one package taken from unstable
+
+If you took a package from `nixos-unstable` ([how](add-software.md#one-package-in-a-newer-version)), it stays at the version recorded in your `flake.lock` until you ask for a newer one:
+
+```bash
+cd ~/.config/home-manager
+nix flake update nixpkgs-unstable
+home-manager switch --flake . -b bak
+```
+
+The name after `update` is what limits the change: only that input moves, so only the packages you take from it can change. `nix flake update` without a name would move every input at once.
+
 ## Update Serpantinum
 
 Serpantinum, the desktop shell around Hyprland, only changes on your account when you update it, so new shortcuts or a redesigned panel never arrive by surprise. This only concerns accounts with Hyprland (see [GNOME or Hyprland](desktop.md)).
