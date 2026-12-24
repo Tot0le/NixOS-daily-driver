@@ -735,6 +735,14 @@ class State(Base):
             with mock.patch.object(b, "rcon_port_open", return_value=is_open):
                 self.assertEqual(b.probe_state(self.srv).running, is_open)
 
+    def test_runs_are_told_apart_before_1_16(self):
+        (self.srv / "world/session.lock").write_bytes(b"12345678")
+        (self.srv / b.RUNNING_MARKER).touch()
+        first = b.probe_state(self.srv).run_id
+        self.assertEqual(b.probe_state(self.srv).run_id, first)
+        self.age(b.RUNNING_MARKER, -1)
+        self.assertNotEqual(b.probe_state(self.srv).run_id, first)
+
     def test_properties(self):
         (self.srv / "server.properties").write_text(
             "#rcon.password=no\nrcon.password=a\\:b\\=c\\\\d\\u00e9\nlevel-name=my world\nmotd=\n"

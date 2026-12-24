@@ -22,6 +22,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import errno
 import fcntl
 import hashlib
@@ -387,10 +388,14 @@ def probe_state(server_dir: Path) -> ServerState:
     except OSError:
         opened, size = 0, 0
     running = bool(holder) or is_starting(server_dir, opened)
-    if not running and size == 8 and (server_dir / RUNNING_MARKER).exists():
-        # Before Minecraft 1.16 the file holds a date and is never locked.
-        running = rcon_port_open(server_dir)
-    return ServerState(running, running and log_says_stopping(server_dir), f"{holder}/{opened}")
+    run_id = f"{holder}/{opened}"
+    if size == 8 and (server_dir / RUNNING_MARKER).exists():
+        # Before Minecraft 1.16 the file holds a date and is never locked, so
+        # only the marker tells one run from the next.
+        running = running or rcon_port_open(server_dir)
+        with contextlib.suppress(OSError):
+            run_id += f"/{(server_dir / RUNNING_MARKER).stat().st_mtime_ns}"
+    return ServerState(running, running and log_says_stopping(server_dir), run_id)
 
 
 def state_changes(before: ServerState, after: ServerState) -> list[str]:

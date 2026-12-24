@@ -128,7 +128,8 @@
     "stop": {
       "already_stopped": "The server is already stopped.",
       "stopping": "⏹ Stopping server...",
-      "not_delivered": "⏳ The server does not answer yet (is it still starting?): try again in a moment."
+      "not_delivered": "⏳ The server does not answer yet (is it still starting?): try again in a moment.",
+      "still_running": "❌ The server did not stop within 5 minutes. Look at its console."
     },
     "restart": {
       "already_stopped": "❌ The server is already stopped — nothing to restart.",
@@ -141,7 +142,7 @@
       "already_pending": "⏳ The machine is about to power off.",
       "now": "🔴 Powering off the machine now.",
       "failed": "❌ The machine refused to power off: {error}",
-      "server_still_running": "❌ The server did not stop within 5 minutes: power-off, if asked for, is cancelled so that the world is not damaged. Look at the server console."
+      "server_still_running": "❌ The server did not stop within 5 minutes: the machine stays on, so that the world is not damaged. Look at the server console."
     },
     "maintenance": {
       "usage": "Usage: `!maintenance on` or `!maintenance off`",

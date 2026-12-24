@@ -4,5 +4,6 @@ result
 # Secrets and state of the Minecraft Discord bot, should a server folder be here
 bot_config.json
 .bot_state.json
+.bot_state.json.tmp
 .bot.lock
 __pycache__/
