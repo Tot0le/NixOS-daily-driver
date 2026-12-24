@@ -187,6 +187,7 @@ case "$FAKE_INSTALLER" in
         printf '# comment of the installer\\n-Xmx3G\\n -Xms3G\\n-XX:+UseG1GC\\n' > user_jvm_args.txt
         mkdir libraries ;;
     jar) touch forge-1.12.2-14.23.5.2859.jar forge-1.12.2-14.23.5.2859-installer.jar ;;
+    jars) touch forge-1.12.2-14.23.5.{7,8,9,10,11,12,1}.jar ;;
     installer) touch forge-26.3-66.1.12-installer.jar ;;
     nothing) ;;
     fail) exit 3 ;;
@@ -346,6 +347,17 @@ class Versions(unittest.TestCase):
     def test_a_release_comes_after_its_beta(self) -> None:
         versions = ["1.2.3", "1.2.4-beta", "1.2.3-beta"]
         self.assertEqual(sorted(versions, key=tool.version_key), ["1.2.3-beta", "1.2.3", "1.2.4-beta"])
+
+    def test_prereleases_are_in_order_too(self) -> None:
+        versions = [
+            "26.1.0.0-alpha.2+snapshot-1", "26.1.0.0-alpha.9+snapshot-6", "26.1.0.0-alpha.10+snapshot-6",
+            "26.1.0.0-alpha.15+pre-3", "26.1.0.0-beta", "26.1.0.0", "26.1.0.1-beta",
+        ]
+        self.assertEqual(sorted(sorted(versions), key=tool.version_key), versions)
+
+    def test_forge_jars_are_in_order(self) -> None:
+        jars = [f"forge-1.12.2-14.23.5.{build}.jar" for build in (9, 10, 100)]
+        self.assertEqual(sorted(reversed(jars), key=tool.version_key), jars)
 
     def test_neoforge_versions_give_their_minecraft_version(self) -> None:
         for neoforge, minecraft in {
@@ -535,6 +547,11 @@ class Forge(ToolTest):
         self.install("--loader", "forge", "--mc", "1.12.2")
         self.assertIn("-jar forge-1.12.2-14.23.5.2859.jar", self.read("run.sh"))
 
+    def test_of_several_jars_the_newest_is_launched(self) -> None:
+        self.environment["FAKE_INSTALLER"] = "jars"
+        self.install("--loader", "forge", "--mc", "1.12.2")
+        self.assertIn("-jar forge-1.12.2-14.23.5.12.jar", self.read("run.sh"))
+
     def test_an_installer_that_writes_no_server_is_an_error(self) -> None:
         # Its own jar, left in the folder, is not a server.
         for written in ("nothing", "installer"):
@@ -594,6 +611,15 @@ class NeoForge(ToolTest):
         self.refuse("neoforge has no stable build for Minecraft 26.4", "--yes", *options)
         self.install(*options, "--unstable")
         self.assertEqual(self.kit()["loaderVersion"], "26.4.0.5-beta")
+
+    def test_with_only_alphas_the_newest_is_the_default(self) -> None:
+        # In the order of the real list, which is that of the alphabet.
+        alphas = [f"26.4.0.0-alpha.{build}+snapshot-1" for build in (1, 10, 2, 9)]
+        nodes = "".join(f"<version>{version}</version>" for version in alphas)
+        self.pages[f"{NEOFORGE_MAVEN}/maven-metadata.xml"] = f"<m>{nodes}</m>".encode()
+        add_installer(self.pages, f"{NEOFORGE_MAVEN}/{alphas[1]}/neoforge-{alphas[1]}-installer.jar")
+        self.install("--loader", "neoforge", "--unstable")
+        self.assertEqual(self.kit()["loaderVersion"], alphas[1])
 
 
 class Requests(ToolTest):

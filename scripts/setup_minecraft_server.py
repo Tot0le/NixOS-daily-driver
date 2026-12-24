@@ -140,11 +140,16 @@ def maven_checksum(jar_url: str) -> str:
 
 # ---------------------------------------------------------------- versions
 
-def version_key(version: str) -> tuple[tuple[int, ...], bool]:
-    """Numeric sort key: 26.1.2.130 > 26.1.2.99, and 1.2.3 > 1.2.3-beta."""
+def version_key(version: str) -> tuple[tuple[int, ...], bool, list[tuple[int, str]]]:
+    """Numeric sort key: 26.1.2.130 > 26.1.2.99, 1.2.3 > 1.2.3-beta, and alpha.10 > alpha.9."""
     base, _, suffix = version.partition("-")
     numbers = tuple(int(part) for part in re.findall(r"\d+", base))
-    return numbers, suffix == ""
+    # Words compare as text, numbers as numbers; -1 marks a word.
+    words = [
+        (int(part), "") if part.isdigit() else (-1, part)
+        for part in re.findall(r"[0-9]+|[A-Za-z]+", suffix)
+    ]
+    return numbers, suffix == "", words
 
 
 class Mojang:
