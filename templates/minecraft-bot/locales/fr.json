@@ -19,7 +19,8 @@
       "players": "👥 Joueurs ({count})",
       "players_generic": "👥 Joueurs",
       "sleep_mode": "🌙 Sleep mode",
-      "bot_offline": "⚠️ Bot de gestion"
+      "bot_offline": "⚠️ Bot de gestion",
+      "address": "🎮 Adresse du serveur"
     },
     "footer": {
       "updated_at": "Mis à jour : {now}"
@@ -68,10 +69,11 @@
     "status": {
       "summary": "{icon} **{count} joueur(s)** : {players}",
       "none": "aucun",
-      "rcon_warning": "\n⚠️ RCON mal configuré : {problems}"
+      "rcon_warning": "\n⚠️ RCON mal configuré : {problems}",
+      "address": "\n🎮 Adresse : `{address}`"
     },
     "help": {
-      "body": "**Commandes disponibles :**\n`!status` — état du serveur\n`!logs [n]` — dernières lignes du log (défaut 40)\n`!sleep [delay Xh/Xm] [minutes] [--shutdown]` — sleep mode\n`!cancelsleep` — annule le sleep mode\n`!stop` — arrête le serveur\n`!restart` — redémarre le serveur\n`!shutdown` — arrête + éteint toute la machine\n`!backup` — sauvegarde le monde, les réglages et les mods\n`!maintenance on|off` — mode maintenance + MOTD\n`!sleepinfo on|off` — afficher/masquer le sleep mode dans le statut\n`!reload` — recharge le bot avec le code mis à jour sur disque\n`!fixschem [joueur]` — détecte et remplace les schematics .nbt corrompus (tous les joueurs si omis)\n**Shell (requiert !begin) :**\n`!begin` — ouvre une session shell sécurisée (📦 backup unique à l'ouverture)\n`!cmd`, `!ls`, `!cat`, `!mkdir`, `!mv`, `!cp`, `!rm`\n`!get <fichier>` — télécharge un fichier du serveur\n`!put [chemin]` (glisse le fichier dans le message Discord) — l'envoie sur le serveur\n`!endcmd` — ferme la session\n`!help` — ce message",
+      "body": "**Commandes disponibles :**\n`!status` — état du serveur\n`!address [adresse|off]` — affiche, enregistre ou efface l'adresse que tapent les joueurs\n`!logs [n]` — dernières lignes du log (défaut 40)\n`!sleep [delay Xh/Xm] [minutes] [--shutdown]` — sleep mode\n`!cancelsleep` — annule le sleep mode\n`!stop` — arrête le serveur\n`!restart` — redémarre le serveur\n`!shutdown` — arrête + éteint toute la machine\n`!backup` — sauvegarde le monde, les réglages et les mods\n`!maintenance on|off` — mode maintenance + MOTD\n`!sleepinfo on|off` — afficher/masquer le sleep mode dans le statut\n`!reload` — recharge le bot avec le code mis à jour sur disque\n`!fixschem [joueur]` — détecte et remplace les schematics .nbt corrompus (tous les joueurs si omis)\n**Shell (requiert !begin) :**\n`!begin` — ouvre une session shell sécurisée (📦 backup unique à l'ouverture)\n`!cmd`, `!ls`, `!cat`, `!mkdir`, `!mv`, `!cp`, `!rm`\n`!get <fichier>` — télécharge un fichier du serveur\n`!put [chemin]` (glisse le fichier dans le message Discord) — l'envoie sur le serveur\n`!endcmd` — ferme la session\n`!help` — ce message",
       "shell_disabled": "🔒 Le shell est désactivé (`enable_shell`).",
       "poweroff_disabled": "🔒 `!shutdown` et `!sleep … --shutdown` sont désactivés (`enable_poweroff`)."
     },
@@ -179,6 +181,14 @@
       "compile_error": "❌ Erreur de syntaxe dans mc_bot.py — reload annulé :\n```\n{error}\n```",
       "reloading": "🔄 Rechargement du bot avec le code mis à jour...",
       "busy": "⏳ Travail en cours (sauvegarde ou arrêt) : réessaie quand il sera fini."
+    },
+    "address": {
+      "current": "🎮 Adresse montrée aux joueurs : `{address}`\n`!address off` l'efface.",
+      "none": "Aucune adresse enregistrée. `!address play.example.com` en affiche une dans le statut.",
+      "saved": "✅ Adresse enregistrée : `{address}`\nToute personne qui voit le salon de statut peut la voir.",
+      "removed": "✅ Adresse retirée du statut.",
+      "invalid": "❌ Ceci ne ressemble pas à une adresse. Exemples : `play.example.com`, `play.example.com:25566`, `203.0.113.7:25566`.",
+      "not_saved": "❌ L'adresse n'a pas pu être enregistrée : {error}"
     }
   },
   "schem": {
