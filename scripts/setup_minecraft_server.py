@@ -81,7 +81,7 @@ class SetupError(Exception):
     pass
 
 
-def stopped(error: OSError | KeyboardInterrupt, state: str) -> SetupError | KeyboardInterrupt:
+def stopped(error: Exception | KeyboardInterrupt, state: str) -> SetupError | KeyboardInterrupt:
     """The error to raise instead, when "nothing was moved" would be false in main()."""
     return KeyboardInterrupt(state) if isinstance(error, KeyboardInterrupt) else SetupError(f"{error}; {state}")
 
@@ -1120,6 +1120,7 @@ def move_into(folder: Path, staging: Path) -> None:
         for entry, target in to_move:
             entry.rename(target)
     except (OSError, KeyboardInterrupt) as error:
+        ignore_signals()
         left = move_back(to_move)
         if left:
             state = f"the installation was undone, except for these, still in the folder: {', '.join(left)}"
@@ -1176,10 +1177,11 @@ def run(args: Options) -> int:
         if bot_template:
             add_bot(folder, bot_template)
         print_summary(folder, choices)
-    except (OSError, KeyboardInterrupt) as error:
-        # An interruption with arguments already says what is there. This file
-        # was not there before, see refuse_leftover_kit().
+    except SetupError:
+        raise  # it already says what is there, as does an interruption with arguments
+    except (Exception, KeyboardInterrupt) as error:
         told = isinstance(error, KeyboardInterrupt) and error.args
+        # This file was not there before, see refuse_leftover_kit().
         if not told and (folder / "minecraft-kit.json").exists():
             raise stopped(error, "the server is already installed") from error
         raise

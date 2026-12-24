@@ -953,6 +953,25 @@ class Folders(ToolTest):
         self.assertEqual(result.err, "setup-minecraft-server: disk trouble; nothing was moved into the folder\n")
         self.assertEqual([path.name for path in self.folder.iterdir()], ["start.d"])
 
+    def test_a_signal_does_not_cut_short_what_an_error_started(self) -> None:
+        def fail(count: int) -> None:
+            if count == 4:
+                raise OSError("disk trouble")
+            if count == 5:
+                os.kill(os.getpid(), signal.SIGTERM)
+
+        result = self.stopped_move(fail)
+        self.assertEqual(result.status, 1)
+        self.assertEqual(result.err, "setup-minecraft-server: disk trouble; nothing was moved into the folder\n")
+        self.assertEqual([path.name for path in self.folder.iterdir()], ["start.d"])
+
+    def test_a_folder_name_that_cannot_be_printed(self) -> None:
+        self.folder = self.temp / os.fsdecode(b"caf\xe9")
+        result = self.start("--yes", "--loader", "vanilla")
+        self.assertEqual(result.status, 1)
+        self.assertTrue((self.folder / "server.jar").exists())
+        self.assertIn("; the server is already installed\n", result.err)
+
     def test_what_cannot_be_put_back_is_named(self) -> None:
         rename = Path.rename
 
