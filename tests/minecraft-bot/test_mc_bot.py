@@ -9,6 +9,7 @@ a shell script replaces systemctl. Everything happens in temporary folders.
 import asyncio
 import contextlib
 import fcntl
+import gzip
 import importlib.util
 import json
 import os
@@ -311,14 +312,28 @@ class Shell(Unit):
 
 
 class Password(Unit):
-    """!begin, !backup, !shutdown and !sleep --shutdown ask for it each time."""
+    """The commands that ask for the password, each time."""
 
-    COMMANDS = ("!begin", "!backup", "!shutdown", "!sleep 5 --shutdown")
+    COMMANDS = (
+        "!begin",
+        "!backup",
+        "!shutdown",
+        "!sleep 5 --shutdown",
+        "!sleep",
+        "!sleep delay 1h 5",
+        "!stop",
+        "!restart",
+        "!fixschem",
+    )
+    NOTHING = (0, 0, 0, False, 0, 0)
 
     def load(self, **config):
         module = super().load(**{"enable_shell": True, "enable_poweroff": True, **config})
         module.stop_and_power_off = mock.AsyncMock()
         module.run_sleep_mode = mock.AsyncMock()
+        module.is_server_running = lambda: True
+        module.request_stop = mock.AsyncMock(return_value=True)
+        module.fix_schematics = mock.Mock(return_value=["done"])
         return module
 
     def done(self, module):
@@ -328,15 +343,23 @@ class Password(Unit):
             module.stop_and_power_off.await_count,
             module.run_sleep_mode.call_count,
             module.shell_authenticated,
+            module.request_stop.await_count,
+            module.fix_schematics.call_count,
         )
 
     def test_right_password(self):
         expected = {
-            "!begin": (1, 0, 0, True),
-            "!backup": (1, 0, 0, False),
-            "!shutdown": (0, 1, 0, False),
-            "!sleep 5 --shutdown": (0, 0, 1, False),
+            "!begin": (1, 0, 0, True, 0, 0),
+            "!backup": (1, 0, 0, False, 0, 0),
+            "!shutdown": (0, 1, 0, False, 0, 0),
+            "!sleep 5 --shutdown": (0, 0, 1, False, 0, 0),
+            "!sleep": (0, 0, 1, False, 0, 0),
+            "!sleep delay 1h 5": (0, 0, 1, False, 0, 0),
+            "!stop": (0, 0, 0, False, 1, 0),
+            "!restart": (0, 0, 0, False, 1, 0),
+            "!fixschem": (0, 0, 0, False, 0, 1),
         }
+        self.assertEqual(set(expected), set(self.COMMANDS))
         for command, result in expected.items():
             with self.subTest(command):
                 shutil.rmtree(self.backups, ignore_errors=True)
@@ -350,7 +373,7 @@ class Password(Unit):
         for command in self.COMMANDS[1:]:
             module = self.load(enable_shell=False)
             self.ask(module, command)
-            self.assertNotEqual(self.done(module)[:3], (0, 0, 0), command)
+            self.assertNotEqual(self.done(module), self.NOTHING, command)
             self.assertFalse(module.shell_authenticated)
             shutil.rmtree(self.backups, ignore_errors=True)
 
@@ -380,8 +403,8 @@ class Password(Unit):
                     module.client.wait_for = wait_for
                     text = self.ask(module, command)
                     self.assertIn("Wrong password" if isinstance(answer, str) else "No password received", text)
-                    self.assertEqual(seen, [((0, 0, 0, False), 0, False)])
-                    self.assertEqual(self.done(module), (0, 0, 0, False))
+                    self.assertEqual(seen, [(self.NOTHING, 0, False)])
+                    self.assertEqual(self.done(module), self.NOTHING)
                     module.state["password_guard"]["failures"] = 0
                     module.save_state(module.state)
 
@@ -391,7 +414,7 @@ class Password(Unit):
             self.reply.content = ""
             self.assertIn("`shell_password` in `bot_config.json`", self.ask(module, command), command)
             module.client.wait_for.assert_not_awaited()
-            self.assertEqual(self.done(module), (0, 0, 0, False))
+            self.assertEqual(self.done(module), self.NOTHING)
 
     def test_message_that_cannot_be_deleted(self):
         for command in self.COMMANDS:
@@ -409,15 +432,45 @@ class Password(Unit):
             self.assertIn(key, self.ask(module, command))
         module.client.wait_for.assert_not_awaited()
 
-    def test_plain_sleep_does_not_ask(self):
+    def test_commands_that_do_not_ask(self):
         module = self.load()
-        self.ask(module, "!sleep 5")
+        for command in (
+            "!status",
+            "!address off",
+            "!logs",
+            "!maintenance on",
+            "!maintenance off",
+            "!sleepinfo on",
+            "!cancelsleep",
+            "!endcmd",
+            "!help",
+        ):
+            self.assertNotIn("password within", self.ask(module, command), command)
         module.client.wait_for.assert_not_awaited()
-        self.assertFalse(module.run_sleep_mode.call_args.args[3])
+
+    def test_nothing_to_do_nothing_asked(self):
+        module = self.load()
+        module.is_server_running = lambda: False
+        self.assertIn("already stopped", self.ask(module, "!stop"))
+        self.assertIn("already stopped", self.ask(module, "!restart"))
+        self.assertIn("Invalid delay", self.ask(module, "!sleep delay x"))
+        module.client.wait_for.assert_not_awaited()
+
+    def test_server_stopped_while_the_password_was_typed(self):
+        for command in ("!stop", "!restart"):
+            module = self.load()
+
+            async def wait_for(_event, check, timeout, module=module):
+                module.is_server_running = lambda: False
+                return self.reply
+
+            module.client.wait_for = wait_for
+            self.assertIn("already stopped", self.ask(module, command))
+            self.assertEqual(self.done(module), self.NOTHING)
 
     def test_blocked_after_five_failures(self):
         now = time.time()
-        for number, command in enumerate((*self.COMMANDS, "!backup"), 1):
+        for number, command in enumerate(self.COMMANDS[-5:], 1):
             module = self.load()  # each time another start of the bot
             self.reply.content = f"guess {number}"
             answer = self.ask(module, command)
@@ -430,7 +483,7 @@ class Password(Unit):
                 with self.subTest(command, later=later):
                     self.assertEqual("try again in" in answer, blocked)
                     self.assertEqual(module.client.wait_for.await_count, 0 if blocked else 1)
-                    self.assertEqual(self.done(module) == (0, 0, 0, False), blocked)
+                    self.assertEqual(self.done(module) == self.NOTHING, blocked)
                 shutil.rmtree(self.backups, ignore_errors=True)
 
     def test_success_forgets_the_failures(self):
@@ -452,7 +505,7 @@ class Password(Unit):
         module = self.load()
         with mock.patch.object(module, "save_state", side_effect=OSError("disk full")):
             self.assertIn("could not be recorded", self.ask(module, "!shutdown"))
-        self.assertEqual(self.done(module), (0, 0, 0, False))
+        self.assertEqual(self.done(module), self.NOTHING)
 
     def test_two_commands_cancel_each_other(self):
         """A thief's !shutdown must not be confirmed by the owner's password."""
@@ -478,7 +531,7 @@ class Password(Unit):
                 password.delete.assert_awaited_once()
 
             asyncio.run(scenario())
-            self.assertEqual(self.done(module), (0, 0, 0, False))
+            self.assertEqual(self.done(module), self.NOTHING)
             self.assertIsNone(module.password_question)
             self.assertIn("✅ Backup", self.ask(module, "!backup"))  # and the next one works
             shutil.rmtree(self.backups)
@@ -502,7 +555,7 @@ class Password(Unit):
         self.assertEqual(answers[0], answers[1])  # nothing tells the right one
         self.assertEqual(asyncio.run(send("!help")), 0)
         self.assertEqual(asyncio.run(send("hello", author=5)), 0)
-        self.assertEqual(self.done(module), (0, 0, 0, False))
+        self.assertEqual(self.done(module), self.NOTHING)
         module.late_password_until = 0
         self.assertEqual(asyncio.run(send("open sesame")), 0)
 
@@ -536,12 +589,218 @@ class Password(Unit):
 
             module.client.wait_for = wait_for
             self.assertIn(expected, self.ask(module, command))
-            self.assertEqual(self.done(module), (0, 0, 0, False))
+            self.assertEqual(self.done(module), self.NOTHING)
 
     def test_damaged_state_file(self):
         for guard in ("null", "[]", '{"failures": "x", "blocked_until": 0}', '{"failures": 1}'):
             (self.server / ".bot_state.json").write_text('{"password_guard": %s}' % guard)
             self.assertEqual(self.load().state["password_guard"], {"failures": 0, "blocked_until": 0.0})
+
+
+class Schematics(Unit):
+    def setUp(self):
+        super().setUp()
+        self.uploaded = self.server / "schematics/uploaded"
+        self.player = self.uploaded / "Bob"
+        self.player.mkdir(parents=True)
+
+    def healthy(self, path, text="healthy"):
+        path.write_bytes(gzip.compress(text.encode() * 100))
+        return path
+
+    def broken(self, path):
+        path.write_bytes(gzip.compress(os.urandom(500))[:200])
+        return self.old(path)
+
+    def old(self, path):
+        """Not an upload in progress."""
+        os.utime(path, (time.time() - 300,) * 2)
+        return path
+
+    def files(self, folder):
+        return {path.name: path.read_bytes() for path in folder.iterdir() if path.is_file()}
+
+    def test_replaced_and_kept(self):
+        module = self.load()
+        new, bad = self.healthy(self.player / "ship7.nbt"), self.broken(self.player / "ship8.nbt")
+        self.healthy(self.player / "shipyard8.nbt", "another series")
+        bad.chmod(0o640)
+        content = bad.read_bytes()
+        answer = self.ask(module, "!fixschem Bob")
+        self.assertIn("ship8.nbt ← replaced with ship7.nbt", answer)
+        self.assertIn("schematics/uploaded/Bob/ship8.nbt.broken", answer)
+        self.assertEqual(bad.read_bytes(), new.read_bytes())
+        self.assertEqual((self.player / "ship8.nbt.broken").read_bytes(), content)
+        self.assertEqual(bad.stat().st_mode & 0o777, 0o640)
+        self.assertNotEqual(bad.stat().st_ino, new.stat().st_ino)
+        self.assertIn("No corrupted schematic", self.ask(module, "!fixschem"))
+
+    def test_an_earlier_copy_is_never_replaced(self):
+        module = self.load()
+        self.healthy(self.player / "ship7.nbt")
+        (self.player / "ship8.nbt.broken").write_text("precious")
+        (self.player / "ship8.nbt.broken_2").symlink_to("/nowhere")
+        contents = []
+        for links in (True, False):  # with and without hard links
+            contents.append(self.broken(self.player / "ship8.nbt").read_bytes())
+            refusal = {} if links else {"side_effect": OSError("no hard links here")}
+            with mock.patch.object(module.os, "link", wraps=None if refusal else os.link, **refusal):
+                self.ask(module, "!fixschem")
+        self.assertEqual((self.player / "ship8.nbt.broken").read_text(), "precious")
+        self.assertEqual([(self.player / f"ship8.nbt.broken_{n}").read_bytes() for n in (3, 4)], contents)
+
+    def test_only_a_name_of_player(self):
+        module = self.load()
+        for folder in (self.server / "world", self.tmp / "elsewhere"):
+            folder.mkdir(exist_ok=True)
+            self.healthy(folder / "ship7.nbt")
+            self.broken(folder / "ship8.nbt")
+        before = self.files(self.server / "world"), self.files(self.tmp / "elsewhere")
+        for argument in (
+            "..",
+            ".",
+            "../../world",
+            str(self.tmp / "elsewhere"),
+            "Bob/../../../world",
+            "../../../elsewhere",
+        ):
+            self.assertIn("outside the server", self.ask(module, f"!fixschem {argument}"), argument)
+        self.assertEqual((self.files(self.server / "world"), self.files(self.tmp / "elsewhere")), before)
+
+    def test_no_link_is_followed(self):
+        module = self.load()
+        outside = self.tmp / "elsewhere"
+        outside.mkdir()
+        self.healthy(outside / "ship7.nbt", "secret")
+        self.broken(outside / "ship8.nbt")
+        settings = (self.server / "server.properties").read_bytes()
+        before = self.files(outside)
+        (self.uploaded / "Eve").symlink_to(outside)
+        (self.player / "ship8.nbt").symlink_to(outside / "ship8.nbt")
+        self.healthy(self.player / "ship6.nbt")
+        (self.player / "ship5.nbt").symlink_to(self.server / "server.properties")
+        (self.player / "boat7.nbt").symlink_to(outside / "ship7.nbt")  # healthy, but not ours to copy
+        self.broken(self.player / "boat8.nbt")
+        answer = self.ask(module, "!fixschem")
+        for name in ("Eve", "Bob/ship8.nbt", "Bob/ship5.nbt", "Bob/boat7.nbt"):
+            self.assertIn(f"{name}: a link", answer)
+        self.assertIn("boat8.nbt: no healthy", answer)
+        self.assertIn("Eve: a link", self.ask(module, "!fixschem Eve"))
+        self.assertEqual(self.files(outside), before)
+        self.assertEqual((self.server / "server.properties").read_bytes(), settings)
+
+        shutil.move(self.uploaded, self.tmp / "moved")
+        self.uploaded.symlink_to(self.tmp / "moved")
+        self.healthy(self.uploaded / "Bob/boat6.nbt")
+        self.assertIn("outside the server", self.ask(module, "!fixschem Bob"))
+        self.assertFalse((self.tmp / "moved/Bob/boat8.nbt.broken").exists())
+
+    def test_upload_in_progress(self):
+        module = self.load()
+        self.healthy(self.player / "ship7.nbt")
+        os.utime(self.broken(self.player / "ship8.nbt"))
+        before = self.files(self.player)
+        self.assertIn("less than a minute ago", self.ask(module, "!fixschem"))
+        self.assertEqual(self.files(self.player), before)
+
+    def test_file_that_changes_at_the_last_moment(self):
+        module = self.load()
+        self.healthy(self.player / "ship7.nbt")
+        bad = self.broken(self.player / "ship8.nbt")
+        original = module.keep_broken_file
+
+        def keep_then_upload(path):
+            kept = original(path)
+            path.unlink()
+            path.write_text("new upload")
+            return kept
+
+        with mock.patch.object(module, "keep_broken_file", keep_then_upload):
+            self.assertIn("just changed", self.ask(module, "!fixschem"))
+        self.assertEqual(bad.read_text(), "new upload")
+        self.assertEqual(sorted(self.files(self.player)), ["ship7.nbt", "ship8.nbt"])
+
+    def test_copy_interrupted_without_hard_links(self):
+        module = self.load()
+        self.healthy(self.player / "ship7.nbt")
+        self.broken(self.player / "ship8.nbt")
+        before = self.files(self.player)
+        copies = []
+
+        def copy(source, target):
+            copies.append(1)
+            if len(copies) == 2:
+                target.write(b"half")
+                raise OSError(28, "No space left on device")
+            target.write(source.read())
+
+        with (
+            mock.patch.object(module.os, "link", side_effect=OSError("no hard links here")),
+            mock.patch.object(module.shutil, "copyfileobj", copy),
+        ):
+            self.assertIn("No space left", module.fix_schematics()[0])
+        self.assertEqual(self.files(self.player), before)
+
+    def test_there_is_always_an_answer(self):
+        module = self.load()
+        self.assertIn("not found", self.ask(module, "!fixschem " + "x" * 300))
+        strange = self.uploaded / os.fsdecode(b"a```b\xff\n")
+        strange.mkdir()
+        self.broken(strange / "ship8.nbt")
+        answer = self.ask(module, "!fixschem")
+        self.assertEqual(answer.count("```"), 2)
+        answer.encode()
+        self.player.chmod(0)
+        self.addCleanup(self.player.chmod, 0o755)
+        self.assertIn("Permission denied", self.ask(module, "!fixschem"))
+        self.uploaded.chmod(0)
+        self.addCleanup(self.uploaded.chmod, 0o755)
+        self.assertIn("Permission denied", self.ask(module, "!fixschem"))
+
+    def test_gzip_bomb(self):
+        module = self.load()
+        for number in range(1, 5):
+            self.broken(self.player / f"ship{number}.nbt")
+        self.healthy(self.player / "ship9.nbt", "x" * 1000)
+        with (
+            mock.patch.object(module, "MAX_SCHEMATIC_SIZE", 50_000),
+            mock.patch.object(module, "is_healthy_schematic", wraps=module.is_healthy_schematic) as judge,
+        ):
+            report = "\n".join(module.fix_schematics())
+        self.assertIn("far too large", report)
+        self.assertEqual(report.count("no healthy"), 4)
+        self.assertEqual(sum(call.args[0].name == "ship9.nbt" for call in judge.call_args_list), 1)
+
+    def test_unreadable_is_not_damaged(self):
+        module = self.load()
+        self.healthy(self.player / "ship7.nbt")
+        locked = self.healthy(self.player / "ship8.nbt")
+        locked.chmod(0)
+        self.assertIn("left as it was", self.ask(module, "!fixschem"))
+        self.assertEqual(sorted(self.files_names()), ["ship7.nbt", "ship8.nbt"])
+
+    def files_names(self):
+        return [path.name for path in self.player.iterdir()]
+
+    def test_kinds_of_damage(self):
+        module = self.load()
+        self.healthy(self.player / "ship1.nbt")
+        good = gzip.compress(b"x" * 1000)
+        for number, content in enumerate((b"", b"not gzip", good[:-9], good[:10] + b"\xff" * 50 + good[-8:]), 2):
+            path = self.player / f"ship{number}.nbt"
+            path.write_bytes(content)
+            self.assertTrue(module.is_nbt_corrupted(path), content[:20])
+        self.assertFalse(module.is_nbt_corrupted(self.player / "ship1.nbt"))
+
+    def test_failure_leaves_the_file_alone(self):
+        module = self.load()
+        self.healthy(self.player / "ship7.nbt")
+        self.broken(self.player / "ship8.nbt")
+        before = self.files(self.player)
+        for function in ("replace", "fsync"):
+            with mock.patch.object(module.os, function, side_effect=OSError(28, "No space left on device")):
+                self.assertEqual(len(module.fix_schematics("Bob")), 1)
+            self.assertEqual(self.files(self.player), before)
 
 
 class Commands(Unit):
@@ -1232,7 +1491,7 @@ class Program(ServerFolder):
     def test_stop(self):
         process = self.running_bot()
         self.server_stops_then_session_closes(process)
-        self.tell("!stop")
+        self.tell_with_password("!stop")
         self.assertEqual(process.wait(20), 0)
         self.assertIn("Stopping server", self.outbox())
         last = self.outbox().splitlines()[-1]
@@ -1278,7 +1537,7 @@ class Program(ServerFolder):
                 self.marker.touch()
                 process = self.start()
                 self.server_stops_then_session_closes(process)
-                (self.tell_with_password if option else self.tell)("!sleep 1" + option)
+                self.tell_with_password("!sleep 1" + option)
                 self.assertEqual(process.wait(30), 0)
                 self.assertEqual(self.poweroff.exists(), expected)
                 self.assertNotIn("Stopping...", self.outbox().splitlines()[-1])

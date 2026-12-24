@@ -73,7 +73,7 @@
       "address": "\n🎮 Adresse : `{address}`"
     },
     "help": {
-      "body": "**Commandes disponibles :**\n`!status` — état du serveur\n`!address [adresse|auto|off]` — affiche ou choisit l'adresse que tapent les joueurs (auto : demandée à Playit)\n`!logs [n]` — dernières lignes du log (défaut 40)\n`!sleep [delay Xh/Xm] [minutes] [--shutdown]` — sleep mode (🔐 avec `--shutdown`)\n`!cancelsleep` — annule le sleep mode\n`!stop` — arrête le serveur\n`!restart` — redémarre le serveur\n`!shutdown` — arrête + éteint toute la machine 🔐\n`!backup` — sauvegarde le monde, les réglages et les mods 🔐\n`!maintenance on|off` — mode maintenance + MOTD\n`!sleepinfo on|off` — afficher/masquer le sleep mode dans le statut\n`!reload` — recharge le bot avec le code mis à jour sur disque\n`!fixschem [joueur]` — détecte et remplace les schematics .nbt corrompus (tous les joueurs si omis)\n**Shell (requiert !begin) :**\n`!begin` — ouvre une session shell sécurisée (📦 backup unique à l'ouverture) 🔐\n`!cmd`, `!ls`, `!cat`, `!mkdir`, `!mv`, `!cp`, `!rm`\n`!get <fichier>` — télécharge un fichier du serveur\n`!put [chemin]` (glisse le fichier dans le message Discord) — l'envoie sur le serveur\n`!endcmd` — ferme la session\n`!help` — ce message\n🔐 = demande le mot de passe",
+      "body": "**Commandes disponibles :**\n`!status` — état du serveur\n`!address [adresse|auto|off]` — affiche ou choisit l'adresse que tapent les joueurs (auto : demandée à Playit)\n`!logs [n]` — dernières lignes du log (défaut 40)\n`!sleep [delay Xh/Xm] [minutes] [--shutdown]` — sleep mode 🔐\n`!cancelsleep` — annule le sleep mode\n`!stop` — arrête le serveur 🔐\n`!restart` — redémarre le serveur 🔐\n`!shutdown` — arrête + éteint toute la machine 🔐\n`!backup` — sauvegarde le monde, les réglages et les mods 🔐\n`!maintenance on|off` — mode maintenance + MOTD\n`!sleepinfo on|off` — afficher/masquer le sleep mode dans le statut\n`!reload` — recharge le bot avec le code mis à jour sur disque\n`!fixschem [joueur]` — détecte et remplace les schematics .nbt corrompus (tous les joueurs si omis) 🔐\n**Shell (requiert !begin) :**\n`!begin` — ouvre une session shell sécurisée (📦 backup unique à l'ouverture) 🔐\n`!cmd`, `!ls`, `!cat`, `!mkdir`, `!mv`, `!cp`, `!rm`\n`!get <fichier>` — télécharge un fichier du serveur\n`!put [chemin]` (glisse le fichier dans le message Discord) — l'envoie sur le serveur\n`!endcmd` — ferme la session\n`!help` — ce message\n🔐 = demande le mot de passe",
       "shell_disabled": "🔒 Le shell est désactivé (`enable_shell`).",
       "poweroff_disabled": "🔒 `!shutdown` et `!sleep … --shutdown` sont désactivés (`enable_poweroff`)."
     },
@@ -193,9 +193,13 @@
   "schem": {
     "dir_not_found": "❌ Dossier introuvable : {dir}",
     "player_dir_not_found": "❌ Dossier joueur introuvable : `{player}`",
-    "replaced": "✅ {player}/{file} ← remplacé par {replacement}",
+    "replaced": "✅ {player}/{file} ← remplacé par {replacement}\n   L'ancien est gardé : {kept}",
     "no_replacement": "❌ {player}/{file} : aucun remplacant sain trouvé",
-    "none_found": "✅ Aucun schematic corrompu détecté{scope}."
+    "none_found": "✅ Aucun schematic corrompu détecté{scope}.",
+    "outside": "⛔ {path} : hors du dossier du serveur, laissé tel quel",
+    "error": "❌ {player}/{file} : laissé tel quel ({error})",
+    "link": "⛔ {path} : c'est un lien, non suivi",
+    "too_recent": "⏳ {player}/{file} : abîmé, mais écrit il y a moins d'une minute (envoi en cours ?), réessaie plus tard"
   },
   "rcon": {
     "config_error_read": "Impossible de lire server.properties",

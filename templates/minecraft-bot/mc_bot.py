@@ -24,9 +24,12 @@
 import discord
 import asyncio
 import contextlib
+import errno
 import fcntl
 import hmac
 import subprocess
+import tempfile
+import zlib
 import os
 import sys
 import re
@@ -40,7 +43,7 @@ import signal
 import socket
 import struct
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from dataclasses import asdict, dataclass, replace
 from datetime import datetime
 from pathlib import Path
@@ -1304,7 +1307,7 @@ async def handle_sleep(message: discord.Message, args: list[str]) -> None:
 
         if invalid_delay_value is not None:
             await message.channel.send(t("sleep.invalid_delay", value=invalid_delay_value))
-        elif shutdown_requested and not await ask_password(message, "!sleep --shutdown"):
+        elif not await ask_password(message, "!sleep --shutdown" if shutdown_requested else "!sleep"):
             pass  # ask_password has said why
         elif sleep_task and not sleep_task.done():  # begun while the password was typed
             await message.channel.send(t("sleep.already_active"))
@@ -1326,13 +1329,23 @@ async def handle_cancelsleep(message: discord.Message, args: list[str]) -> None:
         await message.channel.send(t("sleep.none_active"))
 
 
+def restart_expected() -> bool:
+    """Java has just ended, and the launch script is about to start it again."""
+    return AUTO_RESTART.exists()
+
+
 async def handle_stop(message: discord.Message, args: list[str]) -> None:
+    if not is_server_running() and not restart_expected():
+        await message.channel.send(t("cmd.stop.already_stopped"))
+        return
+    if not await ask_password(message, "!stop"):
+        return
+    # Looked at again: the server may have stopped while the password was typed.
     if is_server_running():
         async with must_finish():
             delivered = await request_stop(SLEEP_STOP)
             await message.channel.send(t("cmd.stop.stopping" if delivered else "cmd.stop.not_delivered"))
-    elif AUTO_RESTART.exists():
-        # Java has just ended, and the launch script is about to start it again.
+    elif restart_expected():
         SLEEP_STOP.touch()
         AUTO_RESTART.unlink(missing_ok=True)
         await message.channel.send(t("cmd.stop.stopping"))
@@ -1340,14 +1353,25 @@ async def handle_stop(message: discord.Message, args: list[str]) -> None:
         await message.channel.send(t("cmd.stop.already_stopped"))
 
 
-async def handle_restart(message: discord.Message, args: list[str]) -> None:
+def restart_obstacle() -> str | None:
     if poweroff_pending:
-        await message.channel.send(t("cmd.shutdown.already_pending"))
-    elif is_server_running():
-        delivered = await request_stop(AUTO_RESTART)
-        await message.channel.send(t("cmd.restart.restarting" if delivered else "cmd.stop.not_delivered"))
-    else:
-        await message.channel.send(t("cmd.restart.already_stopped"))
+        return t("cmd.shutdown.already_pending")
+    if not is_server_running():
+        return t("cmd.restart.already_stopped")
+    return None
+
+
+async def handle_restart(message: discord.Message, args: list[str]) -> None:
+    obstacle = restart_obstacle()
+    if obstacle is None:
+        if not await ask_password(message, "!restart"):
+            return
+        obstacle = restart_obstacle()  # it may have changed while the password was typed
+    if obstacle:
+        await message.channel.send(obstacle)
+        return
+    delivered = await request_stop(AUTO_RESTART)
+    await message.channel.send(t("cmd.restart.restarting" if delivered else "cmd.stop.not_delivered"))
 
 
 def shutdown_obstacle() -> str | None:
@@ -1966,23 +1990,31 @@ async def receive_server_file(message: discord.Message, args: list[str]) -> None
 # ============================================================
 
 
-def is_nbt_corrupted(path: Path) -> bool:
-    """A valid WorldEdit/Sponge .nbt file is a valid gzip stream — checked
-    by decompressing it fully rather than comparing file sizes (unreliable,
-    since a legitimate original can vary in size across versions).
+MAX_SCHEMATIC_SIZE = 256 * 1024 * 1024  # once decompressed
+UPLOAD_SECONDS = 60
 
-    On a truncated stream (the real-world case of a corrupted .nbt), the
-    gzip module raises EOFError rather than OSError — unlike `gzip -t` in
-    bash, EOFError does NOT inherit from OSError in Python, so both are
-    caught explicitly."""
-    is_corrupted = False
+
+def is_nbt_corrupted(path: Path) -> bool:
+    """A valid schematic is a valid gzip stream: it is read to the end, since
+    sizes say nothing. Raises OSError for a file that cannot be judged, which
+    is not the same as a damaged one."""
+    size = 0
     try:
         with gzip.open(path, "rb") as handle:
-            while handle.read(65536):
-                pass
-    except (OSError, EOFError):
-        is_corrupted = True
-    return is_corrupted
+            while chunk := handle.read(65536):
+                size += len(chunk)
+                if size > MAX_SCHEMATIC_SIZE:
+                    raise OSError(errno.EFBIG, "far too large for a schematic")
+    except (gzip.BadGzipFile, EOFError, zlib.error):
+        return True
+    return size == 0  # a full disk leaves empty files, which gzip accepts
+
+
+def is_healthy_schematic(path: Path) -> bool:
+    try:
+        return path.is_file() and not path.is_symlink() and not is_nbt_corrupted(path)
+    except OSError:
+        return False
 
 
 def _schem_prefix(stem: str) -> str | None:
@@ -1995,7 +2027,7 @@ def _schem_version(stem: str) -> int | None:
     return int(match.group(1)) if match else None
 
 
-def find_replacement(broken_path: Path) -> Path | None:
+def find_replacement(broken_path: Path, healthy: Callable[[Path], bool]) -> Path | None:
     """Looks in the same folder for the best healthy replacement for a
     corrupted schematic, following the usual manual approach: prefer the
     closest healthy lower version (e.g. ship8 corrupted → ship7
@@ -2008,7 +2040,9 @@ def find_replacement(broken_path: Path) -> Path | None:
     if prefix is not None and version is not None:
         candidates: list[tuple[int, Path]] = []
         for candidate_path in broken_path.parent.glob(f"{prefix}*.nbt"):
-            if candidate_path != broken_path and not is_nbt_corrupted(candidate_path):
+            # "ship*" also finds "shipyard7", another series.
+            same_series = _schem_prefix(candidate_path.stem) == prefix and candidate_path != broken_path
+            if same_series and healthy(candidate_path):
                 candidate_version = _schem_version(candidate_path.stem)
                 if candidate_version is not None:
                     candidates.append((candidate_version, candidate_path))
@@ -2023,60 +2057,154 @@ def find_replacement(broken_path: Path) -> Path | None:
     return replacement
 
 
-def fix_schematics(target_player: str | None = None) -> list[str]:
-    """Scans schematics/uploaded/<player>/*.nbt (all players, or a single
-    one if specified), replacing each corrupted file with the closest
-    healthy schematic from the same series. Ignores .broken and anything
-    that isn't .nbt. Returns a line-by-line report."""
+def keep_broken_file(path: Path) -> Path:
+    """Gives the file a second name next to it, and returns it. Never replaces
+    a copy kept earlier: both ways of creating it fail if the name is taken."""
+    number = 0
+    while True:
+        number += 1
+        kept = path.with_name(f"{path.name}.broken" + (f"_{number}" if number > 1 else ""))
+        try:
+            os.link(path, kept, follow_symlinks=False)
+            return kept
+        except FileExistsError:
+            continue
+        except OSError:
+            pass  # a file system without hard links: copy
+        try:
+            target = open(kept, "xb")
+        except FileExistsError:
+            continue
+        try:
+            with target, open(path, "rb") as source:
+                shutil.copyfileobj(source, target)
+                target.flush()
+                os.fsync(target.fileno())
+            shutil.copystat(path, kept)
+            return kept
+        except OSError:
+            kept.unlink(missing_ok=True)  # ours, and incomplete
+            raise
+
+
+def replace_schematic(broken: Path, healthy: Path) -> Path:
+    """Puts a copy of `healthy` in place of `broken` in one step. Returns where
+    the broken file was kept."""
+    seen = broken.lstat()
+    descriptor, draft_name = tempfile.mkstemp(prefix=".fixschem-", suffix=".tmp", dir=broken.parent)
+    draft = Path(draft_name)
+    try:
+        with os.fdopen(descriptor, "wb") as target, open(healthy, "rb") as source:
+            shutil.copyfileobj(source, target)
+            target.flush()
+            os.fsync(target.fileno())
+        shutil.copymode(broken, draft)
+        kept = keep_broken_file(broken)
+        try:
+            now = broken.lstat()
+            if (now.st_ino, now.st_mtime_ns, now.st_size) != (seen.st_ino, seen.st_mtime_ns, seen.st_size):
+                raise OSError(errno.EBUSY, "it has just changed")
+            os.replace(draft, broken)
+        except OSError:
+            kept.unlink()  # nothing was replaced: the file still has its own name
+            raise
+        return kept
+    finally:
+        draft.unlink(missing_ok=True)
+
+
+def printable(name: Any) -> str:
+    """A file name, for a Discord message: players choose these names."""
+    text = str(name).encode("utf-8", "replace").decode()
+    return "".join("'" if character == "`" else character if character.isprintable() else "?" for character in text)
+
+
+def schematic_folders(target_player: str | None) -> tuple[list[Path], list[str]]:
+    """The players' folders to look at, and what to say about the others. No
+    link is followed: a schematic has no reason to be one, and a link could
+    lead to any other file."""
+    try:
+        inside = SCHEMATICS_DIR.resolve(strict=True).is_relative_to(SERVER_DIR.resolve())
+        names = sorted(os.listdir(SCHEMATICS_DIR)) if inside else []
+    except (FileNotFoundError, NotADirectoryError):
+        return [], [t("schem.dir_not_found", dir=SCHEMATICS_DIR)]
+    if not inside:
+        return [], [t("schem.outside", path=SCHEMATICS_DIR)]
+    if target_player is not None:
+        if target_player in (".", "..") or "/" in target_player:
+            return [], [t("schem.outside", path=printable(target_player))]
+        if target_player not in names:
+            return [], [t("schem.player_dir_not_found", player=printable(target_player))]
+        names = [target_player]
+    folders = [SCHEMATICS_DIR / name for name in names]
+    links = [t("schem.link", path=printable(folder.name)) for folder in folders if folder.is_symlink()]
+    return [folder for folder in folders if folder.is_dir() and not folder.is_symlink()], links
+
+
+def fix_folder(folder: Path) -> list[str]:
+    """One player's schematics. Returns a line for each file worth one."""
     report: list[str] = []
+    judged: dict[Path, bool] = {}
 
-    if not SCHEMATICS_DIR.is_dir():
-        report.append(t("schem.dir_not_found", dir=SCHEMATICS_DIR))
-    else:
-        player_dirs: list[Path] = []
-        if target_player:
-            candidate_dir = SCHEMATICS_DIR / target_player
-            if candidate_dir.is_dir():
-                player_dirs = [candidate_dir]
-            else:
-                report.append(t("schem.player_dir_not_found", player=target_player))
-        else:
-            player_dirs = [entry for entry in SCHEMATICS_DIR.iterdir() if entry.is_dir()]
+    def healthy(path: Path) -> bool:
+        if path not in judged:
+            judged[path] = is_healthy_schematic(path)
+        return judged[path]
 
-        any_broken = False
-        for player_dir in sorted(player_dirs):
-            for schem_file in sorted(player_dir.glob("*.nbt")):
-                if is_nbt_corrupted(schem_file):
-                    any_broken = True
-                    replacement = find_replacement(schem_file)
-                    if replacement:
-                        shutil.copyfile(replacement, schem_file)
-                        report.append(
-                            t(
-                                "schem.replaced",
-                                player=player_dir.name,
-                                file=schem_file.name,
-                                replacement=replacement.name,
-                            )
-                        )
-                    else:
-                        report.append(t("schem.no_replacement", player=player_dir.name, file=schem_file.name))
+    try:
+        names = sorted(os.listdir(folder))
+    except OSError as error:
+        return [t("schem.error", player=printable(folder.name), file="", error=error.strerror)]
+    for schematic in (folder / name for name in names if name.endswith(".nbt")):
+        labels = {"player": printable(folder.name), "file": printable(schematic.name)}
+        try:
+            if schematic.is_symlink():
+                report.append(t("schem.link", path=f"{labels['player']}/{labels['file']}"))
+                continue
+            if not schematic.is_file() or not is_nbt_corrupted(schematic):
+                continue
+            if time.time() - schematic.stat().st_mtime < UPLOAD_SECONDS:
+                report.append(t("schem.too_recent", **labels))
+                continue
+            replacement = find_replacement(schematic, healthy)
+            if replacement is None:
+                report.append(t("schem.no_replacement", **labels))
+                continue
+            kept = replace_schematic(schematic, replacement).relative_to(SERVER_DIR)
+            report.append(t("schem.replaced", replacement=printable(replacement.name), kept=printable(kept), **labels))
+        except OSError as error:
+            report.append(t("schem.error", error=error.strerror or error, **labels))
+    return report
 
-        if not any_broken and not report:
-            scope = t("cmd.fixschem.scope_player", player=target_player) if target_player else ""
-            report.append(t("schem.none_found", scope=scope))
 
+def fix_schematics(target_player: str | None = None) -> list[str]:
+    """Scans schematics/uploaded/<player>/*.nbt (all players, or a single one)
+    and replaces each damaged file with the closest healthy one of the same
+    series. The damaged file is kept next to it. Nothing is read or written
+    outside the server's folder. Returns a line-by-line report."""
+    try:
+        folders, report = schematic_folders(target_player)
+    except OSError as error:
+        return [t("schem.error", player=SCHEMATICS_DIR.name, file="", error=error.strerror)]
+    for folder in folders:
+        report += fix_folder(folder)
+    if not report:
+        scope = t("cmd.fixschem.scope_player", player=printable(target_player)) if target_player else ""
+        report.append(t("schem.none_found", scope=scope))
     return report
 
 
 async def handle_fixschem(message: discord.Message, args: list[str]) -> None:
-    """!fixschem [player] — scans (all players if omitted) and
-    automatically repairs corrupted .nbt schematics."""
+    """!fixschem [player] — repairs damaged .nbt schematics, of all players if
+    none is named. Asks the password: it replaces files."""
+    if not await ask_password(message, "!fixschem"):
+        return
     target_player = args[0] if args else None
-    scope = t("cmd.fixschem.scope_player", player=target_player) if target_player else ""
-    await message.channel.send(t("cmd.fixschem.scanning", scope=scope))
-    report = await asyncio.get_event_loop().run_in_executor(None, fix_schematics, target_player)
-    await send_command_output(message, "\n".join(report), filename="fixschem_report.txt")
+    scope = t("cmd.fixschem.scope_player", player=printable(target_player)) if target_player else ""
+    async with must_finish():
+        await tell(message.channel, t("cmd.fixschem.scanning", scope=scope))
+        report = await asyncio.get_running_loop().run_in_executor(None, fix_schematics, target_player)
+        await send_command_output(message, "\n".join(report), filename="fixschem_report.txt")
 
 
 def reload_obstacle() -> str | None:
