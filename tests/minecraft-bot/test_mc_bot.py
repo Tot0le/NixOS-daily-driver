@@ -141,7 +141,7 @@ class Unit(ServerFolder):
         spec.loader.exec_module(module)
         self.channel = Channel()
         module.client.channels = {3: self.channel}
-        self.reply = SimpleNamespace(content="open sesame", delete=mock.AsyncMock())
+        self.reply = SimpleNamespace(content="open sesame", channel=self.channel, delete=mock.AsyncMock())
         module.client.wait_for = mock.AsyncMock(return_value=self.reply)
         return module
 
@@ -308,6 +308,240 @@ class Shell(Unit):
             self.assertFalse(module.shell_authenticated)
 
         asyncio.run(scenario())
+
+
+class Password(Unit):
+    """!begin, !backup, !shutdown and !sleep --shutdown ask for it each time."""
+
+    COMMANDS = ("!begin", "!backup", "!shutdown", "!sleep 5 --shutdown")
+
+    def load(self, **config):
+        module = super().load(**{"enable_shell": True, "enable_poweroff": True, **config})
+        module.stop_and_power_off = mock.AsyncMock()
+        module.run_sleep_mode = mock.AsyncMock()
+        return module
+
+    def done(self, module):
+        """What a command that went through would have left behind."""
+        return (
+            len(self.finished_backups()),
+            module.stop_and_power_off.await_count,
+            module.run_sleep_mode.call_count,
+            module.shell_authenticated,
+        )
+
+    def test_right_password(self):
+        expected = {
+            "!begin": (1, 0, 0, True),
+            "!backup": (1, 0, 0, False),
+            "!shutdown": (0, 1, 0, False),
+            "!sleep 5 --shutdown": (0, 0, 1, False),
+        }
+        for command, result in expected.items():
+            with self.subTest(command):
+                shutil.rmtree(self.backups, ignore_errors=True)
+                module = self.load()
+                self.assertIn("send your password", self.ask(module, command))
+                self.assertEqual(self.done(module), result)
+                self.reply.delete.assert_awaited()
+        self.reply.delete.reset_mock()
+
+    def test_works_without_the_shell(self):
+        for command in self.COMMANDS[1:]:
+            module = self.load(enable_shell=False)
+            self.ask(module, command)
+            self.assertNotEqual(self.done(module)[:3], (0, 0, 0), command)
+            self.assertFalse(module.shell_authenticated)
+            shutil.rmtree(self.backups, ignore_errors=True)
+
+    def test_asked_every_time(self):
+        module = self.load()
+        for number in (1, 2):
+            self.ask(module, "!backup")
+            self.assertEqual(module.client.wait_for.await_count, number)
+        self.ask(module, "!begin")
+        self.ask(module, "!backup")  # an open shell changes nothing
+        self.assertEqual(module.client.wait_for.await_count, 4)
+
+    def test_nothing_happens_before_the_password_nor_after_a_wrong_one(self):
+        for command in self.COMMANDS:
+            for answer in ("wrong", "", asyncio.TimeoutError):
+                with self.subTest(command, answer=answer):
+                    module = self.load()
+                    seen = []
+
+                    async def wait_for(_event, check, timeout, module=module, answer=answer, seen=seen):
+                        seen.append((self.done(module), module.backups_running, self.backups.exists()))
+                        if isinstance(answer, type):
+                            raise answer
+                        self.reply.content = answer
+                        return self.reply
+
+                    module.client.wait_for = wait_for
+                    text = self.ask(module, command)
+                    self.assertIn("Wrong password" if isinstance(answer, str) else "No password received", text)
+                    self.assertEqual(seen, [((0, 0, 0, False), 0, False)])
+                    self.assertEqual(self.done(module), (0, 0, 0, False))
+                    module.state["password_guard"]["failures"] = 0
+                    module.save_state(module.state)
+
+    def test_no_password_set(self):
+        for command in self.COMMANDS:
+            module = self.load(shell_password="")
+            self.reply.content = ""
+            self.assertIn("`shell_password` in `bot_config.json`", self.ask(module, command), command)
+            module.client.wait_for.assert_not_awaited()
+            self.assertEqual(self.done(module), (0, 0, 0, False))
+
+    def test_message_that_cannot_be_deleted(self):
+        for command in self.COMMANDS:
+            module = self.load()
+            self.reply.delete.side_effect = PermissionError
+            self.assertIn("still visible", self.ask(module, command), command)
+
+    def test_disabled_commands_do_not_ask(self):
+        module = self.load(enable_shell=False, enable_poweroff=False)
+        for command, key in (
+            ("!begin", "enable_shell"),
+            ("!shutdown", "poweroff"),
+            ("!sleep 5 --shutdown", "poweroff"),
+        ):
+            self.assertIn(key, self.ask(module, command))
+        module.client.wait_for.assert_not_awaited()
+
+    def test_plain_sleep_does_not_ask(self):
+        module = self.load()
+        self.ask(module, "!sleep 5")
+        module.client.wait_for.assert_not_awaited()
+        self.assertFalse(module.run_sleep_mode.call_args.args[3])
+
+    def test_blocked_after_five_failures(self):
+        now = time.time()
+        for number, command in enumerate((*self.COMMANDS, "!backup"), 1):
+            module = self.load()  # each time another start of the bot
+            self.reply.content = f"guess {number}"
+            answer = self.ask(module, command)
+            self.assertIn("no password is accepted for 15" if number == 5 else f"Attempts left: {5 - number}.", answer)
+        for later, blocked in ((0, True), (14 * 60, True), (15 * 60 + 60, False)):
+            for command in self.COMMANDS:
+                module = self.load()  # the right password, this time
+                with mock.patch.object(module.time, "time", return_value=now + later):
+                    answer = self.ask(module, command)
+                with self.subTest(command, later=later):
+                    self.assertEqual("try again in" in answer, blocked)
+                    self.assertEqual(module.client.wait_for.await_count, 0 if blocked else 1)
+                    self.assertEqual(self.done(module) == (0, 0, 0, False), blocked)
+                shutil.rmtree(self.backups, ignore_errors=True)
+
+    def test_success_forgets_the_failures(self):
+        module = self.load()
+        for content in ("a", "b", "c", "d", "open sesame", "e"):
+            self.reply.content = content
+            answer = self.ask(module, "!shutdown")
+        self.assertIn("Attempts left: 4.", answer)
+        self.assertEqual(module.stop_and_power_off.await_count, 1)
+
+    def test_clock_set_back(self):
+        module = self.load()
+        module.state["password_guard"] = {"failures": 0, "blocked_until": time.time() + 10**7}
+        self.assertIn("try again in 15 min", self.ask(module, "!backup"))
+        with mock.patch.object(module.time, "time", return_value=time.time() + 16 * 60):
+            self.assertIn("✅ Backup", self.ask(module, "!backup"))
+
+    def test_attempt_that_cannot_be_counted(self):
+        module = self.load()
+        with mock.patch.object(module, "save_state", side_effect=OSError("disk full")):
+            self.assertIn("could not be recorded", self.ask(module, "!shutdown"))
+        self.assertEqual(self.done(module), (0, 0, 0, False))
+
+    def test_two_commands_cancel_each_other(self):
+        """A thief's !shutdown must not be confirmed by the owner's password."""
+        for first, second in (("!shutdown", "!backup"), ("!backup", "!shutdown")):
+            module = self.load()
+
+            async def wait_for(_event, check, timeout):
+                await asyncio.sleep(0.4)
+                return self.reply
+
+            module.client.wait_for = wait_for
+
+            async def scenario(module=module, first=first, second=second):
+                task = asyncio.create_task(module.on_message(self.message(first)))
+                await asyncio.sleep(0.1)
+                self.assertIn(f"`{first}`: send your password", self.channel.sent[-1])
+                await module.on_message(self.message(second))
+                self.assertIn("both are cancelled", self.channel.sent[-1])
+                await asyncio.wait_for(task, 2)
+                password = self.message("open sesame")
+                password.delete = mock.AsyncMock()
+                await module.on_message(password)
+                password.delete.assert_awaited_once()
+
+            asyncio.run(scenario())
+            self.assertEqual(self.done(module), (0, 0, 0, False))
+            self.assertIsNone(module.password_question)
+            self.assertIn("✅ Backup", self.ask(module, "!backup"))  # and the next one works
+            shutil.rmtree(self.backups)
+
+    def test_late_messages_are_deleted_whatever_they_say(self):
+        module = self.load()
+        module.client.wait_for = mock.AsyncMock(side_effect=asyncio.TimeoutError)
+
+        async def send(text, author=4):
+            message = self.message(text, author=author)
+            message.delete = mock.AsyncMock()
+            await module.on_message(message)
+            return message.delete.await_count
+
+        self.assertEqual(asyncio.run(send("open sesame")), 0)  # nothing was asked
+        self.ask(module, "!backup")
+        answers = []
+        for text in ("open sesame", "wrong"):
+            self.assertEqual(asyncio.run(send(text)), 1)
+            answers.append(self.channel.sent[-1])
+        self.assertEqual(answers[0], answers[1])  # nothing tells the right one
+        self.assertEqual(asyncio.run(send("!help")), 0)
+        self.assertEqual(asyncio.run(send("hello", author=5)), 0)
+        self.assertEqual(self.done(module), (0, 0, 0, False))
+        module.late_password_until = 0
+        self.assertEqual(asyncio.run(send("open sesame")), 0)
+
+    def test_passwords_that_could_not_work_are_refused_at_the_start(self):
+        for password in (" x", "x ", "   ", "!help me"):
+            with self.assertRaises(SystemExit) as error:
+                self.load(shell_password=password)
+            self.assertIn('"shell_password"', str(error.exception))
+
+    def test_who_and_what_can_answer(self):
+        module = self.load()
+        self.ask(module, "!backup")
+        check = module.client.wait_for.await_args.kwargs["check"]
+        self.assertTrue(check(self.message("guess")))
+        self.assertTrue(check(self.message("!guess")))
+        self.assertFalse(check(self.message("guess", author=5)))
+        self.assertFalse(check(self.message("guess", channel=Channel(2))))
+        self.assertFalse(check(self.message("!STATUS now")))  # a command is not a wrong password
+
+    def test_state_changed_while_the_password_was_typed(self):
+        for command, change, expected in (
+            ("!backup", "poweroff_pending", "about to power off"),
+            ("!begin", "poweroff_pending", "about to power off"),
+            ("!shutdown", "backups_running", "backup is running"),
+        ):
+            module = self.load()
+
+            async def wait_for(_event, check, timeout, module=module, change=change):
+                setattr(module, change, 1)
+                return self.reply
+
+            module.client.wait_for = wait_for
+            self.assertIn(expected, self.ask(module, command))
+            self.assertEqual(self.done(module), (0, 0, 0, False))
+
+    def test_damaged_state_file(self):
+        for guard in ("null", "[]", '{"failures": "x", "blocked_until": 0}', '{"failures": 1}'):
+            (self.server / ".bot_state.json").write_text('{"password_guard": %s}' % guard)
+            self.assertEqual(self.load().state["password_guard"], {"failures": 0, "blocked_until": 0.0})
 
 
 class Commands(Unit):
@@ -664,6 +898,7 @@ class Doubts(Unit):
         self.channel.send = mock.AsyncMock(side_effect=ConnectionError("Discord is away"))
         done = SimpleNamespace(returncode=0, stderr="")
         with (
+            mock.patch.object(module, "ask_password", mock.AsyncMock(return_value=True)),
             mock.patch.object(module, "save_state", side_effect=OSError("disk full")),
             mock.patch.object(module.subprocess, "run", return_value=done) as run,
         ):
@@ -679,6 +914,7 @@ class Doubts(Unit):
             # The machine is going down: still no backup.
             self.assertIn("about to power off", await self.say(module, "!backup"))
 
+        module.ask_password = mock.AsyncMock(return_value=True)
         with mock.patch.object(module.subprocess, "run", return_value=done) as run:
             asyncio.run(scenario())
         run.assert_called_once()
@@ -955,6 +1191,12 @@ class Program(ServerFolder):
         draft.write_text(text)
         draft.rename(self.discord / "inbox" / f"{time.monotonic_ns()}")
 
+    def tell_with_password(self, text):
+        asked = self.outbox().count("send your password")
+        self.tell(text)
+        self.wait_for(lambda: self.outbox().count("send your password") > asked, "password asked")
+        self.tell(CONFIG["shell_password"])
+
     def outbox(self):
         path = self.discord / "outbox"
         return path.read_text() if path.exists() else ""
@@ -1001,7 +1243,7 @@ class Program(ServerFolder):
     def test_shutdown_goes_to_the_end(self):
         process = self.running_bot(enable_poweroff=True)
         self.server_stops_then_session_closes(process)
-        self.tell("!shutdown")
+        self.tell_with_password("!shutdown")
         self.assertEqual(process.wait(20), 0)
         self.assertEqual(self.poweroff.read_text(), "--no-ask-password poweroff\n")
         self.assertIn("Powering off the machine now", self.outbox())
@@ -1013,7 +1255,7 @@ class Program(ServerFolder):
         properties.write_text(ready.replace("rcon.password=", "rcon.password=notyet"))
         process = self.running_bot(enable_poweroff=True)
         self.server_stops_then_session_closes(process)
-        self.tell("!shutdown")
+        self.tell_with_password("!shutdown")
         time.sleep(3)
         self.assertFalse(self.poweroff.exists())
         properties.write_text(ready)
@@ -1036,7 +1278,7 @@ class Program(ServerFolder):
                 self.marker.touch()
                 process = self.start()
                 self.server_stops_then_session_closes(process)
-                self.tell("!sleep 1" + option)
+                (self.tell_with_password if option else self.tell)("!sleep 1" + option)
                 self.assertEqual(process.wait(30), 0)
                 self.assertEqual(self.poweroff.exists(), expected)
                 self.assertNotIn("Stopping...", self.outbox().splitlines()[-1])
@@ -1045,7 +1287,7 @@ class Program(ServerFolder):
     def test_backup_survives_the_end_of_the_session(self):
         process = self.running_bot()
         self.rcon.delays["save-all flush"] = 3
-        self.tell("!backup")
+        self.tell_with_password("!backup")
         self.wait_for(lambda: "save-all flush" in self.rcon.log, "backup started")
         self.marker.unlink()
         self.close_terminal(process)
@@ -1058,7 +1300,7 @@ class Program(ServerFolder):
     def test_next_bot_waits_for_the_end_of_a_backup(self):
         first = self.running_bot()
         self.rcon.delays["save-all flush"] = 3
-        self.tell("!backup")
+        self.tell_with_password("!backup")
         self.wait_for(lambda: "save-all flush" in self.rcon.log, "backup started")
         self.close_terminal(first)
         self.wait_for(lambda: (self.server / ".bot.lock").read_text() == "closing", "closing note")
@@ -1084,6 +1326,26 @@ class Program(ServerFolder):
         self.addCleanup(agent.stop)
         self.tell("!reload")
         self.wait_for(lambda: "one.example.com:9001" in self.outbox(), "address in the status")
+
+    def test_block_survives_reload_and_restart(self):
+        process = self.running_bot()
+        for number in range(5):
+            asked = self.outbox().count("send your password")
+            self.tell("!backup")
+            self.wait_for(lambda asked=asked: self.outbox().count("send your password") > asked, "password asked")
+            self.tell(f"guess {number}")
+            self.wait_for(lambda number=number: self.outbox().count("rong password") > number, "refused")
+        self.assertEqual(self.outbox().count("DELETED"), 5)
+        self.tell("!reload")
+        self.wait_for(lambda: process.text.count("Connected as") == 2, "new code connected")
+        self.tell("!backup")
+        self.wait_for(lambda: self.outbox().count("try again in") == 1, "blocked after a reload")
+        process.terminate()
+        process.wait(15)
+        self.start()
+        self.tell("!backup")
+        self.wait_for(lambda: self.outbox().count("try again in") == 2, "blocked after a restart")
+        self.assertEqual(self.finished_backups(), [])
 
     def test_reload(self):
         process = self.running_bot()

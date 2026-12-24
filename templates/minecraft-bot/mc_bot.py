@@ -32,6 +32,7 @@ import sys
 import re
 import shutil
 import json
+import math
 import io
 import ipaddress
 import gzip
@@ -72,7 +73,7 @@ class Config:
     language: str = "en"
     start_with_server: bool = True  # read by bot.sh, checked here
     enable_shell: bool = False
-    shell_password: str = ""
+    shell_password: str = ""  # also asked by !backup and to power off
     shell_timeout_minutes: float = 10
     enable_poweroff: bool = False
     playit_socket: str = ""  # empty: the usual places
@@ -113,6 +114,9 @@ def load_config(path: Path) -> Config:
             if not isinstance(raw[key], str):
                 problems.append(f'"{key}" must be a text between quotes')
             values[key] = raw[key]
+    password = raw.get("shell_password")
+    if isinstance(password, str) and (password != password.strip() or password.startswith("!")):
+        problems.append('"shell_password" must not start with "!" nor have spaces around it')
     if "shell_timeout_minutes" in raw:
         minutes = raw["shell_timeout_minutes"]
         if isinstance(minutes, bool) or not isinstance(minutes, (int, float)) or not 0 < minutes <= 1440:
@@ -123,6 +127,8 @@ def load_config(path: Path) -> Config:
 
     if path.stat().st_mode & 0o077:
         print(f"[mc_bot] Warning: other accounts may read {path}. Run: chmod 600 {path}")
+    if password and len(password) < 12:
+        print("[mc_bot] Warning: shell_password is short, 12 characters or more are safer")
     if "rcon_port" in raw or "rcon_password" in raw:
         print("[mc_bot] rcon_port and rcon_password are no longer used (server.properties is): remove them")
     return Config(**values)
@@ -241,6 +247,20 @@ def load_state() -> dict[str, Any]:
             "maintenance": False,
             "sleep_info": None,  # text shown in the status embed for sleep mode
         }
+    # The sleep mode does not survive a restart of the bot: neither may its text.
+    result["sleep_info"] = None
+    playit = result.get("playit")
+    if not (isinstance(playit, dict) and playit.keys() == {"address", "socket", "disabled"}):
+        result["playit"] = None  # what Playit last answered, see refresh_playit_address()
+    guard = result.get("password_guard")
+    if not (
+        isinstance(guard, dict)
+        and guard.keys() == {"failures", "blocked_until"}
+        and type(guard["failures"]) is int
+        and type(guard["blocked_until"]) in (int, float)
+    ):
+        # Wrong passwords in a row, and until when no other is accepted.
+        result["password_guard"] = {"failures": 0, "blocked_until": 0.0}
     return result
 
 
@@ -256,10 +276,6 @@ def save_state(current_state: dict[str, Any]) -> None:
 
 
 state: dict[str, Any] = load_state()
-# The sleep mode does not survive a restart of the bot: neither may its text.
-state["sleep_info"] = None
-if not (isinstance(state.get("playit"), dict) and state["playit"].keys() == {"address", "socket", "disabled"}):
-    state["playit"] = None  # what Playit last answered, see refresh_playit_address()
 
 # ============================================================
 #  In-memory state (current session only)
@@ -267,6 +283,8 @@ if not (isinstance(state.get("playit"), dict) and state["playit"].keys() == {"ad
 
 shell_authenticated: bool = False
 shell_commands_running: int = 0
+password_question: "asyncio.Future[discord.Message] | None" = None  # the one being asked
+late_password_until: float = 0.0  # time.monotonic(), see delete_late_password()
 shell_last_used: float = 0.0  # time.monotonic() at the end of the last command
 shell_expiry_task: "asyncio.Task[None] | None" = None
 # Work that must be finished before the bot may exit (see main()).
@@ -1286,6 +1304,10 @@ async def handle_sleep(message: discord.Message, args: list[str]) -> None:
 
         if invalid_delay_value is not None:
             await message.channel.send(t("sleep.invalid_delay", value=invalid_delay_value))
+        elif shutdown_requested and not await ask_password(message, "!sleep --shutdown"):
+            pass  # ask_password has said why
+        elif sleep_task and not sleep_task.done():  # begun while the password was typed
+            await message.channel.send(t("sleep.already_active"))
         else:
             sleep_task = asyncio.get_event_loop().create_task(
                 run_sleep_mode(message.channel, inactivity_minutes, delay_seconds, shutdown_requested)
@@ -1328,16 +1350,27 @@ async def handle_restart(message: discord.Message, args: list[str]) -> None:
         await message.channel.send(t("cmd.restart.already_stopped"))
 
 
-async def handle_shutdown(message: discord.Message, args: list[str]) -> None:
+def shutdown_obstacle() -> str | None:
     if not CONFIG.enable_poweroff:
-        await message.channel.send(t("cmd.shutdown.disabled"))
-    elif backups_running or mc_backup.is_busy(mc_backup.backup_root(SERVER_DIR)):
-        await message.channel.send(t("cmd.shutdown.backup_running"))
-    elif poweroff_pending:
-        await message.channel.send(t("cmd.shutdown.already_pending"))
-    else:
-        async with must_finish():
-            await stop_and_power_off(message.channel, t("cmd.shutdown.stopping"))
+        return t("cmd.shutdown.disabled")
+    if backups_running or mc_backup.is_busy(mc_backup.backup_root(SERVER_DIR)):
+        return t("cmd.shutdown.backup_running")
+    if poweroff_pending:
+        return t("cmd.shutdown.already_pending")
+    return None
+
+
+async def handle_shutdown(message: discord.Message, args: list[str]) -> None:
+    obstacle = shutdown_obstacle()
+    if obstacle is None:
+        if not await ask_password(message, "!shutdown"):
+            return
+        obstacle = shutdown_obstacle()  # it may have changed while the password was typed
+    if obstacle:
+        await message.channel.send(obstacle)
+        return
+    async with must_finish():
+        await stop_and_power_off(message.channel, t("cmd.shutdown.stopping"))
 
 
 HOST_LABEL = re.compile(r"(?!-)[A-Za-z0-9_-]{1,63}(?<!-)")
@@ -1505,13 +1538,149 @@ async def handle_sleepinfo(message: discord.Message, args: list[str]) -> None:
         await update_status()
 
 
+PASSWORD_ATTEMPTS = 5
+PASSWORD_BLOCK_SECONDS = 15 * 60
+LATE_PASSWORD_SECONDS = 120
+
+
+def password_block_remaining() -> float:
+    """Seconds during which no password is accepted, 0 most of the time."""
+    guard = state["password_guard"]
+    remaining = guard["blocked_until"] - time.time()
+    if remaining > PASSWORD_BLOCK_SECONDS:
+        # The clock was set back: never block for longer than announced.
+        guard["blocked_until"] = time.time() + PASSWORD_BLOCK_SECONDS
+        remaining = PASSWORD_BLOCK_SECONDS
+    return max(0.0, remaining)
+
+
+def count_password_failure() -> bool:
+    """Counts a failure on the disk. False if it cannot be written."""
+    failures = state["password_guard"]["failures"] + 1
+    guard = {"failures": failures, "blocked_until": 0.0}
+    if failures >= PASSWORD_ATTEMPTS:
+        guard = {"failures": 0, "blocked_until": time.time() + PASSWORD_BLOCK_SECONDS}
+    try:
+        save_state({**state, "password_guard": guard})
+    except OSError as error:
+        print(f"[mc_bot] State not saved: {error}")
+        return False
+    state["password_guard"] = guard
+    return True
+
+
+def forget_password_failures() -> None:
+    state["password_guard"] = {"failures": 0, "blocked_until": 0.0}
+    try:
+        save_state(state)
+    except OSError as error:
+        print(f"[mc_bot] State not saved: {error}")
+
+
+def is_command(text: str) -> bool:
+    words = text.split()
+    return bool(words) and words[0].lower() in COMMAND_REGISTRY
+
+
+def expect_late_password() -> None:
+    global late_password_until
+    late_password_until = time.monotonic() + LATE_PASSWORD_SECONDS
+
+
+async def delete_password(message: discord.Message) -> bool:
+    try:
+        await message.delete()
+        return True
+    except Exception:
+        await tell(message.channel, t("password.visible"))
+        return False
+
+
+async def delete_late_password(message: discord.Message) -> None:
+    """A password sent too late must not stay readable. Every message that is
+    not a command goes, right or wrong: deleting only the right one would let a
+    thief guess without limit."""
+    if await delete_password(message):
+        await tell(message.channel, t("password.late"))
+
+
+async def ask_password(message: discord.Message, command: str) -> bool:
+    """Asks for shell_password: a stolen Discord account must not be enough for
+    what can fill the disk, power the machine off or open a shell. Says in
+    Discord why the answer is no. `command` is named in the question, so that
+    the owner sees what the password will allow."""
+    global password_question
+    channel = message.channel
+    if not CONFIG.shell_password:
+        await channel.send(t("password.missing"))
+        return False
+    blocked = password_block_remaining()
+    if blocked:
+        expect_late_password()
+        await channel.send(t("password.blocked", minutes=math.ceil(blocked / 60)))
+        return False
+    if password_question is not None:
+        # One of the two may come from a thief, who hopes that the owner's
+        # password will serve the wrong command: neither gets it.
+        password_question.cancel()
+        expect_late_password()
+        await channel.send(t("password.conflict", command=command))
+        return False
+
+    def is_answer(candidate: discord.Message) -> bool:
+        return (
+            candidate.author.id == OWNER_ID
+            and candidate.channel.id == CMD_CHANNEL_ID
+            # Another command typed meanwhile is not a wrong password.
+            and not is_command(candidate.content)
+        )
+
+    question = asyncio.ensure_future(client.wait_for("message", check=is_answer, timeout=30))
+    password_question = question
+    try:
+        await channel.send(t("password.ask", command=command))
+        await asyncio.wait({question})
+        if question.cancelled():
+            return False  # the other command has said why
+        try:
+            reply = question.result()
+        except asyncio.TimeoutError:
+            expect_late_password()
+            await channel.send(t("password.timeout"))
+            return False
+        # Counted before the comparison: stopping the bot at the right moment
+        # must not give a free attempt.
+        counted = count_password_failure()
+        await delete_password(reply)
+        if not counted:
+            await channel.send(t("password.not_counted"))
+            return False
+        if hmac.compare_digest(reply.content.strip().encode(errors="replace"), CONFIG.shell_password.encode()):
+            forget_password_failures()
+            return True
+        if password_block_remaining():
+            await channel.send(t("password.now_blocked", minutes=PASSWORD_BLOCK_SECONDS // 60))
+        else:
+            left = PASSWORD_ATTEMPTS - state["password_guard"]["failures"]
+            await channel.send(t("password.wrong", left=left))
+        return False
+    finally:
+        question.cancel()
+        password_question = None
+
+
 async def handle_backup(message: discord.Message, args: list[str]) -> None:
-    """!backup — needs no shell session: it changes nothing on the server."""
+    """!backup — asks the password each time, and never opens the shell."""
     if poweroff_pending:
         await message.channel.send(t("cmd.shutdown.already_pending"))
         return
+    if not await ask_password(message, "!backup"):
+        return
+    if poweroff_pending:  # begun while the password was typed
+        await message.channel.send(t("cmd.shutdown.already_pending"))
+        return
     async with must_finish():
-        await message.channel.send(t("backup.started"))
+        await tell(message.channel, t("backup.started"))
         try:
             _result, lines = await perform_backup()
         except Exception as error:
@@ -1564,47 +1733,33 @@ async def shell_command_slot(message: discord.Message) -> AsyncIterator[bool]:
 async def handle_begin(message: discord.Message, args: list[str]) -> None:
     if not CONFIG.enable_shell:
         await message.channel.send(t("cmd.shell.disabled"))
-    elif not CONFIG.shell_password:
-        await message.channel.send(t("cmd.shell.no_password"))
-    elif poweroff_pending:
+        return
+    if poweroff_pending:
         await message.channel.send(t("cmd.shutdown.already_pending"))
-    elif shell_authenticated:
+        return
+    if shell_authenticated:
         await message.channel.send(t("cmd.begin.already_active"))
+        return
+    if not await ask_password(message, "!begin"):
+        return
+    if poweroff_pending:  # begun while the password was typed
+        await message.channel.send(t("cmd.shutdown.already_pending"))
+        return
+    await tell(message.channel, t("cmd.begin.authenticated"))
+    try:
+        result, lines = await perform_backup()
+    except Exception as error:
+        lines = [t("backup.failed", error=describe_backup_error(error)), *describe_partials()]
+        lines.append(t("cmd.begin.cancelled"))
     else:
-        await message.channel.send(t("cmd.begin.ask_password"))
-
-        def is_owner_reply(candidate: discord.Message) -> bool:
-            return candidate.author.id == OWNER_ID and candidate.channel.id == CMD_CHANNEL_ID
-
-        try:
-            reply = await client.wait_for("message", check=is_owner_reply, timeout=30)
-            try:
-                await reply.delete()
-            except Exception:
-                await message.channel.send(t("cmd.begin.password_visible"))
-
-            if poweroff_pending:
-                await message.channel.send(t("cmd.shutdown.already_pending"))
-            elif hmac.compare_digest(reply.content.strip().encode(), CONFIG.shell_password.encode()):
-                await message.channel.send(t("cmd.begin.authenticated"))
-                try:
-                    result, lines = await perform_backup()
-                except Exception as error:
-                    lines = [t("backup.failed", error=describe_backup_error(error)), *describe_partials()]
-                    lines.append(t("cmd.begin.cancelled"))
-                else:
-                    # The backup protects against what the shell may break, mods
-                    # included: without them, the session stays closed.
-                    if result.mods_status == "failed":
-                        lines.append(t("cmd.begin.cancelled"))
-                    else:
-                        open_shell(message.channel)
-                        lines.append(t("cmd.begin.opened", minutes=f"{CONFIG.shell_timeout_minutes:g}"))
-                await message.channel.send("\n".join(lines)[:2000])
-            else:
-                await message.channel.send(t("cmd.begin.wrong_password"))
-        except asyncio.TimeoutError:
-            await message.channel.send(t("cmd.begin.timeout"))
+        # The backup protects against what the shell may break, mods included:
+        # without them, the session stays closed.
+        if result.mods_status == "failed":
+            lines.append(t("cmd.begin.cancelled"))
+        else:
+            open_shell(message.channel)
+            lines.append(t("cmd.begin.opened", minutes=f"{CONFIG.shell_timeout_minutes:g}"))
+    await message.channel.send("\n".join(lines)[:2000])
 
 
 async def handle_endcmd(message: discord.Message, args: list[str]) -> None:
@@ -2104,7 +2259,11 @@ async def on_message(message: discord.Message) -> None:
         pass
     elif message.channel.id == CMD_CHANNEL_ID:
         # ── Command channel ──────────────────────────────────
-        await dispatch_command(message)
+        late = password_question is None and time.monotonic() < late_password_until
+        if late and not is_command(message.content):
+            await delete_late_password(message)
+        else:
+            await dispatch_command(message)
 
 
 # ============================================================
@@ -2224,7 +2383,11 @@ async def main(instance_lock: Any) -> int:
 
 
 if __name__ == "__main__":
-    exit_status = asyncio.run(main(take_instance_lock()))
+    instance = take_instance_lock()
+    # Read again: the former bot may have written it while this one waited.
+    state.clear()
+    state.update(load_state())
+    exit_status = asyncio.run(main(instance))
     if reload_requested and not closing:
         # Same process and terminal, new code. The instance lock is released
         # by this call and taken again by the new code.

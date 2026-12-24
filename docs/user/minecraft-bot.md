@@ -49,7 +49,7 @@ Open `bot/bot_config.json`. For each ID, right-click the channel, or your own na
 | `language` | `"en"` or `"fr"` | `"en"` |
 | `start_with_server` | Whether the bot starts with the server ([below](#start-the-bot)) | `true` |
 | `enable_shell` | Commands on your machine from Discord ([read this first](#the-remote-shell)) | `false` |
-| `shell_password` | The password of that shell | empty |
+| `shell_password` | The password asked by `!backup`, `!shutdown`, `!sleep … --shutdown` and `!begin` ([below](#the-password)). Without it, they are refused | empty |
 | `shell_timeout_minutes` | Closes the shell after this many minutes without a command | `10` |
 | `playit_socket` | Where Playit listens, if not in a usual place ([below](#show-the-address-to-your-players)) | absent |
 | `enable_poweroff` | Lets the bot power off the machine ([below](#power-off-the-machine)) | `false` |
@@ -82,12 +82,32 @@ You type them in the commands channel. The bot ignores everyone else.
 | `!address [address]` | Shows or sets the address players type ([below](#show-the-address-to-your-players)) |
 | `!stop`, `!restart` | Stops or restarts the server |
 | `!backup` | Backs up the server ([below](#back-up)) |
+| `!shutdown` | Stops the server and powers off the machine ([below](#power-off-the-machine)) |
 | `!sleep [delay 1h30m] [minutes]` | Stops the server once it has been empty for that long (10 minutes if you give nothing); `!cancelsleep` cancels |
 | `!maintenance on` / `off` | Shows a maintenance message, then puts your own back |
 | `!sleepinfo on` / `off` | Shows or hides the sleep mode in the status message |
 | `!fixschem [player]` | Repairs damaged schematics (Create mod) |
 | `!reload` | Restarts the bot, with its new settings or its new code (not while a sleep mode is active: `!cancelsleep` first) |
 | `!help` | The whole list |
+
+## The password
+
+Your Discord account is what gives you access to the bot. So that a stolen account is not enough to fill your disk or power off your machine, `!backup`, `!shutdown`, `!sleep … --shutdown` and `!begin` also ask for `shell_password`, **every time**:
+
+1. type the command;
+2. the bot asks for the password and **names the command it is for: check that it is yours**;
+3. send the password as a message, within 30 seconds. The bot deletes your message. If it cannot, it tells you: delete it yourself, and give the bot the *Manage Messages* permission.
+
+Choose a password of 12 characters or more that you use nowhere else, above all not on Discord. It does not turn the remote shell on: that is `enable_shell`.
+
+- **Two of these commands at the same time cancel each other.** If you typed only one, someone else is using your account: do not send your password, and change your Discord password.
+- **After 5 wrong passwords in a row**, all commands together, the bot accepts none for 15 minutes, even if it is restarted. A thief can block you that way again and again: you then have to act on the machine itself.
+- A password sent too late is deleted too. For two minutes, the bot deletes every message that is not a command, whatever it says.
+- If the disk is full, the bot cannot count the attempts, and refuses every password until there is room again.
+
+**What the password does not protect you from.** Someone who is reading your commands channel *while you type the password* sees it before the bot deletes it. If you think that your account was used by someone else, do not type it: change your Discord password first, then `shell_password`.
+
+**The other commands ask for nothing.** Someone who has your Discord account can stop or restart your server, put it in maintenance, read the last lines of its log (which can hold the names and IP addresses of your players), change the address shown in the status, make `!fixschem` replace damaged `.nbt` files, or use a shell session that you left open. Protect your account with two-factor authentication, keep the commands channel private, and close your shell sessions with `!endcmd`.
 
 ## Show the address to your players
 
@@ -117,7 +137,7 @@ The bot looks for Playit where `start.sh` puts its socket (the file other progra
 
 ## Back up
 
-`!backup` makes a copy of the server, running or not, in a folder next to it:
+`!backup` asks for [the password](#the-password), then makes a copy of the server, running or not, in a folder next to it:
 
 ```
 servers/
@@ -154,11 +174,10 @@ To delete a backup, `python3 bot/mc_backup.py remove <backup>` shows what would 
 
 With `enable_shell` on `true`, `!begin` opens a session in which you type commands that run on your machine: `!cmd`, `!ls`, `!cat`, `!get`, `!put`, `!mkdir`, `!mv`, `!cp`, `!rm`.
 
-**Think twice before turning it on.** These commands have the same rights as your account: they can read and delete all your files, not just the server's. Someone who takes over your Discord account *and* knows `shell_password` could do the same. Your password also passes through Discord in clear text: the bot deletes your message, and warns you if it could not.
+**Think twice before turning it on.** These commands have the same rights as your account: they can read and delete all your files, not just the server's. Someone who takes over your Discord account *and* knows `shell_password` could do the same. Your password also passes through Discord in clear text ([the password](#the-password)).
 
 If you do turn it on:
 
-- choose a password you use nowhere else;
 - protect your Discord account with two-factor authentication;
 - close the session with `!endcmd` when you are done.
 
@@ -166,7 +185,7 @@ If you do turn it on:
 
 ## Power off the machine
 
-With `enable_poweroff` on `true`, `!shutdown` stops the server, waits until the world is saved, then powers off **the whole machine**, including what other people are doing on it and any other Minecraft server it runs. `!sleep 20 --shutdown` does the same once the server has been empty for 20 minutes. If the server has not stopped after 5 minutes, the machine stays on, so that the world is not damaged. If the machine refuses, for example because someone else is logged in, it stays on too. The bot tells you in both cases.
+With `enable_poweroff` on `true`, `!shutdown` asks for [the password](#the-password), stops the server, waits until the world is saved, then powers off **the whole machine**, including what other people are doing on it and any other Minecraft server it runs. `!sleep 20 --shutdown` asks for it too, when you type it, and does the same once the server has been empty for 20 minutes. If the server has not stopped after 5 minutes, the machine stays on, so that the world is not damaged. If the machine refuses, for example because someone else is logged in, it stays on too. The bot tells you in both cases.
 
 ## Update the bot
 
@@ -182,6 +201,7 @@ setup-minecraft-server --bot
 
 | What you see | What to do |
 |---|---|
+| `This command needs a password` | Fill in `shell_password`, then `!reload` |
 | `needs to be completed` | Fill in the settings it lists |
 | `Discord refused the token` | Copy the token again, with *Reset Token* if needed |
 | `Turn on "Message Content Intent"` | Step 2, point 3 |

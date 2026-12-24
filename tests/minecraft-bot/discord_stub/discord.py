@@ -90,6 +90,10 @@ class SentMessage:
         pass
 
 
+async def record_deletion(channel):
+    channel.record("DELETED a message of the owner")
+
+
 def describe(embed):
     return " | ".join([embed.title, *(f"{name}={value}" for name, value in embed.fields)]).replace("\n", " ")
 
@@ -115,6 +119,7 @@ class Client:
     def __init__(self, intents=None, allowed_mentions=None):
         self.user, self.allowed_mentions = SimpleNamespace(id=999), allowed_mentions
         self.handlers, self.channels, self.closed, self.tasks = {}, {}, None, set()
+        self.waiting = []
 
     def event(self, function):
         self.handlers[function.__name__] = function
@@ -139,6 +144,11 @@ class Client:
         task = asyncio.create_task(self.handlers[name](*arguments))
         self.tasks.add(task)
 
+    async def wait_for(self, _event, check, timeout):
+        answer = asyncio.get_running_loop().create_future()
+        self.waiting.append((check, answer))
+        return await asyncio.wait_for(answer, timeout)
+
     async def start(self, _token):
         if os.environ.get("FAKE_DISCORD_REFUSES"):
             raise LoginFailure
@@ -151,8 +161,11 @@ class Client:
                 text = path.read_text(encoding="utf-8")
                 path.unlink()
                 owner = SimpleNamespace(id=4, display_name="Owner")
-                channel = self.get_channel(3)
-                self.dispatch(
-                    "on_message", SimpleNamespace(author=owner, channel=channel, content=text, attachments=[])
-                )
+                message = SimpleNamespace(author=owner, channel=self.get_channel(3), content=text, attachments=[])
+                message.delete = lambda channel=message.channel: record_deletion(channel)
+                # Like the real one: those who wait get it, and on_message too.
+                for check, answer in self.waiting:
+                    if not answer.done() and check(message):
+                        answer.set_result(message)
+                self.dispatch("on_message", message)
             await asyncio.sleep(0.05)

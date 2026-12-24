@@ -16,11 +16,13 @@ The Discord bot of one Minecraft server: a status message, a bridge between a ch
 
 **Texts.** `Translator` reads `locales/<language>.json`, then `en.json` for a missing key.
 
-**State.** `.bot_state.json`, in the server folder: the ID of the status message, the maintenance and sleep modes, the address set by hand and the last one Playit gave, and the MOTD to put back after `!maintenance off`, in the escaped form of `server.properties`. `save_state` writes a temporary file, then renames it over the old one, so the file is never half-written. The bot never writes `bot_config.json`.
+**State.** `.bot_state.json`, in the server folder: the ID of the status message, the maintenance and sleep modes, the address set by hand and the last one Playit gave, the wrong passwords, and the MOTD to put back after `!maintenance off`, in the escaped form of `server.properties`. `save_state` writes a temporary file, then renames it over the old one, so the file is never half-written. The bot never writes `bot_config.json`.
 
 **Address.** `shown_address` gives the address of the status message and of `!status`. The mode is `auto` until the owner chooses: the address then comes from Playit ([`mc_playit.py`](mc_playit.py.md)), asked when the bot starts and every minute, for the tunnel that leads to `server-port`. `!address <address>` sets one by hand, which comes first; `parse_address` checks its form: IPv4, IPv6 (in brackets when there is a port) or a name with at least one dot, in ASCII, and a port from 1 to 65535. Playit's answers go through the same check. Nothing is said in Discord when Playit does not answer: the last known address stays.
 
 **Who may do what.** `on_message` runs commands only for `owner_id` in `cmd_channel_id`. Any member can write in the chat channel, which is relayed with `tellraw`. The client is created with `AllowedMentions.none()`, so a player typing `@everyone` notifies nobody.
+
+**Password.** `ask_password` guards `!backup`, `!shutdown`, `!sleep … --shutdown` and `!begin`: a stolen Discord account must not be enough to fill the disk, power the machine off or open a shell. It asks for `shell_password` each time, whatever `enable_shell` says, deletes the answer, and refuses when no password is set. A failure is written to `.bot_state.json` (`password_guard`) before the comparison and taken back on success, so that stopping the bot gives no free attempt; if it cannot be written, no password is accepted. After `PASSWORD_ATTEMPTS` (5) failures in a row, all commands together, none is accepted for `PASSWORD_BLOCK_SECONDS` (15 minutes), which a restart does not shorten. The question names the command. Two commands that ask at the same time cancel each other, since one of them may come from a thief who waits for the owner's password. For `LATE_PASSWORD_SECONDS` after a question that got no answer, `on_message` deletes every message of the owner that is not a command, without comparing it: deleting only the right password would let a thief guess without limit. What could have changed meanwhile (a power-off, a backup) is checked again afterwards.
 
 **Log.** `parse_log_line` turns a line into a `LogEvent`. It accepts `[time] [thread/INFO]: text` (Vanilla, Paper, Fabric) and the same with a logger name (Forge, NeoForge), and looks for chat first, so that what a player types is never taken for a server message. A death is any other line that starts with the name of a connected player, minus `NOT_A_DEATH`: mods write their own texts.
 
@@ -43,7 +45,7 @@ The Discord bot of one Minecraft server: a status message, a bridge between a ch
 ## How to change it safely
 
 - Never commit a `bot_config.json`: `.gitignore` excludes it, with `.bot_state.json`. Tests use a fake token.
-- A new command is a `handle_xxx` function and a line in `COMMAND_REGISTRY`; its texts go into both `locales/` files, with the same placeholders.
+- A new command is a `handle_xxx` function and a line in `COMMAND_REGISTRY`; if it can fill the disk, power off or run something, it calls `ask_password` first; its texts go into both `locales/` files, with the same placeholders.
 - A new setting goes into `Config`, `load_config`, `bot_config.example.json` and the [user page](../../../../user/minecraft-bot.md#3-fill-in-the-settings).
 - Anything that must survive the end of the tmux session goes inside `must_finish()`.
 - Run the [tests](../../tests/minecraft-bot.md). They never need Discord, a token or a server.
@@ -54,5 +56,7 @@ The Discord bot of one Minecraft server: a status message, a bridge between a ch
 - While the server stops, no RCON query must be sent: the RCON thread would wait for the server thread and Java would not exit. `send_server_command` refuses to send anything while `get_server_state().stopping` is true.
 - discord.py reconnects by itself, but not when the first connection fails: `connect_to_discord` retries. Closing the client does not interrupt its waits, so `main` cancels that task.
 - `tmux` is not used, on purpose: programs of `start.d/` do not have it on `PATH`.
+- Never tell, outside `ask_password`, whether a text is the password, not even by a different behaviour: only that function counts the attempts.
+- The password goes through Discord: whoever reads the channel at that moment sees it.
 - Tests that reach `stop_and_power_off` must put a fake `systemctl` first on `PATH`.
 - `run_sleep_mode` is still one long function, and the program keeps its state in module variables; splitting it is left for later.
