@@ -73,7 +73,7 @@
       "address": "\n🎮 Address: `{address}`"
     },
     "help": {
-      "body": "**Available commands:**\n`!status` — server status\n`!address [address|auto|off]` — show or choose the address players type (auto: asked to Playit)\n`!logs [n]` — last log lines (default 40)\n`!sleep [delay Xh/Xm] [minutes] [--shutdown]` — sleep mode\n`!cancelsleep` — cancel sleep mode\n`!stop` — stop the server\n`!restart` — restart the server\n`!shutdown` — stop + power off the whole machine\n`!backup` — back up the world, the settings and the mods\n`!maintenance on|off` — maintenance mode + MOTD\n`!sleepinfo on|off` — show/hide sleep mode in status\n`!reload` — reload the bot with the code updated on disk\n`!fixschem [player]` — detect and replace corrupted .nbt schematics (all players if omitted)\n**Shell (requires !begin):**\n`!begin` — opens a secured shell session (📦 one-time backup on open)\n`!cmd`, `!ls`, `!cat`, `!mkdir`, `!mv`, `!cp`, `!rm`\n`!get <file>` — downloads a file from the server\n`!put [path]` (drag the file into the Discord message) — sends it to the server\n`!endcmd` — closes the session\n`!help` — this message",
+      "body": "**Available commands:**\n`!status` — server status\n`!address [address|auto|off]` — show or choose the address players type (auto: asked to Playit)\n`!logs [n]` — last log lines (default 40)\n`!sleep [delay Xh/Xm] [minutes] [--shutdown]` — sleep mode (🔐 with `--shutdown`)\n`!cancelsleep` — cancel sleep mode\n`!stop` — stop the server\n`!restart` — restart the server\n`!shutdown` — stop + power off the whole machine 🔐\n`!backup` — back up the world, the settings and the mods 🔐\n`!maintenance on|off` — maintenance mode + MOTD\n`!sleepinfo on|off` — show/hide sleep mode in status\n`!reload` — reload the bot with the code updated on disk\n`!fixschem [player]` — detect and replace corrupted .nbt schematics (all players if omitted)\n**Shell (requires !begin):**\n`!begin` — opens a secured shell session (📦 one-time backup on open) 🔐\n`!cmd`, `!ls`, `!cat`, `!mkdir`, `!mv`, `!cp`, `!rm`\n`!get <file>` — downloads a file from the server\n`!put [path]` (drag the file into the Discord message) — sends it to the server\n`!endcmd` — closes the session\n`!help` — this message\n🔐 = asks for the password",
       "shell_disabled": "🔒 The shell is disabled (`enable_shell`).",
       "poweroff_disabled": "🔒 `!shutdown` and `!sleep … --shutdown` are disabled (`enable_poweroff`)."
     },
@@ -91,8 +91,7 @@
       "timeout": "⏱ Timeout (30s).",
       "error": "❌ Error: {error}",
       "no_output": "(no output)",
-      "disabled": "🔒 The remote shell is disabled. To allow it, set `enable_shell` to `true` in `bot_config.json`, then restart the bot.",
-      "no_password": "🔒 The remote shell stays closed: `shell_password` is empty in `bot_config.json`."
+      "disabled": "🔒 The remote shell is disabled. To allow it, set `enable_shell` to `true` in `bot_config.json`, then restart the bot."
     },
     "cmd": {
       "usage": "Usage: `!cmd <command>`"
@@ -160,13 +159,9 @@
     },
     "begin": {
       "already_active": "✅ Shell session already active. `!cmd` | `!endcmd`",
-      "ask_password": "🔐 Send your password within 30 seconds.",
       "authenticated": "✅ Authenticated. 📦 Session backup in progress...",
-      "wrong_password": "❌ Wrong password.",
-      "timeout": "⏱ Timeout.",
       "cancelled": "Session cancelled for safety.",
-      "opened": "Shell session open. It closes by itself after {minutes} min without a command.\nAvailable: `!cmd`, `!ls`, `!cat`, `!get`, `!put`, `!mkdir`, `!mv`, `!cp`, `!rm` | `!endcmd`",
-      "password_visible": "⚠️ I could not delete your message: your password is still visible above. Delete it, and allow the bot to manage messages in this channel."
+      "opened": "Shell session open. It closes by itself after {minutes} min without a command.\nAvailable: `!cmd`, `!ls`, `!cat`, `!get`, `!put`, `!mkdir`, `!mv`, `!cp`, `!rm` | `!endcmd`"
     },
     "endcmd": {
       "closed": "🔒 Shell session closed.",
@@ -231,5 +226,17 @@
     "failed": "⚠️ Backup failed: {error}",
     "done": "✅ Backup: `{path}`\n📦 Backup size: **{backup_size}**\n💾 Disk usage: **{used} / {total}** ({percent}%)",
     "without_mods": "⚠️ World saved WITHOUT the mods: `{path}`\n📦 Backup size: **{backup_size}**\n💾 Disk usage: **{used} / {total}** ({percent}%)"
+  },
+  "password": {
+    "missing": "🔒 This command needs a password, and none is set: fill in `shell_password` in `bot_config.json`, then restart the bot. It does not turn the remote shell on.",
+    "ask": "🔐 `{command}`: send your password within 30 seconds to confirm it.",
+    "timeout": "⏱ No password received: nothing was done.",
+    "visible": "⚠️ I could not delete your message: your password is still visible above. Delete it, and allow the bot to manage messages in this channel.",
+    "wrong": "❌ Wrong password. Attempts left: {left}.",
+    "now_blocked": "⛔ Too many wrong passwords: no password is accepted for {minutes} minutes. If it was not you, change your Discord password now.",
+    "blocked": "⛔ Too many wrong passwords: try again in {minutes} min.",
+    "not_counted": "❌ The attempt could not be recorded (is the disk full?), so no password is accepted.",
+    "conflict": "⛔ `{command}` arrived while another command was waiting for the password: both are cancelled. Do not send your password now. If you typed only one of them, someone else is using your account: change your Discord password.",
+    "late": "🧹 Message deleted: no password was expected. If it was yours, type the command again."
   }
 }

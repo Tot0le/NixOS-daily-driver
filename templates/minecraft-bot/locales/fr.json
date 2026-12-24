@@ -73,7 +73,7 @@
       "address": "\n🎮 Adresse : `{address}`"
     },
     "help": {
-      "body": "**Commandes disponibles :**\n`!status` — état du serveur\n`!address [adresse|auto|off]` — affiche ou choisit l'adresse que tapent les joueurs (auto : demandée à Playit)\n`!logs [n]` — dernières lignes du log (défaut 40)\n`!sleep [delay Xh/Xm] [minutes] [--shutdown]` — sleep mode\n`!cancelsleep` — annule le sleep mode\n`!stop` — arrête le serveur\n`!restart` — redémarre le serveur\n`!shutdown` — arrête + éteint toute la machine\n`!backup` — sauvegarde le monde, les réglages et les mods\n`!maintenance on|off` — mode maintenance + MOTD\n`!sleepinfo on|off` — afficher/masquer le sleep mode dans le statut\n`!reload` — recharge le bot avec le code mis à jour sur disque\n`!fixschem [joueur]` — détecte et remplace les schematics .nbt corrompus (tous les joueurs si omis)\n**Shell (requiert !begin) :**\n`!begin` — ouvre une session shell sécurisée (📦 backup unique à l'ouverture)\n`!cmd`, `!ls`, `!cat`, `!mkdir`, `!mv`, `!cp`, `!rm`\n`!get <fichier>` — télécharge un fichier du serveur\n`!put [chemin]` (glisse le fichier dans le message Discord) — l'envoie sur le serveur\n`!endcmd` — ferme la session\n`!help` — ce message",
+      "body": "**Commandes disponibles :**\n`!status` — état du serveur\n`!address [adresse|auto|off]` — affiche ou choisit l'adresse que tapent les joueurs (auto : demandée à Playit)\n`!logs [n]` — dernières lignes du log (défaut 40)\n`!sleep [delay Xh/Xm] [minutes] [--shutdown]` — sleep mode (🔐 avec `--shutdown`)\n`!cancelsleep` — annule le sleep mode\n`!stop` — arrête le serveur\n`!restart` — redémarre le serveur\n`!shutdown` — arrête + éteint toute la machine 🔐\n`!backup` — sauvegarde le monde, les réglages et les mods 🔐\n`!maintenance on|off` — mode maintenance + MOTD\n`!sleepinfo on|off` — afficher/masquer le sleep mode dans le statut\n`!reload` — recharge le bot avec le code mis à jour sur disque\n`!fixschem [joueur]` — détecte et remplace les schematics .nbt corrompus (tous les joueurs si omis)\n**Shell (requiert !begin) :**\n`!begin` — ouvre une session shell sécurisée (📦 backup unique à l'ouverture) 🔐\n`!cmd`, `!ls`, `!cat`, `!mkdir`, `!mv`, `!cp`, `!rm`\n`!get <fichier>` — télécharge un fichier du serveur\n`!put [chemin]` (glisse le fichier dans le message Discord) — l'envoie sur le serveur\n`!endcmd` — ferme la session\n`!help` — ce message\n🔐 = demande le mot de passe",
       "shell_disabled": "🔒 Le shell est désactivé (`enable_shell`).",
       "poweroff_disabled": "🔒 `!shutdown` et `!sleep … --shutdown` sont désactivés (`enable_poweroff`)."
     },
@@ -91,8 +91,7 @@
       "timeout": "⏱ Timeout (30s).",
       "error": "❌ Erreur : {error}",
       "no_output": "(aucune sortie)",
-      "disabled": "🔒 Le shell à distance est désactivé. Pour l'autoriser, mets `enable_shell` à `true` dans `bot_config.json`, puis relance le bot.",
-      "no_password": "🔒 Le shell à distance reste fermé : `shell_password` est vide dans `bot_config.json`."
+      "disabled": "🔒 Le shell à distance est désactivé. Pour l'autoriser, mets `enable_shell` à `true` dans `bot_config.json`, puis relance le bot."
     },
     "cmd": {
       "usage": "Usage : `!cmd <commande>`"
@@ -160,13 +159,9 @@
     },
     "begin": {
       "already_active": "✅ Session shell déjà active. `!cmd` | `!endcmd`",
-      "ask_password": "🔐 Envoie ton mot de passe dans les 30 secondes.",
       "authenticated": "✅ Authentifié. 📦 Backup de session en cours...",
-      "wrong_password": "❌ Mot de passe incorrect.",
-      "timeout": "⏱ Timeout.",
       "cancelled": "Session annulée par sécurité.",
-      "opened": "Session shell ouverte. Elle se ferme seule après {minutes} min sans commande.\nDispo : `!cmd`, `!ls`, `!cat`, `!get`, `!put`, `!mkdir`, `!mv`, `!cp`, `!rm` | `!endcmd`",
-      "password_visible": "⚠️ Je n'ai pas pu supprimer ton message : ton mot de passe est encore visible ci-dessus. Supprime-le, et autorise le bot à gérer les messages de ce salon."
+      "opened": "Session shell ouverte. Elle se ferme seule après {minutes} min sans commande.\nDispo : `!cmd`, `!ls`, `!cat`, `!get`, `!put`, `!mkdir`, `!mv`, `!cp`, `!rm` | `!endcmd`"
     },
     "endcmd": {
       "closed": "🔒 Session shell fermée.",
@@ -231,5 +226,17 @@
     "failed": "⚠️ Sauvegarde échouée : {error}",
     "done": "✅ Sauvegarde : `{path}`\n📦 Taille : **{backup_size}**\n💾 Espace disque : **{used} / {total}** ({percent} %)",
     "without_mods": "⚠️ Monde sauvegardé SANS les mods : `{path}`\n📦 Taille : **{backup_size}**\n💾 Espace disque : **{used} / {total}** ({percent} %)"
+  },
+  "password": {
+    "missing": "🔒 Cette commande demande un mot de passe, et aucun n'est configuré : remplis `shell_password` dans `bot_config.json`, puis relance le bot. Cela n'active pas le shell à distance.",
+    "ask": "🔐 `{command}` : envoie ton mot de passe dans les 30 secondes pour confirmer.",
+    "timeout": "⏱ Aucun mot de passe reçu : rien n'a été fait.",
+    "visible": "⚠️ Je n'ai pas pu supprimer ton message : ton mot de passe est encore visible ci-dessus. Supprime-le, et autorise le bot à gérer les messages de ce salon.",
+    "wrong": "❌ Mot de passe incorrect. Essais restants : {left}.",
+    "now_blocked": "⛔ Trop de mots de passe faux : aucun mot de passe n'est accepté pendant {minutes} minutes. Si ce n'était pas toi, change ton mot de passe Discord maintenant.",
+    "blocked": "⛔ Trop de mots de passe faux : réessaie dans {minutes} min.",
+    "not_counted": "❌ L'essai n'a pas pu être enregistré (disque plein ?), donc aucun mot de passe n'est accepté.",
+    "conflict": "⛔ `{command}` est arrivée pendant qu'une autre commande attendait le mot de passe : les deux sont annulées. N'envoie pas ton mot de passe maintenant. Si tu n'en as tapé qu'une, quelqu'un d'autre utilise ton compte : change ton mot de passe Discord.",
+    "late": "🧹 Message effacé : aucun mot de passe n'était attendu. Si c'était le tien, retape la commande."
   }
 }
