@@ -29,6 +29,7 @@ It runs in two modes, chosen by its first argument.
 - Keep the `=` before session names in `tmux -t`: without it, `mc` also matches a session called `mctest`.
 - A copy already in a server folder is not updated by a change here.
 - To test a change, run servers in new scratch folders, never in a real server folder, with another session name (`MC_SESSION=mctest`) and a separate tmux server (`TMUX_TMPDIR`), and never on 25565/25575, which a real server on the machine may use. The tests take the first free pair of ports from 25566/25576 upwards (25567/25577, and so on), checked before each test, since other projects can use them too; the pair goes into the test folder's `server.properties` (`server-port`, `rcon.port`) before its first start, and into the `-P` of `mcrcon`.
+- Delete the test servers at the end of the work ([maintenance](../../maintenance.md#clean-up-at-the-end-of-a-piece-of-work)).
 
 ## Known traps
 
