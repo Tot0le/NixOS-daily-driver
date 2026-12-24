@@ -1,0 +1,912 @@
+"""Tests of scripts/setup_minecraft_server.py, without network, Nix or Java.
+
+    python3 -B tests/setup-minecraft-server/test_setup_minecraft_server.py
+
+Almost every test goes through main(), as the command does: a dictionary
+replaces the network, small shell scripts placed first on PATH replace
+nix-instantiate, nix-shell and java. Everything happens in temporary folders.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import hashlib
+import importlib.util
+import io
+import json
+import os
+import re
+import signal
+import sys
+import tempfile
+import time
+import unittest
+import urllib.error
+import urllib.request
+from collections.abc import Callable, Iterator
+from email.message import Message
+from pathlib import Path
+from typing import Any, NamedTuple
+from unittest import mock
+
+REPO = Path(__file__).resolve().parents[2]
+SCRIPT = REPO / "scripts" / "setup_minecraft_server.py"
+TEMPLATES = REPO / "templates"
+
+
+def load(path: Path) -> Any:
+    spec = importlib.util.spec_from_file_location("setup_minecraft_server", path)
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    # dataclasses look their own module up there.
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+tool = load(SCRIPT)
+
+
+# ---------------------------------------------------------------- network
+
+MOJANG = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"
+PAPER = "https://fill.papermc.io/v3/projects/paper"
+FABRIC = "https://meta.fabricmc.net/v2/versions"
+FABRIC_MAVEN = "https://maven.fabricmc.net/net/fabricmc/fabric-installer"
+FORGE_PROMOTIONS = "https://files.minecraftforge.net/net/minecraftforge/forge/promotions_slim.json"
+FORGE_MAVEN = "https://maven.minecraftforge.net/net/minecraftforge/forge"
+NEOFORGE_MAVEN = "https://maven.neoforged.net/releases/net/neoforged/neoforge"
+
+# id, type, Java major version (None: the field is absent, as in old versions)
+MINECRAFT: list[tuple[str, str, int | None]] = [
+    ("26.5-snapshot-1", "snapshot", 25),
+    ("26.4", "release", 25),
+    ("26.3", "release", 25),
+    ("1.21.1", "release", 21),
+    ("1.21", "release", 21),
+    ("1.17", "release", 16),
+    ("1.12.2", "release", 8),
+    ("1.7.10", "release", None),
+    ("1.0", "release", 8),
+]
+
+# Paper builds of each version: (id, channel), in the order of the API.
+PAPER_BUILDS: dict[str, list[tuple[int, str]]] = {
+    "26.4": [(3, "ALPHA"), (4, "ALPHA")],
+    "26.3": [(99, "STABLE"), (277, "STABLE"), (278, "BETA")],
+    "1.12.2": [(1620, "STABLE")],
+}
+
+NEOFORGE_VERSIONS = [
+    "0.25w14craftmine.3-beta", "21.0.10", "21.1.99", "21.1.268", "21.1.100-beta",
+    "26.3.0.9", "26.3.0.10", "26.3.0.11-beta", "26.4.0.5-beta",
+]
+
+
+def as_json(data: object) -> bytes:
+    return json.dumps(data).encode()
+
+
+def server_jar(mc: str) -> bytes:
+    return f"server of {mc}".encode()
+
+
+def add_mojang(pages: dict[str, bytes]) -> None:
+    versions = []
+    for mc, kind, java in MINECRAFT:
+        details: dict[str, Any] = {"id": mc, "downloads": {}}
+        if java is not None:
+            details["javaVersion"] = {"majorVersion": java}
+        if mc != "1.0":
+            url = f"https://piston-data.mojang.com/{mc}/server.jar"
+            pages[url] = server_jar(mc)
+            details["downloads"]["server"] = {"url": url, "sha1": hashlib.sha1(server_jar(mc)).hexdigest()}
+        raw = as_json(details)
+        url = f"https://piston-meta.mojang.com/{mc}.json"
+        pages[url] = raw
+        versions.append({"id": mc, "type": kind, "url": url, "sha1": hashlib.sha1(raw).hexdigest()})
+    pages[MOJANG] = as_json({"versions": versions})
+
+
+def add_paper(pages: dict[str, bytes]) -> None:
+    # Out of Mojang's order on purpose, with a version Mojang does not have.
+    pages[PAPER] = as_json({"versions": {"1.12": ["1.12.2"], "26": ["26.3", "26.4", "99.9"]}})
+    for mc, builds in PAPER_BUILDS.items():
+        entries = []
+        for number, channel in builds:
+            name = f"paper-{mc}-{number}.jar"
+            url = f"https://fill-data.papermc.io/{name}"
+            pages[url] = name.encode()
+            download = {"name": name, "url": url, "checksums": {"sha256": hashlib.sha256(name.encode()).hexdigest()}}
+            entries.append({"id": number, "channel": channel, "downloads": {"server:default": download}})
+        pages[f"{PAPER}/versions/{mc}/builds"] = as_json(entries)
+        # Higher than Mojang's 8 for 1.12.2: Paper's own minimum must win.
+        minimum = 11 if mc == "1.12.2" else 25
+        pages[f"{PAPER}/versions/{mc}"] = as_json({"version": {"java": {"version": {"minimum": minimum}}}})
+
+
+def add_installer(pages: dict[str, bytes], url: str) -> None:
+    pages[url] = url.encode()
+    # Some Maven servers add the file's name after the checksum.
+    pages[url + ".sha256"] = hashlib.sha256(url.encode()).hexdigest().encode() + b"  installer.jar\n"
+
+
+def network() -> dict[str, bytes]:
+    pages: dict[str, bytes] = {}
+    add_mojang(pages)
+    add_paper(pages)
+
+    games = [("26.5-snapshot-1", False), ("26.4", True), ("26.3", True)]
+    pages[f"{FABRIC}/game"] = as_json([{"version": v, "stable": s} for v, s in games])
+    pages[f"{FABRIC}/loader"] = as_json([{"version": "0.21.0", "stable": False}, {"version": "0.20.1", "stable": True}])
+    pages[f"{FABRIC}/installer"] = as_json([{"version": "2.0.0", "stable": False}, {"version": "1.1.0", "stable": True}])
+    add_installer(pages, f"{FABRIC_MAVEN}/1.1.0/fabric-installer-1.1.0.jar")
+
+    pages[FORGE_PROMOTIONS] = as_json({"promos": {
+        "1.7.10-recommended": "10.13.4.1614", "1.7.10-latest": "10.13.4.1614",
+        "1.12.2-recommended": "14.23.5.2859", "1.12.2-latest": "14.23.5.2864",
+        "26.3-recommended": "66.1.12", "26.3-latest": "66.2.0", "26.4-latest": "67.0.1",
+    }})
+    for full in ("1.7.10-10.13.4.1614-1.7.10", "1.12.2-14.23.5.2859", "26.3-66.1.12", "26.3-66.2.0", "26.4-67.0.1"):
+        add_installer(pages, f"{FORGE_MAVEN}/{full}/forge-{full}-installer.jar")
+
+    nodes = "".join(f"<version>{version}</version>" for version in NEOFORGE_VERSIONS)
+    pages[f"{NEOFORGE_MAVEN}/maven-metadata.xml"] = (
+        f"<metadata><versioning><versions>{nodes}</versions></versioning></metadata>".encode()
+    )
+    for version in NEOFORGE_VERSIONS:
+        add_installer(pages, f"{NEOFORGE_MAVEN}/{version}/neoforge-{version}-installer.jar")
+    return pages
+
+
+# ---------------------------------------------------------------- programs
+
+FAKE_NIX_INSTANTIATE = '''#!/usr/bin/env bash
+[[ "$FAKE_NIXPKGS" ]] || exit 1
+echo "$FAKE_NIXPKGS"
+'''
+
+# Notes the JDK that minecraft-kit.json asks for at that moment, then runs the
+# command: "$1" is the path of shell.nix, "$2" is --run.
+FAKE_NIX_SHELL = '''#!/usr/bin/env bash
+[[ -f "$1" && "$2" == --run ]] || exit 9
+grep '"java"' "$(dirname "$1")/minecraft-kit.json" >> "$FAKE_LOG"
+exec bash -c "$3"
+'''
+
+# Stands for the installers of Fabric, Forge and NeoForge.
+FAKE_JAVA = '''#!/usr/bin/env bash
+echo "$*" >> "$FAKE_LOG"
+case "$FAKE_INSTALLER" in
+    run.sh)
+        echo 'installer run.sh' > run.sh
+        chmod 644 run.sh
+        printf '# comment of the installer\\n-Xmx3G\\n -Xms3G\\n-XX:+UseG1GC\\n' > user_jvm_args.txt
+        mkdir libraries ;;
+    jar) touch forge-1.12.2-14.23.5.2859.jar forge-1.12.2-14.23.5.2859-installer.jar ;;
+    installer) touch forge-26.3-66.1.12-installer.jar ;;
+    nothing) ;;
+    fail) exit 3 ;;
+    clash) echo mine > "$FAKE_TARGET/run.sh"; echo 'installer run.sh' > run.sh ;;
+    kit-clash) echo mine > "$FAKE_TARGET/start.sh"; echo 'installer run.sh' > run.sh ;;
+    hang)
+        kill -TERM "$FAKE_PARENT"
+        trap 'echo stopped >> "$FAKE_LOG"; exit 1' TERM
+        for _ in {1..200}; do sleep 0.1; done
+        echo 'not stopped' >> "$FAKE_LOG" ;;
+esac
+'''
+
+
+class Terminal(io.StringIO):
+    """Standard input that passes for a terminal and holds the answers."""
+
+    def isatty(self) -> bool:
+        return True
+
+
+class Result(NamedTuple):
+    status: int
+    out: str
+    err: str
+
+
+class ToolTest(unittest.TestCase):
+    maxDiff = None
+
+    def setUp(self) -> None:
+        self.temp = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        self.folder = self.temp / "server"
+        self.log = self.temp / "programs.log"
+        self.log.touch()
+        self.pages = network()
+        self.requests: list[str] = []
+        # Called with each URL before it is answered, to act in the middle of an install.
+        self.on_request: Callable[[str], None] = lambda url: None
+
+        programs = self.temp / "programs"
+        programs.mkdir()
+        for name, text in (
+            ("nix-instantiate", FAKE_NIX_INSTANTIATE), ("nix-shell", FAKE_NIX_SHELL), ("java", FAKE_JAVA),
+        ):
+            (programs / name).write_text(text)
+            (programs / name).chmod(0o755)
+        self.environment = {
+            "PATH": f"{programs}:{os.environ['PATH']}",
+            "FAKE_NIXPKGS": "/nix/store/system-nixpkgs",
+            "FAKE_LOG": str(self.log),
+            "FAKE_INSTALLER": "run.sh",
+            "FAKE_TARGET": str(self.folder),
+            "FAKE_PARENT": str(os.getpid()),
+            "MC_KIT_SHELL": str(TEMPLATES / "minecraft-server-kit.nix"),
+            "MC_KIT_START": str(TEMPLATES / "minecraft-server-start.sh"),
+            "MC_KIT_BOT": str(TEMPLATES / "minecraft-bot"),
+        }
+
+    def urlopen(self, request: urllib.request.Request, timeout: float) -> io.BytesIO:
+        url = request.full_url
+        self.assertTrue(request.get_header("User-agent"))
+        self.assertGreater(timeout, 0)
+        self.requests.append(url)
+        self.on_request(url)
+        if url not in self.pages:
+            raise urllib.error.HTTPError(url, 404, "Not Found", Message(), None)
+        return io.BytesIO(self.pages[url])
+
+    @contextlib.contextmanager
+    def replaced(self, stdin: io.StringIO) -> Iterator[tuple[io.TextIOWrapper, io.StringIO]]:
+        out, err = io.TextIOWrapper(io.BytesIO(), "utf-8"), io.StringIO()
+        handlers = {number: signal.getsignal(number) for number in (signal.SIGTERM, signal.SIGHUP)}
+        try:
+            with (
+                mock.patch.dict(os.environ, self.environment),
+                mock.patch.object(urllib.request, "urlopen", self.urlopen),
+                mock.patch.object(sys, "stdin", stdin),
+                mock.patch.object(sys, "stdout", out),
+                mock.patch.object(sys, "stderr", err),
+            ):
+                yield out, err
+        finally:
+            for number, handler in handlers.items():
+                signal.signal(number, handler)
+
+    def start(self, *options: str, answers: str | None = None) -> Result:
+        """Run the command; answers is what is typed, None for no terminal."""
+        stdin = io.StringIO() if answers is None else Terminal(answers)
+        with self.replaced(stdin) as (out, err):
+            with mock.patch.object(sys, "argv", ["setup-minecraft-server", "--dir", str(self.folder), *options]):
+                try:
+                    status = tool.main()
+                except SystemExit as stop:  # argparse
+                    assert isinstance(stop.code, int)
+                    status = stop.code
+            out.seek(0)
+            return Result(status, out.read(), err.getvalue())
+
+    def install(self, *options: str) -> Result:
+        """An install that asks nothing and must succeed."""
+        result = self.start("--yes", *options)
+        self.assertEqual((result.status, result.err), (0, ""), result.out)
+        self.assertEqual(self.leftovers(), [])
+        return result
+
+    def refuse(self, message: str, *options: str, answers: str | None = None) -> Result:
+        """A run that must stop with this message and leave nothing new."""
+        before = self.tree()
+        result = self.start(*options, answers=answers)
+        self.assertEqual(result.status, 1)
+        self.assertIn(message, result.err)
+        self.assertEqual(self.tree(), before)
+        return result
+
+    def tree(self) -> dict[str, tuple[int, bytes]]:
+        return {
+            path.relative_to(self.folder).as_posix(): (path.stat().st_mode & 0o777, path.read_bytes())
+            for path in self.folder.rglob("*") if path.is_file()
+        } if self.folder.exists() else {}
+
+    def leftovers(self) -> list[str]:
+        return [path.name for path in self.folder.glob(".*")]
+
+    def read(self, name: str) -> str:
+        return (self.folder / name).read_text()
+
+    def mode(self, name: str) -> int:
+        return (self.folder / name).stat().st_mode & 0o777
+
+    def kit(self) -> dict[str, object]:
+        data: dict[str, object] = json.loads(self.read("minecraft-kit.json"))
+        return data
+
+    def programs(self) -> str:
+        return self.log.read_text()
+
+    def existing_server(self) -> None:
+        self.folder.mkdir()
+        (self.folder / "world").mkdir()
+        (self.folder / "world" / "level.dat").write_bytes(b"precious")
+        (self.folder / "server.jar").write_bytes(b"jar")
+
+
+# ---------------------------------------------------------------- versions
+
+class Versions(unittest.TestCase):
+    def test_numbers_are_compared_as_numbers(self) -> None:
+        versions = ["26.1.2.99", "26.1.2.130", "26.1.2.9", "9.0", "26.1.2"]
+        self.assertEqual(
+            sorted(versions, key=tool.version_key), ["9.0", "26.1.2", "26.1.2.9", "26.1.2.99", "26.1.2.130"]
+        )
+
+    def test_a_release_comes_after_its_beta(self) -> None:
+        versions = ["1.2.3", "1.2.4-beta", "1.2.3-beta"]
+        self.assertEqual(sorted(versions, key=tool.version_key), ["1.2.3-beta", "1.2.3", "1.2.4-beta"])
+
+    def test_neoforge_versions_give_their_minecraft_version(self) -> None:
+        for neoforge, minecraft in {
+            "21.1.268": "1.21.1",
+            "21.0.10": "1.21",
+            "20.4.80-beta": "1.20.4",
+            "26.1.0.5": "26.1",
+            "26.1.2.130-beta": "26.1.2",
+            "0.25w14craftmine.3-beta": None,
+            "26.1.5": None,
+            "21.1.2.3": None,
+            "21.1": None,
+            "": None,
+        }.items():
+            with self.subTest(neoforge):
+                self.assertEqual(tool.neoforge_minecraft(neoforge), minecraft)
+
+    def test_the_smallest_packaged_jdk_is_picked(self) -> None:
+        for required, jdk in {0: 8, 8: 8, 9: 11, 16: 17, 17: 17, 21: 21, 22: 25, 25: 25}.items():
+            with self.subTest(required):
+                self.assertEqual(tool.pick_jdk(required), jdk)
+        with self.assertRaisesRegex(tool.SetupError, "needs Java 26, newer than any JDK"):
+            tool.pick_jdk(26)
+
+    def test_megabytes(self) -> None:
+        self.assertEqual([tool.megabytes(size) for size in ("4G", "512M")], [4096, 512])
+
+
+# ---------------------------------------------------------------- installs
+
+class Vanilla(ToolTest):
+    def test_the_files_of_a_new_server(self) -> None:
+        result = self.install("--loader", "vanilla", "--xmx", "3G", "--accept-eula")
+        self.assertEqual(sorted(path.name for path in self.folder.iterdir()), [
+            "eula.txt", "minecraft-kit.json", "run.sh", "server.jar", "server.properties",
+            "shell.nix", "start.d", "start.sh", "user_jvm_args.txt",
+        ])
+        self.assertEqual((self.folder / "server.jar").read_bytes(), server_jar("26.4"))
+        self.assertEqual(
+            self.read("minecraft-kit.json"),
+            '{\n  "loader": "vanilla",\n  "minecraft": "26.4",\n  "loaderVersion": null,\n  "java": 25\n}\n',
+        )
+        self.assertEqual(
+            self.read("user_jvm_args.txt"),
+            "# JVM options read by run.sh. -Xmx is the most memory the server may use.\n-Xms1G\n-Xmx3G\n",
+        )
+        self.assertEqual(
+            self.read("run.sh"),
+            "#!/usr/bin/env bash\n"
+            "# Written by setup-minecraft-server. JVM options live in user_jvm_args.txt.\n"
+            'cd "$(dirname "$0")" || exit 1\n'
+            'exec java @user_jvm_args.txt -jar server.jar "$@"\n',
+        )
+        self.assertEqual(self.read("eula.txt"), "# https://aka.ms/MinecraftEULA\neula=true\n")
+        self.assertRegex(
+            self.read("server.properties"),
+            r"\A# Written by setup-minecraft-server; the server adds its other defaults on first start\.\n"
+            r"server-port=25565\nenable-rcon=true\nrcon\.port=25575\nrcon\.password=[A-Za-z0-9_-]{32}\n\Z",
+        )
+        for name, template in (
+            ("shell.nix", "minecraft-server-kit.nix"), ("start.sh", "minecraft-server-start.sh"),
+        ):
+            self.assertEqual(self.read(name), (TEMPLATES / template).read_text())
+        modes = {"run.sh": 0o755, "start.sh": 0o755, "shell.nix": 0o644, "server.properties": 0o600}
+        self.assertEqual({name: self.mode(name) for name in modes}, modes)
+        self.assertEqual(result.out, (
+            "\nJava: Minecraft 26.4 needs Java 25; using pkgs.jdk25.\n"
+            "\nInstalling vanilla 26.4 ...\n"
+            "  downloading https://piston-data.mojang.com/26.4/server.jar\n"
+            "  sha1 verified\n"
+            f"\nDone: vanilla 26.4, Java 25, -Xmx3G, in {self.folder}\n"
+            "RCON listens on port 25575 with the password in server.properties: "
+            "never open that port, nor add it to Playit.\n"
+            "Start the server with ./start.sh\n"
+        ))
+
+    def test_two_servers_get_different_passwords(self) -> None:
+        self.install("--loader", "vanilla")
+        first = self.read("server.properties")
+        self.folder = self.temp / "other"
+        self.install("--loader", "vanilla")
+        self.assertNotEqual(self.read("server.properties"), first)
+
+    def test_yes_does_not_accept_the_eula(self) -> None:
+        result = self.install("--loader", "vanilla")
+        self.assertIn("eula=false\n", self.read("eula.txt"))
+        self.assertIn("The EULA is not accepted: the server will not start until eula.txt says eula=true", result.out)
+
+    def test_java_8_gets_a_run_sh_without_argument_file(self) -> None:
+        self.install("--loader", "vanilla", "--mc", "1.7.10")
+        self.assertEqual(self.kit()["java"], 8)
+        self.assertIn(
+            "exec java $(grep -v '^[[:space:]]*#' user_jvm_args.txt) -jar server.jar \"$@\"\n", self.read("run.sh")
+        )
+
+    def test_java_16_is_not_packaged_so_17_is_used(self) -> None:
+        result = self.install("--loader", "vanilla", "--mc", "1.17")
+        self.assertEqual(self.kit()["java"], 17)
+        self.assertIn("Minecraft 1.17 needs Java 16; using pkgs.jdk17.", result.out)
+
+    def test_a_forced_java_below_the_minimum_gets_a_warning(self) -> None:
+        result = self.install("--loader", "vanilla", "--java", "17")
+        self.assertEqual(self.kit()["java"], 17)
+        self.assertIn("warning: --java 17 is below the Java 25 this version needs", result.out)
+
+    def test_unstable_takes_the_snapshot(self) -> None:
+        self.install("--loader", "vanilla", "--unstable")
+        self.assertEqual(self.kit()["minecraft"], "26.5-snapshot-1")
+
+    def test_a_small_heap_starts_no_larger_than_its_maximum(self) -> None:
+        self.install("--loader", "vanilla", "--xmx", "512M")
+        self.assertTrue(self.read("user_jvm_args.txt").endswith("\n-Xms512M\n-Xmx512M\n"))
+
+    def test_a_personal_channel_gets_a_warning(self) -> None:
+        self.environment["FAKE_NIXPKGS"] = "/home/someone/.nix-defexpr/channels/nixpkgs"
+        result = self.install("--loader", "vanilla")
+        self.assertIn("warning: <nixpkgs> resolves to /home/someone/.nix-defexpr/channels/nixpkgs", result.out)
+
+
+class Paper(ToolTest):
+    def test_the_default_is_the_newest_version_with_a_stable_build(self) -> None:
+        self.install()  # Paper is also the default loader
+        self.assertEqual(
+            self.kit(), {"loader": "paper", "minecraft": "26.3", "loaderVersion": "277", "java": 25}
+        )
+        self.assertEqual(self.read("paper-26.3-277.jar"), "paper-26.3-277.jar")
+        self.assertIn("-jar paper-26.3-277.jar", self.read("run.sh"))
+
+    def test_papers_own_java_minimum_counts(self) -> None:
+        self.install("--loader", "paper", "--mc", "1.12.2")
+        self.assertEqual(self.kit()["java"], 11)
+
+    def test_a_given_unstable_build_gets_a_warning(self) -> None:
+        result = self.install("--loader", "paper", "--mc", "26.3", "--loader-version", "278")
+        self.assertEqual(self.kit()["loaderVersion"], "278")
+        self.assertIn("warning: paper 278 is not marked stable by its publisher.\n", result.out)
+
+    def test_a_version_without_stable_build_needs_unstable(self) -> None:
+        self.refuse("paper has no stable build for Minecraft 26.4; pass --unstable", "--yes", "--mc", "26.4")
+        self.install("--mc", "26.4", "--unstable")
+        self.assertEqual(self.kit()["loaderVersion"], "4")
+
+    def test_a_file_name_that_is_a_path_is_refused(self) -> None:
+        url = f"{PAPER}/versions/26.3/builds"
+        self.pages[url] = self.pages[url].replace(b"paper-26.3-277.jar", b"../paper.jar")
+        self.refuse("Paper gave an unexpected file name: '../paper.jar'", "--yes")
+
+
+class Fabric(ToolTest):
+    def test_the_installer_gets_the_checked_jar(self) -> None:
+        self.install("--loader", "fabric")
+        self.assertEqual(
+            self.kit(), {"loader": "fabric", "minecraft": "26.4", "loaderVersion": "0.20.1", "java": 25}
+        )
+        self.assertEqual((self.folder / "server.jar").read_bytes(), server_jar("26.4"))
+        self.assertRegex(self.programs(), (
+            r'\A  "java": 25\n'
+            r"-jar \S+/\.setup-minecraft-downloads-\w+/fabric-installer-1\.1\.0\.jar "
+            r"server -dir \S+/\.setup-minecraft-\w+ -mcversion 26\.4 -loader 0\.20\.1\n\Z"
+        ))
+
+    def test_run_sh_launches_the_fabric_launcher(self) -> None:
+        self.environment["FAKE_INSTALLER"] = "nothing"
+        self.install("--loader", "fabric")
+        self.assertIn("-jar fabric-server-launch.jar", self.read("run.sh"))
+
+
+class Forge(ToolTest):
+    def test_the_installer_writes_its_own_run_sh(self) -> None:
+        self.install("--loader", "forge", "--xmx", "2G")
+        self.assertEqual(
+            self.kit(), {"loader": "forge", "minecraft": "26.3", "loaderVersion": "66.1.12", "java": 25}
+        )
+        self.assertRegex(self.programs(), (
+            r'\A  "java": 25\n'
+            r"-jar \S+/forge-26\.3-66\.1\.12-installer\.jar --installServer \S+/\.setup-minecraft-\w+\n\Z"
+        ))
+        self.assertEqual(self.read("run.sh"), "installer run.sh\n")
+        self.assertEqual(self.mode("run.sh"), 0o755)
+        self.assertEqual(
+            self.read("user_jvm_args.txt"), "# comment of the installer\n-XX:+UseG1GC\n-Xms1G\n-Xmx2G\n"
+        )
+        self.assertTrue((self.folder / "libraries").is_dir())
+
+    def test_an_old_forge_gets_a_run_sh_for_its_jar(self) -> None:
+        self.environment["FAKE_INSTALLER"] = "jar"
+        self.install("--loader", "forge", "--mc", "1.12.2")
+        self.assertIn("-jar forge-1.12.2-14.23.5.2859.jar", self.read("run.sh"))
+
+    def test_an_installer_that_writes_no_server_is_an_error(self) -> None:
+        # Its own jar, left in the folder, is not a server.
+        for written in ("nothing", "installer"):
+            with self.subTest(written):
+                self.environment["FAKE_INSTALLER"] = written
+                self.refuse("the installer wrote neither run.sh nor a forge jar", "--yes", "--loader", "forge")
+
+    def test_the_suffixed_name_is_tried_after_the_plain_one(self) -> None:
+        self.install("--loader", "forge", "--mc", "1.7.10")
+        tried = [url.rsplit("/", 1)[1] for url in self.requests if url.endswith(".sha256")]
+        self.assertEqual(tried, [
+            "forge-1.7.10-10.13.4.1614-installer.jar.sha256",
+            "forge-1.7.10-10.13.4.1614-1.7.10-installer.jar.sha256",
+        ])
+
+    def test_a_build_outside_the_promotions_is_allowed(self) -> None:
+        full = "26.3-66.1.0"
+        add_installer(self.pages, f"{FORGE_MAVEN}/{full}/forge-{full}-installer.jar")
+        result = self.install("--loader", "forge", "--mc", "26.3", "--loader-version", "66.1.0")
+        self.assertIn("warning: forge 66.1.0 is not marked stable", result.out)
+
+    def test_an_unknown_build_is_refused(self) -> None:
+        self.refuse(
+            "Forge publishes no installer for 26.3-1.2.3",
+            "--yes", "--loader", "forge", "--mc", "26.3", "--loader-version", "1.2.3",
+        )
+
+
+class NeoForge(ToolTest):
+    def test_the_newest_stable_build_is_the_default(self) -> None:
+        self.install("--loader", "neoforge")
+        self.assertEqual(
+            self.kit(), {"loader": "neoforge", "minecraft": "26.3", "loaderVersion": "26.3.0.10", "java": 25}
+        )
+        self.assertIn("/neoforge-26.3.0.10-installer.jar --installServer ", self.programs())
+
+    def test_an_older_minecraft_version(self) -> None:
+        self.install("--loader", "neoforge", "--mc", "1.21.1")
+        self.assertEqual((self.kit()["loaderVersion"], self.kit()["java"]), ("21.1.268", 21))
+
+    def test_a_minecraft_version_with_only_betas(self) -> None:
+        options = ("--loader", "neoforge", "--mc", "26.4")
+        self.refuse("neoforge has no stable build for Minecraft 26.4", "--yes", *options)
+        self.install(*options, "--unstable")
+        self.assertEqual(self.kit()["loaderVersion"], "26.4.0.5-beta")
+
+
+# ---------------------------------------------------------------- failures
+
+class Failures(ToolTest):
+    def test_a_wrong_checksum(self) -> None:
+        jar = "https://piston-data.mojang.com/26.4/server.jar"
+        self.pages[jar] = b"something else"
+        result = self.refuse(f"{jar}: sha1 mismatch, expected ", "--yes", "--loader", "vanilla")
+        self.assertIn("; the file was deleted", result.err)
+
+    def test_a_wrong_checksum_of_an_installer(self) -> None:
+        url = f"{NEOFORGE_MAVEN}/26.3.0.10/neoforge-26.3.0.10-installer.jar"
+        for published, message in {
+            b"0" * 64: "sha256 mismatch",
+            b" \n": ".sha256 is empty",
+            b"<html>": "the published checksum is not hexadecimal",
+        }.items():
+            with self.subTest(message):
+                self.pages[url + ".sha256"] = published
+                self.refuse(message, "--yes", "--loader", "neoforge")
+        self.assertEqual(self.programs(), "")
+
+    def test_a_wrong_description_of_a_minecraft_version(self) -> None:
+        self.pages["https://piston-meta.mojang.com/26.4.json"] += b" "
+        self.refuse("Mojang's description of 26.4 does not match its sha1", "--yes", "--loader", "vanilla")
+
+    def test_a_failing_installer(self) -> None:
+        self.environment["FAKE_INSTALLER"] = "fail"
+        self.refuse("failed (exit code 3)", "--yes", "--loader", "forge")
+
+    def test_a_missing_page(self) -> None:
+        del self.pages[MOJANG]
+        self.refuse(f"{MOJANG}: HTTP 404", "--yes", "--loader", "vanilla")
+
+    def test_a_source_that_changed_its_format(self) -> None:
+        for content in (b"<html>", b"{}"):
+            with self.subTest(content):
+                self.pages[MOJANG] = content
+                self.refuse("unexpected data or internal error", "--yes", "--loader", "vanilla")
+
+    def test_without_a_connection(self) -> None:
+        def fail(url: str) -> None:
+            raise urllib.error.URLError("no route")
+
+        self.on_request = fail
+        self.refuse(f"{MOJANG}: no route", "--yes", "--loader", "vanilla")
+
+    def test_a_connection_cut_during_a_download(self) -> None:
+        def fail(url: str) -> None:
+            if url.endswith("/server.jar"):
+                raise TimeoutError("timed out")
+
+        self.on_request = fail
+        self.refuse("server.jar: TimeoutError('timed out')", "--yes", "--loader", "vanilla")
+
+    def test_without_nixpkgs(self) -> None:
+        self.environment["FAKE_NIXPKGS"] = ""
+        self.refuse("<nixpkgs> cannot be found", "--yes")
+        self.assertEqual(self.requests, [])
+
+    def test_minecraft_without_a_server(self) -> None:
+        self.refuse("Mojang publishes no server for Minecraft 1.0", "--yes", "--loader", "vanilla", "--mc", "1.0")
+
+    def test_options_with_a_wrong_value(self) -> None:
+        paper = ("--yes", "--loader", "paper", "--mc", "26.3")
+        for message, options in {
+            "--java must be one of 8, 11, 17, 21, 25": ("--java", "22"),
+            "vanilla does not support Minecraft 3.0": ("--yes", "--loader", "vanilla", "--mc", "3.0"),
+            "paper has no build 5 for Minecraft 26.3": (*paper, "--loader-version", "5"),
+            "'../x' does not look like a version": (*paper, "--loader-version", "../x"),
+            "-Xmx must look like 4G or 2048M, not 0G": ("--yes", "--loader", "vanilla", "--xmx", "0G"),
+            "Server type: was not given and stdin is not a terminal": (),
+        }.items():
+            with self.subTest(message):
+                self.refuse(message, *options)
+                self.assertFalse(self.folder.exists())
+
+    def test_an_unknown_loader_is_a_usage_error(self) -> None:
+        self.assertEqual(self.start("--loader", "spigot").status, 2)
+
+    def test_a_missing_template(self) -> None:
+        self.environment["MC_KIT_START"] = str(self.temp / "none")
+        self.refuse(f"template not found: {self.temp / 'none'}", "--yes")
+
+    def test_sigterm_stops_the_installer_and_cleans_up(self) -> None:
+        self.environment["FAKE_INSTALLER"] = "hang"
+        started = time.monotonic()
+        result = self.start("--yes", "--loader", "forge")
+        self.assertLess(time.monotonic() - started, 10)
+        self.assertEqual(result.status, 130)
+        self.assertEqual(result.err, "\nInterrupted; nothing was moved into the folder.\n")
+        self.assertEqual(list(self.folder.iterdir()), [])
+        # Written by the installer itself, which may outlive nix-shell for a moment.
+        while "stopped" not in self.programs() and time.monotonic() - started < 10:
+            time.sleep(0.05)
+        self.assertTrue(self.programs().endswith("\nstopped\n"))
+
+
+# ---------------------------------------------------------------- folders
+
+class Folders(ToolTest):
+    def test_an_existing_server_is_left_alone(self) -> None:
+        self.existing_server()
+        before = self.tree()
+        result = self.start("--yes", "--loader", "vanilla", "--accept-eula")
+        self.assertEqual((result.status, result.err), (1, ""))
+        self.assertEqual(result.out, (
+            "Found: server.jar, world\n"
+            f"\n{self.folder} already contains a server or other files; nothing will be installed or replaced.\n"
+            "Nothing changed.\n"
+        ))
+        self.assertEqual(self.tree(), before)
+        self.assertEqual(self.requests, [])
+
+    def test_a_long_list_of_files_is_cut(self) -> None:
+        self.folder.mkdir()
+        for index in range(13):
+            (self.folder / f"file{index:02}").touch()
+        result = self.start("--yes")
+        self.assertIn(", file11 ...\n", result.out)
+        self.assertNotIn("file12", result.out)
+
+    def test_a_file_instead_of_a_folder(self) -> None:
+        self.folder.write_text("a file")
+        result = self.start("--yes")
+        self.assertEqual((result.status, result.err), (1, f"setup-minecraft-server: {self.folder} is not a folder\n"))
+        self.assertEqual(self.folder.read_text(), "a file")
+
+    def test_an_older_kit_is_refused(self) -> None:
+        self.folder.mkdir()
+        (self.folder / "shell.nix").write_text("old")
+        self.refuse("shell.nix here differs from this version's (an older kit?)", "--yes")
+        (self.folder / "start.sh").write_text("old")
+        self.refuse("shell.nix and start.sh here differ from this version's", "--yes")
+
+    def test_a_kit_json_without_server_is_refused(self) -> None:
+        self.folder.mkdir()
+        (self.folder / "minecraft-kit.json").write_text("{}")
+        self.refuse("minecraft-kit.json is already here without a server", "--yes")
+
+    def test_a_folder_with_only_kit_files_is_accepted(self) -> None:
+        (self.folder / "start.d").mkdir(parents=True)
+        (self.folder / "start.d" / "mine.sh").write_text("mine")
+        (self.folder / "start.sh").write_bytes((TEMPLATES / "minecraft-server-start.sh").read_bytes())
+        (self.folder / ".setup-minecraft-killed").mkdir()
+        result = self.start("--yes", "--loader", "vanilla")
+        self.assertEqual((result.status, result.err), (0, ""))
+        self.assertIn("  kept the existing start.d (not replaced)\n  kept the existing start.sh (not replaced)\n", result.out)
+        self.assertEqual(self.read("start.d/mine.sh"), "mine")
+        self.assertTrue((self.folder / "server.jar").exists())
+
+    def test_a_file_that_appears_during_the_install(self) -> None:
+        self.environment["FAKE_INSTALLER"] = "clash"
+        result = self.start("--yes", "--loader", "forge")
+        self.assertEqual(result.status, 1)
+        self.assertIn("the folder changed during installation; nothing was moved into it", result.err)
+        self.assertEqual([path.name for path in self.folder.iterdir()], ["run.sh"])
+        self.assertEqual(self.read("run.sh"), "mine\n")
+
+    def test_a_kit_file_that_appears_during_the_install_is_kept(self) -> None:
+        self.environment["FAKE_INSTALLER"] = "kit-clash"
+        result = self.install("--loader", "forge")
+        self.assertIn("  kept the existing start.sh (not replaced)\n", result.out)
+        self.assertEqual(self.read("start.sh"), "mine\n")
+
+
+class Repair(ToolTest):
+    def test_only_the_missing_files_are_copied(self) -> None:
+        self.existing_server()
+        (self.folder / "shell.nix").write_text("old")
+        before = self.tree()
+        result = self.start("--repair", "--java", "21")
+        self.assertEqual((result.status, result.err), (0, ""))
+        self.assertIn("  wrote minecraft-kit.json\n  copied: start.sh, start.d/\n", result.out)
+        self.assertIn("warning: the existing shell.nix differs from this version's template and was kept", result.out)
+        after = self.tree()
+        self.assertEqual({name: after[name] for name in before}, before)
+        self.assertEqual(set(after) - set(before), {"minecraft-kit.json", "start.sh"})
+        self.assertEqual(
+            self.kit(), {"loader": "unknown", "minecraft": "unknown", "loaderVersion": None, "java": 21}
+        )
+        self.assertEqual(self.mode("start.sh"), 0o755)
+
+        result = self.start("--repair")
+        self.assertEqual(result.status, 0)
+        self.assertIn("  copied: nothing, all present\n", result.out)
+        self.assertEqual(self.tree(), after)
+
+    def test_without_kit_json_java_is_needed(self) -> None:
+        self.existing_server()
+        self.refuse("minecraft-kit.json is missing; pass --java N", "--repair")
+
+    def test_without_a_server_there_is_nothing_to_repair(self) -> None:
+        self.refuse("--repair is for folders that already hold a server", "--repair")
+
+    def test_the_question_can_be_answered(self) -> None:
+        self.existing_server()
+        self.assertEqual(self.start("--java", "21", answers="n\n").status, 1)
+        self.assertFalse((self.folder / "start.sh").exists())
+        result = self.start("--java", "21", answers="y\n")
+        self.assertEqual(result.status, 0)
+        self.assertIn("Copy only the missing kit files (shell.nix, start.sh, start.d/)? [y/N]: ", result.out)
+        self.assertTrue((self.folder / "start.sh").exists())
+
+
+class Bot(ToolTest):
+    def bot_files(self) -> dict[str, tuple[int, bytes]]:
+        """What --bot must write, listed from the templates and not from the script."""
+        source = TEMPLATES / "minecraft-bot"
+        files = {
+            f"bot/{path.relative_to(source).as_posix()}": (0o644, path.read_bytes())
+            for path in (*source.glob("*.py"), *source.glob("locales/*.json"), source / "bot_config.example.json")
+        }
+        files["start.d/bot.sh"] = (0o755, (source / "bot.sh").read_bytes())
+        files["bot/bot_config.json"] = (0o600, (source / "bot_config.example.json").read_bytes())
+        return files
+
+    def test_with_a_new_server(self) -> None:
+        result = self.install("--loader", "vanilla", "--bot")
+        tree = self.tree()
+        expected = self.bot_files()
+        self.assertEqual({name: tree[name] for name in expected}, expected)
+        self.assertLess(result.out.index("  bot: copied "), result.out.index("Done: "))
+
+    def test_in_an_existing_server_only_the_bot_is_added(self) -> None:
+        self.existing_server()
+        before = self.tree()
+        result = self.start("--bot")
+        self.assertEqual((result.status, result.err), (0, ""))
+        self.assertEqual(self.tree(), before | self.bot_files())
+        self.assertIn("already contains a server: only the bot is added.", result.out)
+        self.assertIn("warning: there is no start.sh here (see --repair)", result.out)
+
+    def test_nothing_of_the_user_is_replaced(self) -> None:
+        self.existing_server()
+        self.start("--bot")
+        (self.folder / "bot" / "mc_bot.py").write_text("mine")
+        (self.folder / "bot" / "bot_config.json").write_text("token")
+        (self.folder / "start.d" / "bot.sh").unlink()
+        (self.folder / "start.d" / "bot.sh").symlink_to("nowhere")
+        before = self.tree()
+        result = self.start("--bot")
+        self.assertEqual(result.status, 0)
+        self.assertEqual(self.tree(), before)
+        self.assertTrue((self.folder / "start.d" / "bot.sh").is_symlink())
+        self.assertIn("  kept your bot/bot_config.json\n  bot: copied nothing, all present\n", result.out)
+        for name in ("bot/mc_bot.py", "start.d/bot.sh"):
+            self.assertIn(f"warning: {name} differs from this version's and was kept.", result.out)
+
+    def test_a_bot_at_the_root_is_refused(self) -> None:
+        self.existing_server()
+        (self.folder / "mc_bot.py").touch()
+        self.refuse("a bot is already installed here, outside bot/; nothing was copied", "--bot")
+
+    def test_with_repair(self) -> None:
+        self.existing_server()
+        result = self.start("--bot", "--repair", "--java", "21")
+        self.assertEqual(result.status, 0)
+        self.assertLess(result.out.index("  copied: shell.nix, start.sh, start.d/"), result.out.index("  bot: copied "))
+        self.assertNotIn("there is no start.sh here", result.out)
+
+    def test_a_missing_template(self) -> None:
+        self.environment["MC_KIT_BOT"] = str(self.temp)
+        self.refuse(f"template not found: {self.temp / 'mc_bot.py'}", "--yes", "--bot")
+
+
+# ---------------------------------------------------------------- questions
+
+class Questions(ToolTest):
+    def test_the_whole_menu(self) -> None:
+        # NeoForge by number, a version by name, the second build, 2G, no EULA.
+        result = self.start(answers="5\nnonsense\n1.21.1\n2\n2G\n\n")
+        self.assertEqual((result.status, result.err), (0, ""))
+        self.assertEqual(
+            self.kit(), {"loader": "neoforge", "minecraft": "1.21.1", "loaderVersion": "21.1.99", "java": 21}
+        )
+        self.assertIn("eula=false", self.read("eula.txt"))
+        self.assertTrue(result.out.startswith(
+            "\nServer type:\n"
+            "   1) Vanilla\n   2) Paper  (default)\n   3) Fabric\n   4) Forge\n   5) NeoForge\n"
+            "Choice [Enter = paper]: "
+            "\nMinecraft version for neoforge:\n"
+            "   1) 26.3  (default)\n   2) 1.21.1\n   3) 1.21\n"
+            "Choice [Enter = 26.3]:   Not in the list.\n"
+            "Choice [Enter = 26.3]: "
+            "\nneoforge version:\n"
+            "   1) 21.1.268  (default)\n   2) 21.1.99\n"
+            "Choice [Enter = 21.1.268]: "
+            "\nJava: Minecraft 1.21.1 needs Java 21; using pkgs.jdk21.\n"
+            "Maximum memory for the server (-Xmx) [Enter = "
+        ), result.out)
+        self.assertIn("Do you accept the Minecraft EULA (https://aka.ms/MinecraftEULA)? [y/N]: ", result.out)
+
+    def test_enter_takes_the_defaults_and_y_accepts_the_eula(self) -> None:
+        result = self.start(answers="\n\n\n\ny\n")
+        self.assertEqual(result.status, 0)
+        self.assertEqual((self.kit()["minecraft"], self.kit()["loaderVersion"]), ("26.3", "277"))
+        self.assertIn("eula=true", self.read("eula.txt"))
+        # 1 to 4 GiB, a quarter of the machine's memory.
+        self.assertRegex(self.read("user_jvm_args.txt"), r"\n-Xms1G\n-Xmx[1-4]G\n\Z")
+
+    def test_unstable_builds_are_marked(self) -> None:
+        result = self.start("--unstable", "--loader", "paper", "--mc", "26.3", answers="278\n\n\n")
+        self.assertIn("   1) 278  [unstable]\n   2) 277  (default)\n   3) 99\n", result.out)
+        self.assertEqual(self.kit()["loaderVersion"], "278")
+
+    def test_a_long_list_is_cut_but_accepts_any_version(self) -> None:
+        nodes = "".join(f"<version>21.1.{number}</version>" for number in range(1, 21))
+        self.pages[f"{NEOFORGE_MAVEN}/maven-metadata.xml"] = f"<m>{nodes}</m>".encode()
+        add_installer(self.pages, f"{NEOFORGE_MAVEN}/21.1.3/neoforge-21.1.3-installer.jar")
+        result = self.start("--loader", "neoforge", "--mc", "1.21.1", answers="16\n21.1.3\n\n\n")
+        self.assertIn("  15) 21.1.6\n  ... 5 more: type the exact version\n", result.out)
+        self.assertIn("  Not in the list.\n", result.out)
+        self.assertEqual(self.kit()["loaderVersion"], "21.1.3")
+
+    def test_the_end_of_the_input(self) -> None:
+        result = self.start(answers="1\n")
+        self.assertEqual(result.status, 1)
+        self.assertEqual(result.err, "\nNo answer (end of input); nothing was moved into the folder.\n")
+        self.assertFalse(self.folder.exists())
+
+
+class Options(ToolTest):
+    def test_the_list_of_options(self) -> None:
+        with mock.patch.dict(os.environ, COLUMNS="200", NO_COLOR="1"):
+            result = self.start("--help")
+        self.assertEqual(result.status, 0)
+        self.assertEqual(set(re.findall(r"--[a-z-]+", result.out)), {
+            "--help", "--dir", "--loader", "--mc", "--loader-version", "--java", "--xmx", "--unstable",
+            "--accept-eula", "--yes", "--repair", "--bot",
+        })
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -93,6 +93,7 @@ Pages land in batches; unchecked items below don't exist yet.
 ## `tests/`
 
 - [x] `minecraft-bot/` → [`tests/minecraft-bot.md`](tests/minecraft-bot.md)
+- [x] `setup-minecraft-server/` → [`tests/setup-minecraft-server.md`](tests/setup-minecraft-server.md)
 
 ## `tools/`
 
