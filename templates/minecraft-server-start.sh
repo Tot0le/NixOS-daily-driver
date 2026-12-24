@@ -39,8 +39,10 @@ then
     # remove it while the server is still running.
     trap 'rm -f "$RUNNING_MARKER"' EXIT
     # A handler, not an ignore: Ctrl+C still reaches Java, and the loop asks
-    # whether to restart once Java has exited.
-    trap ':' INT
+    # whether to restart once Java has exited. The flag lets a Ctrl+C typed
+    # at that question mean "stop", not an empty answer, which would restart.
+    interrupted=0
+    trap 'interrupted=1' INT
 
     cd "$SCRIPT_DIR" || exit 1
     inhibit=()
@@ -78,6 +80,7 @@ then
         fi
 
         restartChoice=""
+        interrupted=0
         if (( ran < 30 ))
         then
             # A server that stops this fast is failing (a port in use, a
@@ -91,7 +94,7 @@ then
             fi
         else
             read -r -t 10 -p "Restart the server? (Y/n) (Auto-restart in 10s): " restartChoice
-            if [[ "$restartChoice" == "n" || "$restartChoice" == "N" ]]
+            if (( interrupted )) || [[ "$restartChoice" == "n" || "$restartChoice" == "N" ]]
             then
                 echo "Stopping for good."
                 break
