@@ -81,6 +81,11 @@ class SetupError(Exception):
     pass
 
 
+def stopped(error: OSError | KeyboardInterrupt, state: str) -> SetupError | KeyboardInterrupt:
+    """The error to raise instead, when "nothing was moved" would be false in main()."""
+    return KeyboardInterrupt(state) if isinstance(error, KeyboardInterrupt) else SetupError(f"{error}; {state}")
+
+
 # ---------------------------------------------------------------- network
 
 def _request(url: str) -> urllib.request.Request:
@@ -738,10 +743,8 @@ def add_bot(folder: Path, bot_template: Path) -> None:
     )
     try:
         copy_bot_files(folder, bot_template)
-    except OSError as error:
-        raise SetupError(f"{error}; {state}") from error
-    except KeyboardInterrupt:
-        raise KeyboardInterrupt(state) from None
+    except (OSError, KeyboardInterrupt) as error:
+        raise stopped(error, state) from error
 
 
 # ---------------------------------------------------------------- files written
@@ -1037,8 +1040,23 @@ def write_server(choices: Choices, kit: dict[str, Path], staging: Path, download
     write_eula(staging, choices.eula)
 
 
+def move_back(moves: list[tuple[Path, Path]]) -> list[str]:
+    """Undo those of the moves that were made; returns the names that could not be."""
+    left = []
+    for entry, target in moves:
+        # Looking at the disk, not at a list kept during the moves: a signal
+        # can come between a move and the line that would record it.
+        if os.path.lexists(entry):
+            continue
+        try:
+            target.rename(entry)
+        except OSError:
+            left.append(target.name)
+    return left
+
+
 def move_into(folder: Path, staging: Path) -> None:
-    """Move the finished server into its folder, replacing nothing."""
+    """Move the finished server into its folder, all of it or nothing, replacing nothing."""
     if existing_server_entries(folder):
         raise SetupError("the folder changed during installation; nothing was moved into it")
     # Every name is checked before anything moves, so a clash never
@@ -1053,8 +1071,15 @@ def move_into(folder: Path, staging: Path) -> None:
                 continue
             raise SetupError(f"{target} appeared during installation; nothing was moved into the folder")
         to_move.append((entry, target))
-    for entry, target in to_move:
-        entry.rename(target)
+    try:
+        for entry, target in to_move:
+            entry.rename(target)
+    except (OSError, KeyboardInterrupt) as error:
+        left = move_back(to_move)
+        if left:
+            state = f"the installation was undone, except for these, still in the folder: {', '.join(left)}"
+            raise stopped(error, state) from error
+        raise
 
 
 def install_server(folder: Path, choices: Choices, kit: dict[str, Path]) -> None:
@@ -1101,10 +1126,18 @@ def run(args: Options) -> int:
     choices = make_choices(args, prompter)
     # The folder is created only now, so that a typo or an early stop leaves
     # no new one.
-    install_server(folder, choices, kit)
-    if bot_template:
-        add_bot(folder, bot_template)
-    print_summary(folder, choices)
+    try:
+        install_server(folder, choices, kit)
+        if bot_template:
+            add_bot(folder, bot_template)
+        print_summary(folder, choices)
+    except (OSError, KeyboardInterrupt) as error:
+        # An interruption with arguments already says what is there. This file
+        # was not there before, see refuse_leftover_kit().
+        told = isinstance(error, KeyboardInterrupt) and error.args
+        if not told and (folder / "minecraft-kit.json").exists():
+            raise stopped(error, "the server is already installed") from error
+        raise
     return 0
 
 
@@ -1177,7 +1210,7 @@ def main() -> int:
         print("\nNo answer (end of input); nothing was moved into the folder.", file=sys.stderr)
         return 1
     except KeyboardInterrupt as error:
-        # add_bot() says what is already there; a plain Ctrl+C or signal() does not.
+        # Only stopped() gives a text: a signal alone has none.
         print(f"\nInterrupted; {str(error) or 'nothing was moved into the folder'}.", file=sys.stderr)
         return 130
 

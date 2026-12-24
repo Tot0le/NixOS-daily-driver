@@ -893,6 +893,82 @@ class Folders(ToolTest):
         self.assertEqual([path.name for path in self.folder.iterdir()], ["run.sh"])
         self.assertEqual(self.read("run.sh"), "mine\n")
 
+    def stopped_move(self, action: Callable[[int], None]) -> Result:
+        """An install where action(n) runs just after the nth rename, moves back included."""
+        rename, count = Path.rename, 0
+
+        def counted(path: Path, target: Path) -> Path:
+            nonlocal count
+            count += 1
+            result = rename(path, target)
+            action(count)
+            return result
+
+        (self.folder / "start.d").mkdir(parents=True)
+        with mock.patch.object(Path, "rename", counted):
+            return self.start("--yes", "--loader", "vanilla")
+
+    def test_a_signal_during_the_final_move_puts_everything_back(self) -> None:
+        # A first signal after the third file, a second one while they go back.
+        for last in (3, 8):
+            with self.subTest(last):
+                self.folder = self.temp / f"server {last}"
+
+                def stop(count: int, last: int = last) -> None:
+                    if count in (last, last + 1):
+                        os.kill(os.getpid(), signal.SIGTERM)
+
+                result = self.stopped_move(stop)
+                self.assertEqual((result.status, result.err), (130, "\nInterrupted; nothing was moved into the folder.\n"))
+                self.assertEqual([path.name for path in self.folder.iterdir()], ["start.d"])
+
+    def test_an_error_during_the_final_move_puts_everything_back(self) -> None:
+        def fail(count: int) -> None:
+            if count == 3:
+                raise OSError("disk trouble")
+
+        result = self.stopped_move(fail)
+        self.assertEqual(result.status, 1)
+        self.assertEqual(result.err, "setup-minecraft-server: disk trouble; nothing was moved into the folder\n")
+        self.assertEqual([path.name for path in self.folder.iterdir()], ["start.d"])
+
+    def test_what_cannot_be_put_back_is_named(self) -> None:
+        rename = Path.rename
+
+        def one_way(path: Path, target: Path) -> Path:
+            if path.parent == self.folder and path.name in ("eula.txt", "run.sh"):
+                raise OSError("no way back")
+            result = rename(path, target)
+            if target == self.folder / "server.jar":
+                os.kill(os.getpid(), signal.SIGTERM)
+            return result
+
+        with mock.patch.object(Path, "rename", one_way):
+            result = self.start("--yes", "--loader", "vanilla")
+        self.assertEqual(result.status, 130)
+        self.assertIn(
+            "\nInterrupted; the installation was undone, except for these, still in the folder: eula.txt, run.sh.\n",
+            result.err,
+        )
+        self.assertEqual(sorted(path.name for path in self.folder.iterdir()), ["eula.txt", "run.sh"])
+
+    def test_a_stop_after_the_move_says_the_server_is_installed(self) -> None:
+        for error, status, message in (
+            (KeyboardInterrupt(), 130, "\nInterrupted; the server is already installed.\n"),
+            (OSError("no terminal"), 1, "setup-minecraft-server: no terminal; the server is already installed\n"),
+        ):
+            with self.subTest(status), mock.patch.object(tool, "print_summary", side_effect=error):
+                self.folder = self.temp / f"server {status}"
+                result = self.start("--yes", "--loader", "vanilla")
+                self.assertEqual((result.status, result.err), (status, message))
+                self.assertTrue((self.folder / "server.jar").exists())
+
+    def test_so_does_a_signal_while_the_hidden_folders_are_deleted(self) -> None:
+        with mock.patch.object(tool.shutil, "rmtree", side_effect=KeyboardInterrupt):
+            result = self.start("--yes", "--loader", "vanilla")
+        self.assertEqual((result.status, result.err), (130, "\nInterrupted; the server is already installed.\n"))
+        self.assertTrue((self.folder / "server.jar").exists())
+
     def test_a_kit_file_that_appears_during_the_install_is_kept(self) -> None:
         self.environment["FAKE_INSTALLER"] = "kit-clash"
         result = self.install("--loader", "forge")
