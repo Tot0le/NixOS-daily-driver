@@ -33,6 +33,7 @@ import re
 import shutil
 import json
 import io
+import ipaddress
 import gzip
 import signal
 import socket
@@ -812,6 +813,11 @@ def build_embed(running: bool, maintenance: bool, count: int | None, names: list
     else:
         embed.add_field(name=t("status.field.players_generic"), value="—", inline=True)
 
+    address = state.get("address")
+    if address:
+        # A code block: nothing in it is formatted, and it can be copied alone.
+        embed.add_field(name=t("status.field.address"), value=f"```\n{address}\n```", inline=False)
+
     # Show sleep mode info if active, unless hidden via !sleepinfo off.
     sleep_info = state.get("sleep_info")
     if sleep_info and state.get("show_sleep_info", True):
@@ -1196,6 +1202,8 @@ async def handle_status(message: discord.Message, args: list[str]) -> None:
     icon = "🟢" if running else "🔴"
     player_list = ", ".join(names) if names else t("cmd.status.none")
     status_text = t("cmd.status.summary", icon=icon, count="?" if count is None else count, players=player_list)
+    if state.get("address"):
+        status_text += t("cmd.status.address", address=state["address"])
     rcon_problems = check_rcon_config()
     if rcon_problems:
         status_text += t("cmd.status.rcon_warning", problems=" ; ".join(rcon_problems))
@@ -1281,6 +1289,74 @@ async def handle_shutdown(message: discord.Message, args: list[str]) -> None:
         async with must_finish():
             await message.channel.send(t("cmd.shutdown.stopping"))
             await stop_and_power_off(message.channel)
+
+
+HOST_LABEL = re.compile(r"(?!-)[A-Za-z0-9_-]{1,63}(?<!-)")
+
+
+def parse_address(text: str) -> str | None:
+    """Checks what players would type in Minecraft: a name or an IP address,
+    with a port if needed. Returns it in its usual form, None if it is wrong.
+    Only the form is checked, not whether a server answers there."""
+    bracketed = re.fullmatch(r"\[([^\[\]]+)\](?::(\d{1,5}))?", text, re.ASCII)
+    plain = re.fullmatch(r"([^:\[\]]+)(?::(\d{1,5}))?", text, re.ASCII)
+    if bracketed or text.count(":") > 1:
+        host, port = bracketed.groups() if bracketed else (text, None)
+        if "%" in host:
+            return None  # a zone ("%eth0") only means something on one machine
+        try:
+            host = str(ipaddress.IPv6Address(host))
+        except ValueError:
+            return None
+        host = f"[{host}]" if port else host
+    elif plain:
+        host, port = plain.groups()
+        if re.fullmatch(r"[0-9.]+", host):
+            try:
+                host = str(ipaddress.IPv4Address(host))
+            except ValueError:
+                return None
+        else:
+            try:
+                # Names with accents travel in their ASCII form.
+                ascii_host = host.encode("idna").decode() if not host.isascii() else host
+            except UnicodeError:
+                return None
+            labels = ascii_host.removesuffix(".").split(".")
+            # At least one dot: a single word is far more often a typing mistake.
+            if len(labels) < 2 or len(ascii_host) > 253 or not all(HOST_LABEL.fullmatch(label) for label in labels):
+                return None
+            host = ascii_host.lower()
+    else:
+        return None
+    if port is None:
+        return host
+    return f"{host}:{int(port)}" if 1 <= int(port) <= 65535 else None
+
+
+async def handle_address(message: discord.Message, args: list[str]) -> None:
+    """!address [<address>|off] — the address players type, shown in the status."""
+    if not args:
+        current = state.get("address")
+        await message.channel.send(t("cmd.address.current", address=current) if current else t("cmd.address.none"))
+        return
+    if len(args) == 1 and args[0].lower() == "off":
+        address, answer = None, t("cmd.address.removed")
+    else:
+        address = parse_address(args[0]) if len(args) == 1 else None
+        if address is None:
+            await message.channel.send(t("cmd.address.invalid"))
+            return
+        answer = t("cmd.address.saved", address=address)
+    changed = {**state, "address": address}
+    try:
+        save_state(changed)
+    except OSError as error:
+        await message.channel.send(t("cmd.address.not_saved", error=error))
+        return
+    state.update(changed)
+    await message.channel.send(answer)
+    await update_status()
 
 
 async def handle_maintenance(message: discord.Message, args: list[str]) -> None:
@@ -1770,6 +1846,7 @@ async def handle_help(message: discord.Message, args: list[str]) -> None:
 # ── Registry — add here to register a new command ──
 COMMAND_REGISTRY: dict[str, Any] = {
     "!status": handle_status,
+    "!address": handle_address,
     "!sleep": handle_sleep,
     "!cancelsleep": handle_cancelsleep,
     "!stop": handle_stop,

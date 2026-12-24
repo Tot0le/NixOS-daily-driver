@@ -404,6 +404,95 @@ class Commands(Unit):
         self.assertEqual(self.rcon.log, ["list"])
 
 
+class Address(Unit):
+    def test_formats(self):
+        module = self.load()
+        accepted = {
+            "play.example.com": "play.example.com",
+            "Play.Example.com:25566": "play.example.com:25566",
+            "my-server.example.com.": "my-server.example.com.",
+            "203.0.113.7": "203.0.113.7",
+            "203.0.113.7:00080": "203.0.113.7:80",
+            "2001:DB8::1": "2001:db8::1",
+            "[2001:db8::1]:25566": "[2001:db8::1]:25566",
+            "[2001:db8::1]": "2001:db8::1",
+            "jeu.é.example": "jeu.xn--9ca.example",
+        }
+        for text, expected in accepted.items():
+            self.assertEqual(module.parse_address(text), expected, text)
+        refused = (
+            "on",
+            "localhost",
+            "203.0.113.300",
+            "203.0.113",
+            "a..example.com",
+            "-a.example.com",
+            "a.example.com:0",
+            "a.example.com:65536",
+            "a.example.com:x",
+            "a.example.com:",
+            ":25565",
+            "https://a.example.com",
+            "a/b.example",
+            "[2001:db8::1",
+            "fe80::1%eth0",
+            "fe80::1%`x",
+            "2001:db8:::1",
+            "`a`.example.com",
+            "a.example.com\n@everyone",
+            "",
+            "." * 5,
+            "a." * 130 + "com",
+        )
+        for text in refused:
+            self.assertIsNone(module.parse_address(text), text)
+
+    def embed_of(self, module):
+        embed = module.build_embed(True, False, 0, [])
+        return {name: value for name, value in embed.fields}
+
+    def test_set_show_and_remove(self):
+        self.write_config()
+        module = self.load()
+        settings = (self.bot / "bot_config.json").read_bytes()
+        self.assertNotIn("🎮 Server address", self.embed_of(module))
+        self.assertNotIn("🎮", self.ask(module, "!status"))
+        self.assertIn("No address", self.ask(module, "!address"))
+
+        with mock.patch.object(module, "update_status", mock.AsyncMock()) as update:
+            self.assertIn("play.example.com:25566", self.ask(module, "!address play.example.com:25566"))
+            update.assert_awaited_once()
+        self.assertIn("`play.example.com:25566`", self.ask(module, "!address"))
+        self.assertIn("`play.example.com:25566`", self.ask(module, "!status"))
+        self.assertEqual(self.embed_of(module)["🎮 Server address"], "```\nplay.example.com:25566\n```")
+
+        for wrong in ("!address nope", "!address a.example.com b.example.com"):
+            self.assertIn("does not look like", self.ask(module, wrong))
+        module = self.load()  # another start of the bot
+        self.assertIn("play.example.com:25566", self.embed_of(module)["🎮 Server address"])
+
+        self.assertIn("removed", self.ask(module, "!address off"))
+        self.assertNotIn("🎮 Server address", self.embed_of(self.load()))
+        self.assertEqual((self.bot / "bot_config.json").read_bytes(), settings)
+
+    def test_only_the_owner_in_the_command_channel(self):
+        module = self.load()
+        self.assertEqual(self.ask(module, "!address play.example.com", author=5), "")
+        self.assertEqual(self.ask(module, "!address play.example.com", channel=Channel(2)), "")
+        self.assertIsNone(module.state.get("address"))
+
+    def test_state_file_is_never_half_written(self):
+        module = self.load()
+        self.ask(module, "!address play.example.com")
+        path = self.server / ".bot_state.json"
+        before = path.read_bytes()
+        for step in ("fsync", "replace"):
+            with mock.patch.object(module.os, step, side_effect=OSError("disk full")):
+                self.assertIn("could not be saved", self.ask(module, "!address other.example.com"))
+            self.assertEqual(path.read_bytes(), before)
+            self.assertEqual(module.state["address"], "play.example.com")
+
+
 class Doubts(Unit):
     """What the bot must not do when the server does not answer as expected."""
 

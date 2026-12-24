@@ -78,6 +78,7 @@ You type them in the commands channel. The bot ignores everyone else.
 | Command | What it does |
 |---|---|
 | `!status`, `!logs [n]` | State of the server, last lines of its log |
+| `!address [address]` | Shows the address players type in the status message ([below](#show-the-address-to-your-players)) |
 | `!stop`, `!restart` | Stops or restarts the server |
 | `!backup` | Backs up the server ([below](#back-up)) |
 | `!sleep [delay 1h30m] [minutes]` | Stops the server once it has been empty for that long (10 minutes if you give nothing); `!cancelsleep` cancels |
@@ -86,6 +87,27 @@ You type them in the commands channel. The bot ignores everyone else.
 | `!fixschem [player]` | Repairs damaged schematics (Create mod) |
 | `!reload` | Restarts the bot, with its new settings or its new code |
 | `!help` | The whole list |
+
+## Show the address to your players
+
+`!address` puts what players must type in Minecraft into the status message, ready to copy:
+
+```
+!address play.example.com
+!address 203.0.113.7:25566
+!address off
+```
+
+It takes a name or an IP address, with a port if it is not the usual 25565. The first two show an address, `off` removes it, and `!address` alone tells you which one is set. The bot checks how the address is written, not whether your server answers there. It remembers it when it restarts, in `.bot_state.json`; it never writes in `bot_config.json`.
+
+**Everyone who can see the status channel can see the address**, and anyone who has it can try to join. Turn on the whitelist, so that only the players you choose get in. In the server console:
+
+```
+whitelist on
+whitelist add <player>
+```
+
+If you use Playit, the address is the one its website shows for your tunnel. The bot does not fetch it by itself.
 
 ## Back up
 
@@ -105,7 +127,7 @@ servers/
 - If the server stops during a backup, the bot finishes the backup before closing.
 - Old backups are never deleted by themselves.
 
-**A backup contains `bot_config.json` and `server.properties`, with your token and passwords.** Do not share it as it is.
+**A backup contains `bot_config.json` and `server.properties`, with your token and passwords, and the address of your server.** Do not share it as it is.
 
 The backups are on the same disk as the server. They protect you from a mistake, not from a broken disk: copy them elsewhere from time to time.
 

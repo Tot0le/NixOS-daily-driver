@@ -19,7 +19,8 @@
       "players": "👥 Players ({count})",
       "players_generic": "👥 Players",
       "sleep_mode": "🌙 Sleep mode",
-      "bot_offline": "⚠️ Management bot"
+      "bot_offline": "⚠️ Management bot",
+      "address": "🎮 Server address"
     },
     "footer": {
       "updated_at": "Updated: {now}"
@@ -68,10 +69,11 @@
     "status": {
       "summary": "{icon} **{count} player(s)**: {players}",
       "none": "none",
-      "rcon_warning": "\n⚠️ RCON misconfigured: {problems}"
+      "rcon_warning": "\n⚠️ RCON misconfigured: {problems}",
+      "address": "\n🎮 Address: `{address}`"
     },
     "help": {
-      "body": "**Available commands:**\n`!status` — server status\n`!logs [n]` — last log lines (default 40)\n`!sleep [delay Xh/Xm] [minutes] [--shutdown]` — sleep mode\n`!cancelsleep` — cancel sleep mode\n`!stop` — stop the server\n`!restart` — restart the server\n`!shutdown` — stop + power off the whole machine\n`!backup` — back up the world, the settings and the mods\n`!maintenance on|off` — maintenance mode + MOTD\n`!sleepinfo on|off` — show/hide sleep mode in status\n`!reload` — reload the bot with the code updated on disk\n`!fixschem [player]` — detect and replace corrupted .nbt schematics (all players if omitted)\n**Shell (requires !begin):**\n`!begin` — opens a secured shell session (📦 one-time backup on open)\n`!cmd`, `!ls`, `!cat`, `!mkdir`, `!mv`, `!cp`, `!rm`\n`!get <file>` — downloads a file from the server\n`!put [path]` (drag the file into the Discord message) — sends it to the server\n`!endcmd` — closes the session\n`!help` — this message",
+      "body": "**Available commands:**\n`!status` — server status\n`!address [address|off]` — show, set or remove the address players type\n`!logs [n]` — last log lines (default 40)\n`!sleep [delay Xh/Xm] [minutes] [--shutdown]` — sleep mode\n`!cancelsleep` — cancel sleep mode\n`!stop` — stop the server\n`!restart` — restart the server\n`!shutdown` — stop + power off the whole machine\n`!backup` — back up the world, the settings and the mods\n`!maintenance on|off` — maintenance mode + MOTD\n`!sleepinfo on|off` — show/hide sleep mode in status\n`!reload` — reload the bot with the code updated on disk\n`!fixschem [player]` — detect and replace corrupted .nbt schematics (all players if omitted)\n**Shell (requires !begin):**\n`!begin` — opens a secured shell session (📦 one-time backup on open)\n`!cmd`, `!ls`, `!cat`, `!mkdir`, `!mv`, `!cp`, `!rm`\n`!get <file>` — downloads a file from the server\n`!put [path]` (drag the file into the Discord message) — sends it to the server\n`!endcmd` — closes the session\n`!help` — this message",
       "shell_disabled": "🔒 The shell is disabled (`enable_shell`).",
       "poweroff_disabled": "🔒 `!shutdown` and `!sleep … --shutdown` are disabled (`enable_poweroff`)."
     },
@@ -179,6 +181,14 @@
       "compile_error": "❌ Syntax error in mc_bot.py — reload cancelled:\n```\n{error}\n```",
       "reloading": "🔄 Reloading bot with updated code...",
       "busy": "⏳ Work in progress (a backup or a stop): try again once it is finished."
+    },
+    "address": {
+      "current": "🎮 Address shown to players: `{address}`\n`!address off` removes it.",
+      "none": "No address is set. `!address play.example.com` shows one in the status.",
+      "saved": "✅ Address saved: `{address}`\nEveryone who can see the status channel can see it.",
+      "removed": "✅ Address removed from the status.",
+      "invalid": "❌ This does not look like an address. Examples: `play.example.com`, `play.example.com:25566`, `203.0.113.7:25566`.",
+      "not_saved": "❌ The address could not be saved: {error}"
     }
   },
   "schem": {
