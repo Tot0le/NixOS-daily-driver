@@ -1,0 +1,1975 @@
+#!/usr/bin/env python3
+# ============================================================
+#  mc_bot.py — Discord bot for one Minecraft server
+#
+#  Started by ../start.d/bot.sh, with the server or by hand. It must run on
+#  the server's machine: it reads its files and logs, and uses RCON locally.
+#  Settings: bot_config.json, next to this file (never commit it).
+#
+#  Channels:
+#    status_channel  → pinned status message (edited in real time)
+#    chat_channel    → bidirectional game ↔ Discord bridge
+#    cmd_channel     → owner commands
+#
+#  To add a command:
+#    1. Create async def handle_xxx(message: discord.Message, args: list[str]) -> None
+#    2. Register it in COMMAND_REGISTRY: "!xxx": handle_xxx
+#
+#  Localization:
+#    All Discord/game-visible strings are resolved through the Translator
+#    (see the i18n section below) against locales/<language>.json, with an
+#    automatic fallback to locales/en.json for missing or empty keys.
+# ============================================================
+
+import discord
+import asyncio
+import contextlib
+import fcntl
+import hmac
+import subprocess
+import os
+import sys
+import re
+import shutil
+import json
+import io
+import gzip
+import signal
+import socket
+import struct
+import time
+from collections.abc import AsyncIterator
+from dataclasses import dataclass, replace
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+import mc_backup
+
+# ============================================================
+#  Configuration
+# ============================================================
+
+BOT_DIR: Path = Path(__file__).resolve().parent
+CONFIG_PATH: Path = BOT_DIR / "bot_config.json"
+SERVER_DIR: Path = mc_backup.find_server_dir(Path(__file__))
+LOCALES_DIR: Path = BOT_DIR / "locales"
+
+
+class ConfigError(Exception):
+    pass
+
+
+@dataclass(frozen=True)
+class Config:
+    token: str
+    status_channel_id: int
+    chat_channel_id: int
+    cmd_channel_id: int
+    owner_id: int
+    language: str = "en"
+    start_with_server: bool = True  # read by bot.sh, checked here
+    enable_shell: bool = False
+    shell_password: str = ""
+    shell_timeout_minutes: float = 10
+    enable_poweroff: bool = False
+
+
+def load_config(path: Path) -> Config:
+    """Reads the settings and reports every problem at once, without ever
+    printing a value: some of them are secrets."""
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        raise ConfigError(f"{path} is missing: copy bot_config.example.json and fill it in") from None
+    except (OSError, ValueError) as error:
+        raise ConfigError(f"{path} cannot be read as JSON: {type(error).__name__}") from None
+    if not isinstance(raw, dict):
+        raise ConfigError(f"{path} must contain one JSON object")
+
+    problems: list[str] = []
+    values: dict[str, Any] = {}
+    if isinstance(raw.get("token"), str) and re.fullmatch(r"\S{20,}", raw["token"]):
+        values["token"] = raw["token"]
+    else:
+        problems.append('"token" is not filled in')
+    for key in ("status_channel_id", "chat_channel_id", "cmd_channel_id", "owner_id"):
+        text = str(raw.get(key, ""))
+        if re.fullmatch(r"[1-9]\d*", text):
+            values[key] = int(text)
+        else:
+            problems.append(f'"{key}" is not filled in (a Discord ID, only digits)')
+    for key in ("start_with_server", "enable_shell", "enable_poweroff"):
+        if key in raw:
+            # Strict: the text "false" would otherwise count as true.
+            if not isinstance(raw[key], bool):
+                problems.append(f'"{key}" must be true or false, without quotes')
+            values[key] = raw[key]
+    for key in ("language", "shell_password"):
+        if key in raw:
+            if not isinstance(raw[key], str):
+                problems.append(f'"{key}" must be a text between quotes')
+            values[key] = raw[key]
+    if "shell_timeout_minutes" in raw:
+        minutes = raw["shell_timeout_minutes"]
+        if isinstance(minutes, bool) or not isinstance(minutes, (int, float)) or not 0 < minutes <= 1440:
+            problems.append('"shell_timeout_minutes" must be a number between 0 and 1440')
+        values["shell_timeout_minutes"] = minutes
+    if problems:
+        raise ConfigError(f"{path} needs to be completed:\n" + "\n".join(f"  - {problem}" for problem in problems))
+
+    if path.stat().st_mode & 0o077:
+        print(f"[mc_bot] Warning: other accounts may read {path}. Run: chmod 600 {path}")
+    if "rcon_port" in raw or "rcon_password" in raw:
+        print("[mc_bot] rcon_port and rcon_password are no longer used (server.properties is): remove them")
+    return Config(**values)
+
+
+try:
+    CONFIG: Config = load_config(CONFIG_PATH)
+except ConfigError as config_error:
+    sys.exit(f"[mc_bot] {config_error}")
+
+STATUS_CHANNEL_ID: int = CONFIG.status_channel_id
+CHAT_CHANNEL_ID: int = CONFIG.chat_channel_id
+CMD_CHANNEL_ID: int = CONFIG.cmd_channel_id
+OWNER_ID: int = CONFIG.owner_id
+LANGUAGE: str = CONFIG.language
+
+LOG_FILE: Path = SERVER_DIR / "logs" / "latest.log"
+SLEEP_STOP: Path = SERVER_DIR / ".sleep_stop"
+AUTO_RESTART: Path = SERVER_DIR / ".auto_restart"
+SERVER_PROPERTIES: Path = SERVER_DIR / "server.properties"
+STATE_FILE: Path = SERVER_DIR / ".bot_state.json"
+MAX_TRANSFER_SIZE: int = 8 * 1024 * 1024  # Discord's standard attachment limit
+SCHEMATICS_DIR: Path = SERVER_DIR / "schematics" / "uploaded"
+
+# ============================================================
+#  Internationalization (i18n) engine
+# ============================================================
+
+
+class Translator:
+    """Resolves dotted translation keys (e.g. "status.title.online") against
+    a locale JSON catalog, with an automatic fallback to a secondary locale
+    ("en" by default) whenever a key is missing or holds an empty string.
+    If neither catalog has the key, the raw key name is returned so the UI
+    never breaks even with an incomplete locale file."""
+
+    def __init__(self, locales_dir: Path, language: str, fallback_language: str = "en") -> None:
+        self._locales_dir = locales_dir
+        self._language = language
+        self._fallback_language = fallback_language
+        self._catalogs: dict[str, dict[str, Any]] = {}
+        self._load_catalog(language)
+        if fallback_language != language:
+            self._load_catalog(fallback_language)
+
+    def _load_catalog(self, language: str) -> None:
+        """Loads (and caches) a single locale file. Missing or malformed
+        files degrade to an empty catalog rather than crashing the bot,
+        since translations are a presentation concern, not a hard dependency."""
+        catalog_path = self._locales_dir / f"{language}.json"
+        catalog: dict[str, Any] = {}
+        try:
+            catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
+        except Exception as error:
+            print(f"[i18n] Failed to load locale '{language}' from {catalog_path}: {error}")
+        self._catalogs[language] = catalog
+
+    @staticmethod
+    def _lookup(catalog: dict[str, Any], dotted_key: str) -> str | None:
+        """Walks a dotted key path inside a nested catalog dict. Returns
+        None for missing paths and for empty-string values, so callers can
+        uniformly treat both cases as "not translated here"."""
+        node: Any = catalog
+        for part in dotted_key.split("."):
+            if isinstance(node, dict) and part in node:
+                node = node[part]
+            else:
+                node = None
+                break
+        result: str | None = node if isinstance(node, str) and node != "" else None
+        return result
+
+    def t(self, key: str, **kwargs: Any) -> str:
+        """Translates `key`, substituting `kwargs` via str.format. Resolution
+        order: active language → fallback language → raw key. Formatting
+        errors (a placeholder with no matching kwarg) fall back to the
+        unformatted string rather than raising into caller code."""
+        primary_catalog = self._catalogs.get(self._language, {})
+        fallback_catalog = self._catalogs.get(self._fallback_language, {})
+        template = self._lookup(primary_catalog, key)
+        if template is None:
+            template = self._lookup(fallback_catalog, key)
+        if template is None:
+            template = key
+        try:
+            result = template.format(**kwargs)
+        except (KeyError, IndexError):
+            result = template
+        return result
+
+
+i18n = Translator(LOCALES_DIR, LANGUAGE)
+
+
+def t(key: str, **kwargs: Any) -> str:
+    """Shorthand alias for i18n.t(), used throughout the bot for every
+    Discord/game-visible string."""
+    return i18n.t(key, **kwargs)
+
+
+# ============================================================
+#  Persistent state (survives bot restarts)
+# ============================================================
+
+
+def load_state() -> dict[str, Any]:
+    """Loads the persisted bot state, falling back to sane defaults on the
+    very first run or if the state file is missing/corrupted."""
+    try:
+        result = json.loads(STATE_FILE.read_text())
+    except Exception:
+        result = {
+            "status_message_id": None,
+            "maintenance": False,
+            "sleep_info": None,  # text shown in the status embed for sleep mode
+        }
+    return result
+
+
+def save_state(current_state: dict[str, Any]) -> None:
+    STATE_FILE.write_text(json.dumps(current_state, indent=2))
+
+
+state: dict[str, Any] = load_state()
+# The sleep mode does not survive a restart of the bot: neither may its text.
+state["sleep_info"] = None
+
+# ============================================================
+#  In-memory state (current session only)
+# ============================================================
+
+shell_authenticated: bool = False
+shell_commands_running: int = 0
+shell_last_used: float = 0.0  # time.monotonic() at the end of the last command
+shell_expiry_task: "asyncio.Task[None] | None" = None
+# Work that must be finished before the bot may exit (see main()).
+pending_work: int = 0
+backups_running: int = 0
+poweroff_pending: bool = False
+closing: bool = False
+reload_requested: bool = False
+sleep_task: "asyncio.Task[None] | None" = None
+online_players: set[str] = set()  # nicknames currently connected (used to detect modded death messages)
+# Which run of the server the bot asked to stop. The value no longer matches
+# once the world is closed, so it never has to be reset. While a server stops,
+# no RCON query must be sent: the RCON client thread would wait forever for a
+# server thread that is shutting down, and the Java process would never exit.
+stop_sent_to_run: str | None = None
+
+intents = discord.Intents.default()
+intents.message_content = True
+# Game chat is relayed to Discord: a player typing @everyone must not notify it.
+client = discord.Client(intents=intents, allowed_mentions=discord.AllowedMentions.none())
+
+
+@contextlib.asynccontextmanager
+async def must_finish() -> AsyncIterator[None]:
+    """Marks work that the end of the tmux session must not cut short."""
+    global pending_work
+    pending_work += 1
+    try:
+        yield
+    finally:
+        pending_work -= 1
+
+
+# ============================================================
+#  RCON client (minimal, self-contained — avoids a new dependency)
+# ============================================================
+
+
+class RconError(Exception):
+    pass
+
+
+class Rcon:
+    """Minimal Source RCON client (the protocol Minecraft's enable-rcon
+    uses). Uses blocking sockets — always call through rcon_command() from
+    async code so it runs in an executor."""
+
+    def __init__(self, host: str, port: int, password: str, timeout: float = 5.0) -> None:
+        self.host = host
+        self.port = port
+        self.password = password
+        self.timeout = timeout
+
+    @staticmethod
+    def _recv_exact(sock: socket.socket, size: int) -> bytes:
+        buffer = b""
+        while len(buffer) < size:
+            chunk = sock.recv(size - len(buffer))
+            if not chunk:
+                raise RconError("Connection closed while reading")
+            buffer += chunk
+        return buffer
+
+    def _send_packet(self, sock: socket.socket, packet_id: int, packet_type: int, payload: str) -> None:
+        body = payload.encode("utf-8") + b"\x00\x00"
+        packet = struct.pack("<ii", packet_id, packet_type) + body
+        sock.sendall(struct.pack("<i", len(packet)) + packet)
+
+    def _read_packet(self, sock: socket.socket) -> tuple[int, int, str]:
+        length = struct.unpack("<i", self._recv_exact(sock, 4))[0]
+        data = self._recv_exact(sock, length)
+        packet_id, packet_type = struct.unpack("<ii", data[:8])
+        payload = data[8:-2].decode("utf-8", errors="replace")
+        return packet_id, packet_type, payload
+
+    def command(self, cmd: str) -> str:
+        with socket.create_connection((self.host, self.port), timeout=self.timeout) as sock:
+            sock.settimeout(self.timeout)
+            self._send_packet(sock, 1, 3, self.password)  # SERVERDATA_AUTH
+            auth_packet_id, _auth_type, _auth_payload = self._read_packet(sock)
+            if auth_packet_id == -1:
+                raise RconError("RCON authentication failed (wrong password?)")
+
+            self._send_packet(sock, 2, 2, cmd)  # SERVERDATA_EXECCOMMAND
+            _response_id, _response_type, response_payload = self._read_packet(sock)
+            return response_payload
+
+
+def _rcon_command_sync(cmd: str, timeout: float = 5.0) -> str | None:
+    result: str | None
+    try:
+        # Read each time: the server's own file is the only place they are kept.
+        host, port = mc_backup.rcon_address(SERVER_DIR)
+        password = mc_backup.read_properties(SERVER_DIR).get("rcon.password", "")
+        result = Rcon(host, port, password, timeout).command(cmd)
+    except (RconError, OSError, struct.error, ValueError, OverflowError):
+        result = None
+    return result
+
+
+async def rcon_command(cmd: str) -> str | None:
+    """Runs an RCON command without blocking the event loop."""
+    return await asyncio.get_event_loop().run_in_executor(None, _rcon_command_sync, cmd)
+
+
+# ============================================================
+#  Server utilities
+# ============================================================
+
+
+async def send_server_command(cmd: str) -> bool:
+    """Sends a command via RCON — reliable, gives a real response."""
+    global stop_sent_to_run
+    server = get_server_state()
+    if server.stopping:
+        return False  # see stop_sent_to_run: Java might never exit
+    is_stop = cmd.strip().lower() == "stop"
+    if is_stop:
+        stop_sent_to_run = server.run_id
+    result = await rcon_command(cmd)
+    if is_stop and result is None:
+        stop_sent_to_run = None  # probably not received; the log tells otherwise
+    return result is not None
+
+
+async def send_tellraw(components: list[dict[str, Any]]) -> bool:
+    payload = json.dumps(components, ensure_ascii=False)
+    return await send_server_command(f"tellraw @a {payload}")
+
+
+def format_attachment_note(attachments: list[discord.Attachment]) -> str | None:
+    """Summarizes a Discord message's attachments for display in-game."""
+    result: str | None = None
+    if attachments:
+        if len(attachments) == 1:
+            attachment = attachments[0]
+            is_image = (attachment.content_type or "").startswith("image/") or attachment.filename.lower().endswith(
+                (".png", ".jpg", ".jpeg", ".gif", ".webp")
+            )
+            icon = "📷" if is_image else "📎"
+            kind = t("chat.attachment_image") if is_image else t("chat.attachment_file")
+            result = t("chat.attachment_single", icon=icon, kind=kind, filename=attachment.filename)
+        else:
+            result = t("chat.attachment_multiple", count=len(attachments))
+    return result
+
+
+def build_discord_chat_components(
+    author_name: str,
+    text: str,
+    ref_author: str | None = None,
+    ref_text: str | None = None,
+    attachment_note: str | None = None,
+) -> list[dict[str, Any]]:
+    """Builds the tellraw JSON components for a Discord → game chat message.
+    - Blue "[Discord]" badge to clearly distinguish it from normal chat.
+    - Gray, italic reply preview (less prominent than the main text).
+    - Orange note when the message carries an attachment/image."""
+    clean_text = text.replace("\n", " ").strip()
+
+    components: list[dict[str, Any]] = [
+        {"text": t("chat.badge_discord"), "color": "blue", "bold": True},
+        {"text": author_name, "color": "white", "bold": True},
+    ]
+
+    if ref_author:
+        ref_display = (ref_text or "").replace("\n", " ").strip()
+        ref_display = ref_display[:50] + ("..." if len(ref_display) > 50 else "")
+        components.append(
+            {
+                "text": t("chat.reply_to", name=ref_author, text=ref_display),
+                "color": "gray",
+                "italic": True,
+            }
+        )
+
+    components.append({"text": t("chat.separator"), "color": "gray"})
+
+    if clean_text:
+        components.append({"text": clean_text, "color": "white"})
+
+    if attachment_note:
+        prefix = " " if clean_text else ""
+        components.append({"text": f"{prefix}{attachment_note}", "color": "gold", "italic": True})
+
+    return components
+
+
+def resolve_ref_author_and_text(ref_message: discord.Message) -> tuple[str, str]:
+    """Resolves the real author of a referenced (replied-to) Discord
+    message. If the quoted message was posted by the bot itself (game →
+    Discord bridge, format "**Nickname**: text"), recovers the actual
+    player nickname instead of showing the bot's name."""
+    content = ref_message.content or ""
+    if ref_message.author == client.user:
+        match = re.match(r"^\*\*(.+?)\*\*\s*:\s*(.*)$", content, re.DOTALL)
+        if match:
+            result = (match.group(1), match.group(2))
+        else:
+            # Event message (death / advancement / status): no precise author.
+            result = (t("chat.ref_default_author"), content)
+    else:
+        result = (ref_message.author.display_name, content)
+    return result
+
+
+def is_server_running() -> bool:
+    return get_server_state().running
+
+
+def check_rcon_config() -> list[str]:
+    """Verifies that server.properties allows the RCON setup the bot
+    expects. Returns a list of detected problems (empty = all good)."""
+    problems: list[str] = []
+    properties = mc_backup.read_properties(SERVER_DIR)
+    if not properties:
+        problems.append(t("rcon.config_error_read"))
+    else:
+        if properties.get("enable-rcon") != "true":
+            problems.append(t("rcon.enable_rcon_wrong", value=properties.get("enable-rcon")))
+        if not properties.get("rcon.password"):
+            problems.append(t("rcon.password_missing"))
+    return problems
+
+
+async def get_player_info() -> tuple[int | None, list[str]]:
+    """Returns (count, [names]) via RCON. The count is None when the server
+    runs but does not tell: unknown must never be taken for empty."""
+    server = get_server_state()
+    if not server.running:
+        return 0, []
+    response = None if server.stopping else await rcon_command("list")
+    # "3 of a max of 20 players online: A, B, C", or "3/20" before 1.13.
+    match = re.search(r"There are (\d+)\b.*?players online[:.]?(.*)", response or "", re.DOTALL)
+    if not match:
+        return None, []
+    return int(match.group(1)), [name.strip() for name in match.group(2).split(",") if name.strip()]
+
+
+MOTD_LINE = re.compile(r"^motd=(.*)$", re.MULTILINE)
+
+
+def replace_motd(raw_motd: str) -> str | None:
+    """Writes the MOTD exactly as given and returns the former one, both in
+    the escaped form of server.properties. None if there is no MOTD line."""
+    try:
+        text = SERVER_PROPERTIES.read_text(encoding="utf-8", errors="surrogateescape")
+        former = MOTD_LINE.search(text)
+        if former:
+            SERVER_PROPERTIES.write_text(
+                MOTD_LINE.sub(lambda _line: f"motd={raw_motd}", text, count=1),
+                encoding="utf-8",
+                errors="surrogateescape",
+            )
+        return former.group(1) if former else None
+    except OSError as error:
+        print(f"[mc_bot] MOTD error: {error}")
+        return None
+
+
+def start_maintenance_motd() -> None:
+    # \uXXXX: understood by every Minecraft version, whatever its encoding.
+    units = t("cmd.maintenance.motd_on").encode("utf-16-be")
+    codes = [int.from_bytes(units[i : i + 2], "big") for i in range(0, len(units), 2)]
+    escaped = "".join(chr(code) if 32 <= code < 127 and code != 92 else f"\\u{code:04x}" for code in codes)
+    former = replace_motd(escaped)
+    # Turned on twice: the MOTD to restore is still the first one.
+    if former is not None and "motd_before_maintenance" not in state:
+        state["motd_before_maintenance"] = former
+        save_state(state)
+
+
+def restore_motd() -> None:
+    former = state.pop("motd_before_maintenance", None)
+    if former is not None:
+        replace_motd(former)
+        save_state(state)
+
+
+def format_binary_size(num_bytes: int) -> str:
+    """Formats a byte count as a human-readable binary-prefixed size
+    (e.g. "1.45 GiB", "450 MiB")."""
+    units = ("B", "KiB", "MiB", "GiB", "TiB", "PiB")
+    value = float(num_bytes)
+    unit_index = 0
+    while value >= 1024.0 and unit_index < len(units) - 1:
+        value /= 1024.0
+        unit_index += 1
+    result = f"{int(value)} {units[unit_index]}" if unit_index == 0 else f"{value:.2f} {units[unit_index]}"
+    return result
+
+
+def get_directory_size(path: Path) -> int:
+    """Recursively sums file sizes under `path`. Unreadable entries
+    (permission errors, races with concurrent writes) are skipped rather
+    than aborting the whole measurement."""
+    total_size = 0
+    for entry in path.rglob("*"):
+        if entry.is_file():
+            try:
+                total_size += entry.stat().st_size
+            except OSError:
+                pass
+    return total_size
+
+
+def get_disk_usage_summary(path: Path) -> tuple[str, str, float]:
+    """Returns (used, total, percent_used) for the partition hosting `path`,
+    with `used`/`total` already formatted as human-readable binary sizes."""
+    usage = shutil.disk_usage(path)
+    percent_used = (usage.used / usage.total * 100) if usage.total else 0.0
+    used_label = format_binary_size(usage.used)
+    total_label = format_binary_size(usage.total)
+    return used_label, total_label, percent_used
+
+
+def get_server_state() -> mc_backup.ServerState:
+    state_now = mc_backup.probe_state(SERVER_DIR)
+    if state_now.running and state_now.run_id == stop_sent_to_run:
+        state_now = replace(state_now, stopping=True)
+    return state_now
+
+
+def make_backup() -> mc_backup.BackupResult:
+    """Backs up the world, the settings and the mods (see mc_backup.py).
+    Blocking: call it through perform_backup()."""
+    return mc_backup.run_backup(SERVER_DIR, get_server_state, _rcon_command_sync)
+
+
+async def perform_backup() -> tuple[mc_backup.BackupResult, list[str]]:
+    """Makes a backup and returns it with the lines that describe it."""
+    global backups_running
+    loop = asyncio.get_running_loop()
+    backups_running += 1
+    try:
+        async with must_finish():
+            result = await loop.run_in_executor(None, make_backup)
+            size = await loop.run_in_executor(None, get_directory_size, result.path)
+    finally:
+        backups_running -= 1
+        # Does nothing unless the pause marker is still there.
+        start_pause_recovery()
+    used, total, percent = get_disk_usage_summary(SERVER_DIR)
+    lines = [
+        t(
+            "backup.without_mods" if result.mods_status == "failed" else "backup.done",
+            path=str(result.path),
+            backup_size=format_binary_size(size),
+            used=used,
+            total=total,
+            percent=f"{percent:.1f}",
+        )
+    ]
+    if result.mods_folder:
+        lines.append(t("backup.mods_folder", folder=result.mods_folder))
+    return result, lines + describe_backup_warnings(result) + describe_partials()
+
+
+async def wait_for_backups() -> None:
+    while backups_running:
+        await asyncio.sleep(1)
+
+
+async def request_stop(marker: Path) -> bool:
+    """Asks the server to stop, after telling the launch script what comes next
+    (`marker`: SLEEP_STOP or AUTO_RESTART). False if the server did not get the
+    request, because it is still starting for example."""
+    marker.touch()
+    if get_server_state().stopping:
+        return True  # already on its way
+    if await send_server_command("stop") or get_server_state().stopping:
+        return True
+    marker.unlink(missing_ok=True)
+    return False
+
+
+async def stop_and_wait(limit_seconds: float = 300) -> bool:
+    """Stops the server and waits until Java has released the world, so that
+    it is fully saved. Asks again as long as the request does not get through.
+    False if the server still runs at the end."""
+    deadline = time.monotonic() + limit_seconds
+    requested = False
+    while is_server_running() and time.monotonic() < deadline:
+        if not requested:
+            requested = await request_stop(SLEEP_STOP)
+        await asyncio.sleep(1)
+    return not is_server_running()
+
+
+async def power_off(channel: discord.abc.Messageable) -> None:
+    """Powers the whole machine off, once nothing is left to save or say."""
+    global poweroff_pending
+    poweroff_pending = True
+    try:
+        await wait_for_backups()
+        await sleep_notice(channel, t("cmd.shutdown.now"))
+        with contextlib.suppress(Exception):
+            await asyncio.wait_for(set_status_no_data(), timeout=20)
+        result = await asyncio.get_running_loop().run_in_executor(
+            None,
+            lambda: subprocess.run(["systemctl", "--no-ask-password", "poweroff"], capture_output=True, text=True),
+        )
+        if result.returncode != 0:
+            # For example another account is logged in: systemd then asks for
+            # an administrator.
+            await channel.send(t("cmd.shutdown.failed", error=result.stderr.strip()[:500]))
+    finally:
+        poweroff_pending = False
+
+
+def describe_backup_error(error: Exception) -> str:
+    if isinstance(error, mc_backup.BackupError) and error.code in ("no_space", "busy"):
+        return t(f"backup.error_{error.code}", **error.details)
+    return str(error)
+
+
+def describe_backup_warnings(result: mc_backup.BackupResult) -> list[str]:
+    """What the owner must know about a backup that was kept anyway."""
+    warnings: list[str] = []
+    if result.mods_status == "failed":
+        warnings.append(t("backup.mods_failed", error=result.mods_error))
+    if result.server_running and not result.paused:
+        warnings.append(t("backup.not_paused", reason=result.pause_problem))
+    if result.changes:
+        labels = ", ".join(t(f"backup.change_{change}") for change in result.changes)
+        warnings.append(t("backup.world_changed", changes=labels))
+    if not result.save_on_confirmed:
+        warnings.append(t("backup.save_on_failed"))
+    return warnings
+
+
+def describe_partials() -> list[str]:
+    root = mc_backup.backup_root(SERVER_DIR)
+    if mc_backup.is_busy(root):
+        return []  # they belong to the operation in progress
+    partials = mc_backup.find_partials(root)
+    names = ", ".join(f"`{path.name}`" for path in partials[:5])
+    return [t("backup.partials", count=len(partials), names=names)] if partials else []
+
+
+async def recover_backup_pause() -> None:
+    """Turns automatic saving back on if a backup could not do it, or if the
+    bot died during one. Retries until the server answers or has stopped."""
+    marker = SERVER_DIR / mc_backup.PAUSE_MARKER
+    loop = asyncio.get_running_loop()
+    while marker.exists():
+        try:
+            recovered = await loop.run_in_executor(
+                None, mc_backup.recover_pause, SERVER_DIR, get_server_state, _rcon_command_sync
+            )
+        except Exception as error:
+            print(f"[mc_bot] save-on recovery failed, will retry: {error}")
+            recovered = False
+        if recovered:
+            print("[mc_bot] Pause left by a backup is over")
+            channel = client.get_channel(CMD_CHANNEL_ID)
+            if channel:
+                await channel.send(t("backup.save_on_recovered"))
+            break
+        await asyncio.sleep(30)
+
+
+def start_pause_recovery() -> None:
+    global pause_recovery_task
+    if pause_recovery_task is None or pause_recovery_task.done():
+        pause_recovery_task = asyncio.get_running_loop().create_task(recover_backup_pause())
+
+
+def parse_delay(raw_value: str) -> int | None:
+    """Parses a "Xh", "Xm", or "XhYm" duration string into total seconds.
+    Returns None for an empty/invalid string or a non-positive duration."""
+    match = re.match(r"^(?:(\d+)h)?(?:(\d+)m)?$", raw_value)
+    result: int | None = None
+    if match and raw_value:
+        total_seconds = int(match.group(1) or 0) * 3600 + int(match.group(2) or 0) * 60
+        result = total_seconds if total_seconds > 0 else None
+    return result
+
+
+# ============================================================
+#  Status message — Discord embed (edited in real time)
+#  Never posts a new message here, only edits the existing one
+# ============================================================
+
+
+def build_embed(running: bool, maintenance: bool, count: int | None, names: list[str]) -> discord.Embed:
+    """Builds the live status embed shown in the status channel."""
+    now = datetime.now().strftime("%d/%m/%Y %H:%M:%S")
+
+    if maintenance:
+        color = 0xFF8C00  # orange
+        title = t("status.title.maintenance")
+        state_value = t("status.value.maintenance")
+    elif running:
+        color = 0x2ECC71  # green
+        title = t("status.title.online")
+        state_value = t("status.value.online")
+    else:
+        color = 0xE74C3C  # red
+        title = t("status.title.offline")
+        state_value = t("status.value.offline")
+
+    embed = discord.Embed(title=title, color=color)
+    embed.add_field(name=t("status.field.state"), value=state_value, inline=True)
+
+    if running and not maintenance:
+        if count is None:
+            players_value = t("status.value.players_unknown")
+        elif count == 0:
+            players_value = t("status.value.no_players")
+        else:
+            players_value = "\n".join(f"• {name}" for name in names) or t("status.value.players_count", count=count)
+        embed.add_field(
+            name=t("status.field.players", count="?" if count is None else count), value=players_value, inline=True
+        )
+    else:
+        embed.add_field(name=t("status.field.players_generic"), value="—", inline=True)
+
+    # Show sleep mode info if active, unless hidden via !sleepinfo off.
+    sleep_info = state.get("sleep_info")
+    if sleep_info and state.get("show_sleep_info", True):
+        embed.add_field(name=t("status.field.sleep_mode"), value=sleep_info, inline=False)
+
+    embed.set_footer(text=t("status.footer.updated_at", now=now))
+    return embed
+
+
+async def update_status() -> None:
+    """Edits the pinned status message. Never posts a new message unless
+    the previous one was actually deleted."""
+    channel = client.get_channel(STATUS_CHANNEL_ID)
+    if channel is not None:
+        running = is_server_running()
+        maintenance = state.get("maintenance", False)
+        count, names = await get_player_info()
+        embed = build_embed(running, maintenance, count, names)
+        message_id = state.get("status_message_id")
+        message_handled = False
+
+        if message_id:
+            try:
+                existing_message = await channel.fetch_message(message_id)
+                await existing_message.edit(content="", embed=embed)
+                message_handled = True
+            except discord.NotFound:
+                # The message was really deleted — safe to recreate one.
+                pass
+            except Exception as error:
+                # Transient error (network, rate limit, Discord outage...):
+                # leave the status untouched, retry on the next heartbeat.
+                print(f"[update_status] Transient error, will retry on next tick: {error}")
+                message_handled = True
+
+        if not message_handled:
+            # Create the message only once (first run, or if truly deleted).
+            new_message = await channel.send(embed=embed)
+            state["status_message_id"] = new_message.id
+            save_state(state)
+            try:
+                await new_message.pin()
+            except Exception:
+                pass
+
+
+def set_sleep_info(text: str | None) -> None:
+    """Updates the persisted sleep-mode info text."""
+    state["sleep_info"] = text
+    save_state(state)
+
+
+async def set_status_no_data() -> None:
+    """Edits the status message when the BOT itself is shutting down. Keeps
+    the last known real server info (online/offline, players...) instead of
+    a generic empty embed, and appends a timestamped warning that the
+    management bot is no longer refreshing it, so the last visible info
+    stays accurate rather than a stale, misleading old status."""
+    channel = client.get_channel(STATUS_CHANNEL_ID)
+    message_id = state.get("status_message_id")
+
+    if channel and message_id:
+        running = is_server_running()
+        maintenance = state.get("maintenance", False)
+        count, names = await get_player_info()
+        embed = build_embed(running, maintenance, count, names)
+        now = datetime.now().strftime("%d/%m/%Y %H:%M:%S")
+        embed.add_field(
+            name=t("status.field.bot_offline"),
+            value=t("status.value.bot_offline", now=now),
+            inline=False,
+        )
+        try:
+            existing_message = await channel.fetch_message(message_id)
+            await existing_message.edit(content="", embed=embed)
+        except Exception:
+            pass
+
+
+async def status_heartbeat() -> None:
+    while True:
+        await asyncio.sleep(60)
+        try:
+            await update_status()
+        except Exception as error:
+            # Never let one failure kill the loop forever — log and keep going.
+            print(f"[status_heartbeat] {error}")
+
+
+# ============================================================
+#  Log monitoring
+#  → Only update_status() posts to #status (never send())
+#  → Chat/event messages are posted to the chat channel
+# ============================================================
+
+
+# Vanilla, Paper and Fabric: "[time] [thread/INFO]: text". Forge and NeoForge
+# add the logger: "[time] [thread/INFO] [net.minecraft.…/]: text".
+LOG_LINE = re.compile(
+    r"^\[[^\]]*\] \[(?:Server thread|Async Chat Thread - #\d+)/INFO\](?: \[(?P<logger>[^\]]*)\])?: "
+    r"(?:System chat: )?(?P<text>.*)$"
+)
+ADVANCEMENT_WORDS = ("achieved", "completed the challenge", "made the advancement", "reached the goal")
+# Death messages are custom text in modded games, so no list can name them all.
+# Any line that starts with a connected player is one, except these.
+NOT_A_DEATH = (
+    "issued server command",
+    "lost connection",
+    "was kicked",
+    "moved too quickly",
+    "moved wrongly",
+    "logged in with entity id",
+    "is now op",
+    "is no longer op",
+    "has had that op",
+    "changed the game mode",
+    "Set own game mode",
+    "Teleported",
+    "Set the time",
+    "Set the weather",
+)
+
+
+@dataclass(frozen=True)
+class LogEvent:
+    kind: str  # joined, left, ready, stopping, sleep, chat, advancement or death
+    text: str = ""
+    player: str = ""
+
+
+def parse_log_line(line: str, online: set[str]) -> LogEvent | None:
+    """What a line of latest.log means for Discord, None for most of them."""
+    header = LOG_LINE.match(line)
+    if not header:
+        return None
+    logger, text = header.group("logger"), header.group("text")
+
+    # The [Not Secure] tag appears for unsigned chat. Chat comes first: what a
+    # player types must never be taken for a message of the server.
+    chat = re.match(r"(?:\[Not Secure\]\s*)?<(\w+)> (.+)", text)
+    if chat:
+        return LogEvent("chat", chat.group(2), chat.group(1))
+    moved = re.fullmatch(r"(\w+) (joined|left) the game", text)
+    if moved:
+        return LogEvent(moved.group(2), player=moved.group(1))
+    if re.match(r"Done \(", text):
+        return LogEvent("ready")
+    if re.fullmatch(r"Stopping (the )?server", text):
+        return LogEvent("stopping")
+    # Said in game by sleep_mode.sh, a script without access to Discord.
+    sleep = re.search(r"\[Sleep Mode\]\s*(.+)", text)
+    if sleep:
+        return LogEvent("sleep", sleep.group(1))
+    if logger is not None and "MinecraftServer" not in logger:
+        return None
+    if any(words in text for words in ADVANCEMENT_WORDS):
+        return LogEvent("advancement", text)
+    actor = re.match(r"(\w+) (.+)", text)
+    if actor and actor.group(1) in online and not any(words in actor.group(2) for words in NOT_A_DEATH):
+        return LogEvent("death", text)
+    return None
+
+
+async def relay_log_event(event: LogEvent, chat_channel: Any) -> None:
+    if event.kind == "joined":
+        online_players.add(event.player)
+    elif event.kind == "left":
+        online_players.discard(event.player)
+
+    key = {
+        "joined": "events.player_joined",
+        "left": "events.player_left",
+        "sleep": "events.sleep_mode_relay",
+        "chat": "events.chat_message",
+        "advancement": "events.achievement",
+        "death": "events.death",
+    }.get(event.kind)
+    if key and chat_channel:
+        await chat_channel.send(t(key, player=event.player, text=event.text)[:2000])
+    if event.kind == "stopping":
+        await asyncio.sleep(2)  # let the process finish
+    if event.kind in ("joined", "left", "ready", "stopping"):
+        await update_status()
+
+
+async def watch_logs() -> None:
+    """Tails the server log file and relays chat messages and events to
+    Discord."""
+    chat_channel = client.get_channel(CHAT_CHANNEL_ID)
+
+    try:
+        last_size = LOG_FILE.stat().st_size
+    except Exception:
+        last_size = 0
+
+    while True:
+        await asyncio.sleep(3)
+        try:
+            current_size = LOG_FILE.stat().st_size
+            if current_size <= last_size:
+                last_size = current_size
+            else:
+                with open(LOG_FILE, errors="replace") as log_handle:
+                    log_handle.seek(last_size)
+                    new_content = log_handle.read()
+                last_size = current_size
+
+                for line in new_content.splitlines():
+                    event = parse_log_line(line, online_players)
+                    if event:
+                        await relay_log_event(event, chat_channel)
+        except FileNotFoundError:
+            pass
+        except Exception as error:
+            print(f"[watch_logs] {error}")
+
+
+# ============================================================
+#  Sleep mode
+# ============================================================
+
+_sleep_notice_message: discord.Message | None = None  # "live" sleep mode notification in the channel
+
+
+async def sleep_notice(channel: discord.abc.Messageable, text: str) -> None:
+    """Posts a sleep-mode notification in the channel, replacing the
+    previous one (deleting it) instead of stacking a message per step —
+    keeps the channel from getting cluttered over time."""
+    global _sleep_notice_message
+    if _sleep_notice_message is not None:
+        try:
+            await _sleep_notice_message.delete()
+        except Exception:
+            pass
+        _sleep_notice_message = None
+    try:
+        _sleep_notice_message = await channel.send(text)
+    except Exception:
+        pass
+
+
+async def run_sleep_mode(
+    channel: discord.abc.Messageable,
+    inactivity_minutes: int,
+    delay_seconds: int = 0,
+    shutdown: bool = False,
+) -> None:
+    """Coordinates a delayed idle-shutdown watch: an optional initial delay,
+    then continuous monitoring that stops the server after a configurable
+    period without any connected player."""
+    global sleep_task
+    timeout_seconds = inactivity_minutes * 60
+    warn_at_seconds = timeout_seconds // 2
+    shutdown_suffix = t("sleep.shutdown_suffix") if shutdown else ""
+
+    # Phase 1: initial delay.
+    if delay_seconds > 0:
+        delay_hours, delay_minutes = delay_seconds // 3600, (delay_seconds % 3600) // 60
+        delay_label = (f"{delay_hours}h" if delay_hours else "") + (f"{delay_minutes}m" if delay_minutes else "")
+        eta_label = datetime.fromtimestamp(datetime.now().timestamp() + delay_seconds).strftime("%H:%M")
+        await sleep_notice(
+            channel,
+            t(
+                "sleep.notice_delay",
+                delay=delay_label,
+                eta=eta_label,
+                minutes=inactivity_minutes,
+                shutdown_suffix=shutdown_suffix,
+            ),
+        )
+        set_sleep_info(t("sleep.status_delay_countdown", remaining=delay_label))
+        await update_status()
+
+        elapsed_seconds = 0
+        while elapsed_seconds < delay_seconds:
+            await asyncio.sleep(30)
+            elapsed_seconds += 30
+            remaining_seconds = delay_seconds - elapsed_seconds
+            remaining_hours = remaining_seconds // 3600
+            remaining_minutes = (remaining_seconds % 3600) // 60
+            remaining_secs = remaining_seconds % 60
+            if remaining_hours:
+                remaining_label = f"{remaining_hours}h{remaining_minutes:02d}m"
+            elif remaining_minutes:
+                remaining_label = f"{remaining_minutes}m{remaining_secs:02d}s"
+            else:
+                remaining_label = f"{remaining_secs}s"
+            set_sleep_info(t("sleep.status_delay_countdown", remaining=remaining_label))
+            await update_status()
+
+        await sleep_notice(channel, t("sleep.notice_delay_elapsed"))
+    else:
+        await sleep_notice(
+            channel,
+            t("sleep.notice_immediate", minutes=inactivity_minutes, shutdown_suffix=shutdown_suffix),
+        )
+
+    set_sleep_info(t("sleep.status_active", minutes=inactivity_minutes))
+    await update_status()
+
+    # Phase 2: monitoring.
+    empty_since: float | None = None
+    warned = False
+    monitoring = True
+
+    while monitoring:
+        await asyncio.sleep(30)
+
+        if not is_server_running():
+            await sleep_notice(channel, t("sleep.notice_server_stopped_externally"))
+            set_sleep_info(None)
+            await update_status()
+            sleep_task = None
+            monitoring = False
+        else:
+            count, _names = await get_player_info()
+            now_timestamp = datetime.now().timestamp()
+
+            if count is None or count > 0:
+                # Unknown counts as occupied: never stop a server on a doubt.
+                if empty_since is not None and count:
+                    await sleep_notice(channel, t("sleep.notice_players_reconnected"))
+                empty_since, warned = None, False
+                set_sleep_info(t("sleep.status_active", minutes=inactivity_minutes))
+                await update_status()
+            elif empty_since is None:
+                empty_since = now_timestamp
+                set_sleep_info(t("sleep.status_empty_countdown", minutes=inactivity_minutes))
+                await update_status()
+                await sleep_notice(channel, t("sleep.notice_empty_started", minutes=inactivity_minutes))
+            else:
+                elapsed_seconds = int(now_timestamp - empty_since)
+
+                if warn_at_seconds >= 30 and elapsed_seconds >= warn_at_seconds and not warned:
+                    remaining_minutes = (timeout_seconds - elapsed_seconds) // 60
+                    remaining_secs = (timeout_seconds - elapsed_seconds) % 60
+                    set_sleep_info(t("sleep.status_warning", minutes=remaining_minutes, seconds=remaining_secs))
+                    await update_status()
+                    await sleep_notice(
+                        channel, t("sleep.notice_warning", minutes=remaining_minutes, seconds=remaining_secs)
+                    )
+                    warned = True
+
+                if elapsed_seconds >= timeout_seconds:
+                    set_sleep_info(t("sleep.status_stopping"))
+                    await update_status()
+                    await sleep_notice(channel, t("sleep.notice_stopping"))
+                    async with must_finish():
+                        await wait_for_backups()
+                        stopped = await stop_and_wait()
+                        set_sleep_info(None)
+                        await update_status()
+                        if not stopped:
+                            await channel.send(t("cmd.shutdown.server_still_running"))
+                        elif shutdown:
+                            await power_off(channel)
+                    sleep_task = None
+                    monitoring = False
+                elif elapsed_seconds % 120 < 30:
+                    remaining_seconds = timeout_seconds - elapsed_seconds
+                    set_sleep_info(
+                        t(
+                            "sleep.status_empty_remaining",
+                            minutes=remaining_seconds // 60,
+                            seconds=remaining_seconds % 60,
+                        )
+                    )
+                    await update_status()
+
+
+# ============================================================
+#  COMMANDS
+#  To add a command:
+#    1. async def handle_xxx(message: discord.Message, args: list[str]) -> None
+#    2. Add "!xxx": handle_xxx to COMMAND_REGISTRY
+# ============================================================
+
+
+async def handle_status(message: discord.Message, args: list[str]) -> None:
+    count, names = await get_player_info()
+    running = is_server_running()
+    icon = "🟢" if running else "🔴"
+    player_list = ", ".join(names) if names else t("cmd.status.none")
+    status_text = t("cmd.status.summary", icon=icon, count="?" if count is None else count, players=player_list)
+    rcon_problems = check_rcon_config()
+    if rcon_problems:
+        status_text += t("cmd.status.rcon_warning", problems=" ; ".join(rcon_problems))
+    await message.channel.send(status_text)
+
+
+async def handle_sleep(message: discord.Message, args: list[str]) -> None:
+    global sleep_task
+    if sleep_task and not sleep_task.done():
+        await message.channel.send(t("sleep.already_active"))
+    elif "--shutdown" in args and not CONFIG.enable_poweroff:
+        # Refused as a whole: a sleep mode that would not power off is not
+        # what was asked for.
+        await message.channel.send(t("cmd.shutdown.disabled"))
+    else:
+        delay_seconds = 0
+        inactivity_minutes = 10
+        shutdown_requested = "--shutdown" in args
+        invalid_delay_value: str | None = None
+        index = 0
+        while index < len(args):
+            if args[index] == "delay" and index + 1 < len(args):
+                parsed_delay = parse_delay(args[index + 1])
+                if parsed_delay is None:
+                    invalid_delay_value = args[index + 1]
+                    index = len(args)  # stop parsing on error
+                else:
+                    delay_seconds = parsed_delay
+                    index += 2
+            elif args[index].isdigit():
+                inactivity_minutes = int(args[index])
+                index += 1
+            else:
+                index += 1
+
+        if invalid_delay_value is not None:
+            await message.channel.send(t("sleep.invalid_delay", value=invalid_delay_value))
+        else:
+            sleep_task = asyncio.get_event_loop().create_task(
+                run_sleep_mode(message.channel, inactivity_minutes, delay_seconds, shutdown_requested)
+            )
+
+
+async def handle_cancelsleep(message: discord.Message, args: list[str]) -> None:
+    global sleep_task
+    if sleep_task and not sleep_task.done():
+        sleep_task.cancel()
+        sleep_task = None
+        set_sleep_info(None)
+        await update_status()
+        await sleep_notice(message.channel, t("sleep.cancelled"))
+    else:
+        await message.channel.send(t("sleep.none_active"))
+
+
+async def handle_stop(message: discord.Message, args: list[str]) -> None:
+    if is_server_running():
+        async with must_finish():
+            delivered = await request_stop(SLEEP_STOP)
+            await message.channel.send(t("cmd.stop.stopping" if delivered else "cmd.stop.not_delivered"))
+    else:
+        await message.channel.send(t("cmd.stop.already_stopped"))
+
+
+async def handle_restart(message: discord.Message, args: list[str]) -> None:
+    if is_server_running():
+        delivered = await request_stop(AUTO_RESTART)
+        await message.channel.send(t("cmd.restart.restarting" if delivered else "cmd.stop.not_delivered"))
+    else:
+        await message.channel.send(t("cmd.restart.already_stopped"))
+
+
+async def handle_shutdown(message: discord.Message, args: list[str]) -> None:
+    global poweroff_pending
+    if not CONFIG.enable_poweroff:
+        await message.channel.send(t("cmd.shutdown.disabled"))
+    elif backups_running or mc_backup.is_busy(mc_backup.backup_root(SERVER_DIR)):
+        await message.channel.send(t("cmd.shutdown.backup_running"))
+    elif poweroff_pending:
+        await message.channel.send(t("cmd.shutdown.already_pending"))
+    else:
+        poweroff_pending = True
+        try:
+            async with must_finish():
+                await message.channel.send(t("cmd.shutdown.stopping"))
+                if await stop_and_wait():
+                    await power_off(message.channel)
+                else:
+                    # Never power off on a world that is still open.
+                    await message.channel.send(t("cmd.shutdown.server_still_running"))
+        finally:
+            poweroff_pending = False
+
+
+async def handle_maintenance(message: discord.Message, args: list[str]) -> None:
+    if not args or args[0] not in ("on", "off"):
+        await message.channel.send(t("cmd.maintenance.usage"))
+    else:
+        maintenance_enabled = args[0] == "on"
+        state["maintenance"] = maintenance_enabled
+        save_state(state)
+        if maintenance_enabled:
+            start_maintenance_motd()
+            await message.channel.send(t("cmd.maintenance.enabled"))
+        else:
+            restore_motd()
+            await message.channel.send(t("cmd.maintenance.disabled"))
+        await update_status()
+
+
+async def handle_sleepinfo(message: discord.Message, args: list[str]) -> None:
+    if not args or args[0] not in ("on", "off"):
+        current_state_label = (
+            t("cmd.sleepinfo.state_on") if state.get("show_sleep_info", True) else t("cmd.sleepinfo.state_off")
+        )
+        await message.channel.send(t("cmd.sleepinfo.usage", state=current_state_label))
+    else:
+        show_sleep_info = args[0] == "on"
+        state["show_sleep_info"] = show_sleep_info
+        save_state(state)
+        new_state_label = t("cmd.sleepinfo.state_on") if show_sleep_info else t("cmd.sleepinfo.state_off")
+        await message.channel.send(t("cmd.sleepinfo.updated", state=new_state_label))
+        await update_status()
+
+
+async def handle_backup(message: discord.Message, args: list[str]) -> None:
+    """!backup — needs no shell session: it changes nothing on the server."""
+    if poweroff_pending:
+        await message.channel.send(t("cmd.shutdown.already_pending"))
+        return
+    async with must_finish():
+        await message.channel.send(t("backup.started"))
+        try:
+            _result, lines = await perform_backup()
+        except Exception as error:
+            lines = [t("backup.failed", error=describe_backup_error(error)), *describe_partials()]
+        await message.channel.send("\n".join(lines)[:2000])
+
+
+def open_shell(channel: discord.abc.Messageable) -> None:
+    global shell_authenticated, shell_last_used, shell_expiry_task
+    shell_authenticated = True
+    shell_last_used = time.monotonic()
+    if shell_expiry_task is not None:
+        shell_expiry_task.cancel()
+    shell_expiry_task = asyncio.get_running_loop().create_task(expire_shell(channel))
+
+
+async def expire_shell(channel: discord.abc.Messageable) -> None:
+    """Closes the session once unused for shell_timeout_minutes. A running
+    command keeps it open, and the delay starts again when it ends."""
+    global shell_authenticated
+    limit = CONFIG.shell_timeout_minutes * 60
+    while shell_authenticated:
+        remaining = shell_last_used + limit - time.monotonic()
+        if shell_commands_running:
+            await asyncio.sleep(1)
+        elif remaining > 0:
+            await asyncio.sleep(remaining)
+        else:
+            shell_authenticated = False
+            await channel.send(t("cmd.endcmd.expired", minutes=f"{CONFIG.shell_timeout_minutes:g}"))
+
+
+@contextlib.asynccontextmanager
+async def shell_command_slot(message: discord.Message) -> AsyncIterator[bool]:
+    """Yields whether the command may run, after saying why when it may not."""
+    global shell_commands_running, shell_last_used
+    if not CONFIG.enable_shell or not shell_authenticated:
+        await message.channel.send(t("cmd.shell.no_session" if CONFIG.enable_shell else "cmd.shell.disabled"))
+        yield False
+        return
+    shell_commands_running += 1
+    try:
+        async with must_finish():
+            yield True
+    finally:
+        shell_commands_running -= 1
+        shell_last_used = time.monotonic()
+
+
+async def handle_begin(message: discord.Message, args: list[str]) -> None:
+    if not CONFIG.enable_shell:
+        await message.channel.send(t("cmd.shell.disabled"))
+    elif not CONFIG.shell_password:
+        await message.channel.send(t("cmd.shell.no_password"))
+    elif shell_authenticated:
+        await message.channel.send(t("cmd.begin.already_active"))
+    else:
+        await message.channel.send(t("cmd.begin.ask_password"))
+
+        def is_owner_reply(candidate: discord.Message) -> bool:
+            return candidate.author.id == OWNER_ID and candidate.channel.id == CMD_CHANNEL_ID
+
+        try:
+            reply = await client.wait_for("message", check=is_owner_reply, timeout=30)
+            try:
+                await reply.delete()
+            except Exception:
+                await message.channel.send(t("cmd.begin.password_visible"))
+
+            if hmac.compare_digest(reply.content.strip().encode(), CONFIG.shell_password.encode()):
+                await message.channel.send(t("cmd.begin.authenticated"))
+                try:
+                    result, lines = await perform_backup()
+                except Exception as error:
+                    lines = [t("backup.failed", error=describe_backup_error(error)), *describe_partials()]
+                    lines.append(t("cmd.begin.cancelled"))
+                else:
+                    # The backup protects against what the shell may break, mods
+                    # included: without them, the session stays closed.
+                    if result.mods_status == "failed":
+                        lines.append(t("cmd.begin.cancelled"))
+                    else:
+                        open_shell(message.channel)
+                        lines.append(t("cmd.begin.opened", minutes=f"{CONFIG.shell_timeout_minutes:g}"))
+                await message.channel.send("\n".join(lines)[:2000])
+            else:
+                await message.channel.send(t("cmd.begin.wrong_password"))
+        except asyncio.TimeoutError:
+            await message.channel.send(t("cmd.begin.timeout"))
+
+
+async def handle_endcmd(message: discord.Message, args: list[str]) -> None:
+    global shell_authenticated
+    if not CONFIG.enable_shell:
+        await message.channel.send(t("cmd.shell.disabled"))
+        return
+    if shell_authenticated:
+        shell_authenticated = False
+        await message.channel.send(t("cmd.endcmd.closed"))
+    else:
+        await message.channel.send(t("cmd.endcmd.none_active"))
+
+
+async def send_command_output(message: discord.Message, output: str, filename: str = "output.txt") -> None:
+    """Sends a command's output: as a code block if short, as a .txt
+    attachment if too long, so nothing is ever truncated or lost."""
+    if len(output) <= 1800:
+        await message.channel.send(f"```\n{output}\n```")
+    else:
+        buffer = io.BytesIO(output.encode("utf-8"))
+        await message.channel.send(
+            t("cmd.output.too_long", length=len(output)),
+            file=discord.File(buffer, filename=filename),
+        )
+
+
+def run_shell_command(command: str, limit_seconds: float = 30) -> str:
+    # In its own process group: at the limit, what the command started must
+    # end too, not only the shell.
+    process = subprocess.Popen(
+        command,
+        shell=True,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        errors="replace",
+        cwd=SERVER_DIR,
+        start_new_session=True,
+    )
+    try:
+        output, errors = process.communicate(timeout=limit_seconds)
+    except subprocess.TimeoutExpired:
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(process.pid, signal.SIGKILL)
+        process.communicate()
+        raise
+    return output.strip() or errors.strip()
+
+
+async def _run_shell(message: discord.Message, shell_command: str) -> None:
+    async with shell_command_slot(message) as allowed:
+        if not allowed:
+            return
+        await message.channel.send(t("cmd.shell.running", cmd=shell_command))
+        try:
+            output = await asyncio.get_running_loop().run_in_executor(None, run_shell_command, shell_command)
+            output = output or t("cmd.shell.no_output")
+            await send_command_output(message, output)
+        except subprocess.TimeoutExpired:
+            await message.channel.send(t("cmd.shell.timeout"))
+        except Exception as error:
+            await message.channel.send(t("cmd.shell.error", error=error))
+
+
+async def handle_cmd(message: discord.Message, args: list[str]) -> None:
+    if not args:
+        await message.channel.send(t("cmd.cmd.usage"))
+    else:
+        await _run_shell(message, " ".join(args))
+
+
+async def handle_ls(message: discord.Message, args: list[str]) -> None:
+    target_path = args[0] if args else "."
+    await _run_shell(message, f"ls -la {target_path}")
+
+
+async def handle_cat(message: discord.Message, args: list[str]) -> None:
+    if not args:
+        await message.channel.send(t("cmd.cat.usage"))
+    else:
+        await _run_shell(message, f"cat {' '.join(args)}")
+
+
+async def handle_mkdir(message: discord.Message, args: list[str]) -> None:
+    if not args:
+        await message.channel.send(t("cmd.mkdir.usage"))
+    else:
+        await _run_shell(message, f"mkdir -p {' '.join(args)}")
+
+
+async def handle_mv(message: discord.Message, args: list[str]) -> None:
+    if len(args) < 2:
+        await message.channel.send(t("cmd.mv.usage"))
+    else:
+        await _run_shell(message, f"mv {' '.join(args)}")
+
+
+async def handle_cp(message: discord.Message, args: list[str]) -> None:
+    if len(args) < 2:
+        await message.channel.send(t("cmd.cp.usage"))
+    else:
+        await _run_shell(message, f"cp -r {' '.join(args)}")
+
+
+async def handle_rm(message: discord.Message, args: list[str]) -> None:
+    if not args:
+        await message.channel.send(t("cmd.rm.usage"))
+    else:
+        await _run_shell(message, f"rm -rf {' '.join(args)}")
+
+
+def _safe_server_path(relative_path: str) -> Path | None:
+    """Resolves a path relative to the server directory and rejects
+    anything that would escape it."""
+    result: Path | None = None
+    try:
+        candidate_path = (SERVER_DIR / relative_path).resolve()
+        candidate_path.relative_to(SERVER_DIR.resolve())
+        result = candidate_path
+    except Exception:
+        pass
+    return result
+
+
+async def handle_logs(message: discord.Message, args: list[str]) -> None:
+    """Shows the last N lines of the server log — does not require !begin."""
+    line_count = 40
+    if args and args[0].isdigit():
+        line_count = min(int(args[0]), 300)
+
+    if not LOG_FILE.is_file():
+        await message.channel.send(t("cmd.logs.not_found"))
+    else:
+        try:
+            with open(LOG_FILE, errors="replace") as log_handle:
+                lines = log_handle.readlines()[-line_count:]
+        except Exception as error:
+            await message.channel.send(t("cmd.logs.read_error", error=error))
+        else:
+            output = "".join(lines).strip() or t("cmd.logs.empty")
+            await send_command_output(message, output, filename="latest.log")
+
+
+async def handle_get(message: discord.Message, args: list[str]) -> None:
+    async with shell_command_slot(message) as allowed:
+        if allowed:
+            await send_server_file(message, args)
+
+
+async def send_server_file(message: discord.Message, args: list[str]) -> None:
+    if not args:
+        await message.channel.send(t("cmd.get.usage"))
+    else:
+        target_path = _safe_server_path(args[0])
+        if target_path is None:
+            await message.channel.send(t("cmd.get.path_denied"))
+        elif not target_path.is_file():
+            await message.channel.send(t("cmd.get.not_found", path=args[0]))
+        elif target_path.stat().st_size > MAX_TRANSFER_SIZE:
+            await message.channel.send(t("cmd.get.too_large"))
+        else:
+            await message.channel.send(t("cmd.get.sending", path=args[0]), file=discord.File(str(target_path)))
+
+
+async def handle_put(message: discord.Message, args: list[str]) -> None:
+    async with shell_command_slot(message) as allowed:
+        if allowed:
+            await receive_server_file(message, args)
+
+
+async def receive_server_file(message: discord.Message, args: list[str]) -> None:
+    if not message.attachments:
+        await message.channel.send(t("cmd.put.no_attachment"))
+    else:
+        attachment = message.attachments[0]
+        # If the destination path isn't specified, use the attached file's
+        # name as-is, written at the root of the server directory.
+        destination_arg = args[0] if args else attachment.filename
+        destination_path = _safe_server_path(destination_arg)
+        if destination_path is None:
+            await message.channel.send(t("cmd.put.path_denied"))
+        elif attachment.size > MAX_TRANSFER_SIZE:
+            await message.channel.send(t("cmd.put.too_large"))
+        else:
+            already_existed = destination_path.exists()
+            destination_path.parent.mkdir(parents=True, exist_ok=True)
+            await attachment.save(destination_path)
+            action_label = t("cmd.put.action_replaced") if already_existed else t("cmd.put.action_written")
+            await message.channel.send(
+                t("cmd.put.saved", action=action_label, path=destination_arg, size=attachment.size)
+            )
+
+
+# ============================================================
+#  Schematics — automatic detection and repair of corrupted .nbt files
+# ============================================================
+
+
+def is_nbt_corrupted(path: Path) -> bool:
+    """A valid WorldEdit/Sponge .nbt file is a valid gzip stream — checked
+    by decompressing it fully rather than comparing file sizes (unreliable,
+    since a legitimate original can vary in size across versions).
+
+    On a truncated stream (the real-world case of a corrupted .nbt), the
+    gzip module raises EOFError rather than OSError — unlike `gzip -t` in
+    bash, EOFError does NOT inherit from OSError in Python, so both are
+    caught explicitly."""
+    is_corrupted = False
+    try:
+        with gzip.open(path, "rb") as handle:
+            while handle.read(65536):
+                pass
+    except (OSError, EOFError):
+        is_corrupted = True
+    return is_corrupted
+
+
+def _schem_prefix(stem: str) -> str | None:
+    match = re.match(r"^([A-Za-z_]+)", stem)
+    return match.group(1) if match else None
+
+
+def _schem_version(stem: str) -> int | None:
+    match = re.match(r"^[A-Za-z_]+(\d+)", stem)
+    return int(match.group(1)) if match else None
+
+
+def find_replacement(broken_path: Path) -> Path | None:
+    """Looks in the same folder for the best healthy replacement for a
+    corrupted schematic, following the usual manual approach: prefer the
+    closest healthy lower version (e.g. ship8 corrupted → ship7
+    healthy), otherwise the closest higher version if no earlier healthy
+    version is available."""
+    prefix = _schem_prefix(broken_path.stem)
+    version = _schem_version(broken_path.stem)
+    replacement: Path | None = None
+
+    if prefix is not None and version is not None:
+        candidates: list[tuple[int, Path]] = []
+        for candidate_path in broken_path.parent.glob(f"{prefix}*.nbt"):
+            if candidate_path != broken_path and not is_nbt_corrupted(candidate_path):
+                candidate_version = _schem_version(candidate_path.stem)
+                if candidate_version is not None:
+                    candidates.append((candidate_version, candidate_path))
+
+        lower_versions = [candidate for candidate in candidates if candidate[0] < version]
+        higher_versions = [candidate for candidate in candidates if candidate[0] > version]
+        if lower_versions:
+            replacement = max(lower_versions, key=lambda candidate: candidate[0])[1]
+        elif higher_versions:
+            replacement = min(higher_versions, key=lambda candidate: candidate[0])[1]
+
+    return replacement
+
+
+def fix_schematics(target_player: str | None = None) -> list[str]:
+    """Scans schematics/uploaded/<player>/*.nbt (all players, or a single
+    one if specified), replacing each corrupted file with the closest
+    healthy schematic from the same series. Ignores .broken and anything
+    that isn't .nbt. Returns a line-by-line report."""
+    report: list[str] = []
+
+    if not SCHEMATICS_DIR.is_dir():
+        report.append(t("schem.dir_not_found", dir=SCHEMATICS_DIR))
+    else:
+        player_dirs: list[Path] = []
+        if target_player:
+            candidate_dir = SCHEMATICS_DIR / target_player
+            if candidate_dir.is_dir():
+                player_dirs = [candidate_dir]
+            else:
+                report.append(t("schem.player_dir_not_found", player=target_player))
+        else:
+            player_dirs = [entry for entry in SCHEMATICS_DIR.iterdir() if entry.is_dir()]
+
+        any_broken = False
+        for player_dir in sorted(player_dirs):
+            for schem_file in sorted(player_dir.glob("*.nbt")):
+                if is_nbt_corrupted(schem_file):
+                    any_broken = True
+                    replacement = find_replacement(schem_file)
+                    if replacement:
+                        shutil.copyfile(replacement, schem_file)
+                        report.append(
+                            t(
+                                "schem.replaced",
+                                player=player_dir.name,
+                                file=schem_file.name,
+                                replacement=replacement.name,
+                            )
+                        )
+                    else:
+                        report.append(t("schem.no_replacement", player=player_dir.name, file=schem_file.name))
+
+        if not any_broken and not report:
+            scope = t("cmd.fixschem.scope_player", player=target_player) if target_player else ""
+            report.append(t("schem.none_found", scope=scope))
+
+    return report
+
+
+async def handle_fixschem(message: discord.Message, args: list[str]) -> None:
+    """!fixschem [player] — scans (all players if omitted) and
+    automatically repairs corrupted .nbt schematics."""
+    target_player = args[0] if args else None
+    scope = t("cmd.fixschem.scope_player", player=target_player) if target_player else ""
+    await message.channel.send(t("cmd.fixschem.scanning", scope=scope))
+    report = await asyncio.get_event_loop().run_in_executor(None, fix_schematics, target_player)
+    await send_command_output(message, "\n".join(report), filename="fixschem_report.txt")
+
+
+async def handle_reload(message: discord.Message, args: list[str]) -> None:
+    global reload_requested
+    if pending_work:
+        await message.channel.send(t("cmd.reload.busy"))
+        return
+    bot_file_path = os.path.abspath(__file__)
+
+    # Verify the file compiles before restarting everything — avoids
+    # crash-looping the bot if a !put or an edit introduced a syntax error.
+    compile_check = subprocess.run(
+        [sys.executable, "-m", "py_compile", bot_file_path, mc_backup.__file__], capture_output=True, text=True
+    )
+    if compile_check.returncode != 0:
+        error_output = (compile_check.stderr or compile_check.stdout).strip()[:1500]
+        await message.channel.send(t("cmd.reload.compile_error", error=error_output))
+    else:
+        await message.channel.send(t("cmd.reload.reloading"))
+        try:
+            await update_status()
+        except Exception:
+            pass
+        reload_requested = True
+        await client.close()  # ends main(), which starts the new code
+
+
+async def handle_help(message: discord.Message, args: list[str]) -> None:
+    lines = [t("cmd.help.body")]
+    if not CONFIG.enable_shell:
+        lines.append(t("cmd.help.shell_disabled"))
+    if not CONFIG.enable_poweroff:
+        lines.append(t("cmd.help.poweroff_disabled"))
+    await message.channel.send("\n".join(lines))
+
+
+# ── Registry — add here to register a new command ──
+COMMAND_REGISTRY: dict[str, Any] = {
+    "!status": handle_status,
+    "!sleep": handle_sleep,
+    "!cancelsleep": handle_cancelsleep,
+    "!stop": handle_stop,
+    "!restart": handle_restart,
+    "!shutdown": handle_shutdown,
+    "!maintenance": handle_maintenance,
+    "!sleepinfo": handle_sleepinfo,
+    "!backup": handle_backup,
+    "!begin": handle_begin,
+    "!endcmd": handle_endcmd,
+    "!cmd": handle_cmd,
+    "!ls": handle_ls,
+    "!cat": handle_cat,
+    "!get": handle_get,
+    "!logs": handle_logs,
+    "!reload": handle_reload,
+    "!fixschem": handle_fixschem,
+    "!put": handle_put,
+    "!mkdir": handle_mkdir,
+    "!mv": handle_mv,
+    "!cp": handle_cp,
+    "!rm": handle_rm,
+    "!help": handle_help,
+}
+
+# ============================================================
+#  Discord events
+# ============================================================
+
+watch_logs_task: "asyncio.Task[None] | None" = None
+watch_self_task: "asyncio.Task[None] | None" = None
+heartbeat_task: "asyncio.Task[None] | None" = None
+pause_recovery_task: "asyncio.Task[None] | None" = None
+BOT_FILE: str = os.path.abspath(__file__)
+BOT_MTIME_LOADED: float = os.path.getmtime(BOT_FILE)
+
+
+async def watch_self_file() -> None:
+    """Warns in the status channel if mc_bot.py was modified on disk (e.g.
+    via !put) — does NOT auto-reload (a !put mid-write, or a syntax error,
+    would crash the bot), just a reminder to run `!reload` deliberately."""
+    notified = False
+    while True:
+        await asyncio.sleep(30)
+        try:
+            current_mtime = os.path.getmtime(BOT_FILE)
+        except Exception:
+            continue
+        if current_mtime != BOT_MTIME_LOADED and not notified:
+            notified = True
+            channel = client.get_channel(CMD_CHANNEL_ID)
+            if channel:
+                await channel.send(t("watch_self.modified_notice"))
+
+
+@client.event
+async def on_ready() -> None:
+    global watch_logs_task, watch_self_task, heartbeat_task
+    print(f"[mc_bot] Connected as: {client.user}")
+    # on_ready can fire multiple times (Discord reconnections) without the
+    # process restarting: watch_logs() is only relaunched if no instance
+    # is already running, otherwise every reconnection would stack a new
+    # one in parallel → duplicate messages in the chat channel.
+    if watch_logs_task is None or watch_logs_task.done():
+        watch_logs_task = asyncio.get_event_loop().create_task(watch_logs())
+    if watch_self_task is None or watch_self_task.done():
+        watch_self_task = asyncio.get_event_loop().create_task(watch_self_file())
+    if heartbeat_task is None or heartbeat_task.done():
+        heartbeat_task = asyncio.get_event_loop().create_task(status_heartbeat())
+    start_pause_recovery()
+
+    await update_status()
+
+    rcon_problems = check_rcon_config()
+    if rcon_problems:
+        channel = client.get_channel(CMD_CHANNEL_ID)
+        if channel:
+            problems_text = "\n".join(f"• {problem}" for problem in rcon_problems)
+            await channel.send(t("rcon.startup_warning", problems=problems_text))
+
+
+async def bridge_discord_message_to_game(message: discord.Message) -> None:
+    """Relays a Discord message from the chat channel into the game via
+    tellraw, resolving reply context and attachment notes."""
+    author_name = message.author.display_name
+    text_content = message.content
+    attachment_note = format_attachment_note(message.attachments)
+
+    if message.reference and message.reference.resolved:
+        reference = message.reference.resolved
+        ref_author, ref_content = resolve_ref_author_and_text(reference)
+        delivered = await send_tellraw(
+            build_discord_chat_components(author_name, text_content, ref_author, ref_content, attachment_note)
+        )
+        if not delivered:
+            print(f"[chat-bridge] RCON tellraw failed for message from {author_name}")
+            await message.add_reaction("⚠️")
+    else:
+        await send_tellraw(build_discord_chat_components(author_name, text_content, attachment_note=attachment_note))
+
+
+async def dispatch_command(message: discord.Message) -> None:
+    """Parses and routes a command-channel message to its handler."""
+    parts = message.content.strip().split()
+    if parts:
+        command_name = parts[0].lower()
+        command_args = parts[1:]
+        handler = COMMAND_REGISTRY.get(command_name)
+        if handler:
+            await handler(message, command_args)
+
+
+@client.event
+async def on_message(message: discord.Message) -> None:
+    if message.author == client.user or closing:
+        pass
+    elif message.channel.id == CHAT_CHANNEL_ID and not message.content.startswith("!"):
+        # ── Chat channel: any member can write into the game ──
+        await bridge_discord_message_to_game(message)
+    elif message.author.id != OWNER_ID:
+        # Only the owner may use commands.
+        pass
+    elif message.channel.id == CMD_CHANNEL_ID:
+        # ── Command channel ──────────────────────────────────
+        await dispatch_command(message)
+
+
+# ============================================================
+#  Startup
+# ============================================================
+
+
+def take_instance_lock() -> Any:
+    """One bot per server: two would post everything twice. The system drops
+    the lock with the process. Returns the open file, which must stay open."""
+    handle = open(SERVER_DIR / mc_backup.BOT_LOCK, "a+", encoding="utf-8")
+    announced = False
+    while True:
+        try:
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            break
+        except BlockingIOError:
+            handle.seek(0)
+            if handle.read().strip() != "closing":
+                sys.exit("[mc_bot] A bot is already running for this server: this one stops here.")
+            # The session was closed and reopened while the former bot finishes
+            # a backup: refusing would leave the new server without a bot.
+            if not announced:
+                print("[mc_bot] The former bot is finishing its work; starting right after it...")
+                announced = True
+            time.sleep(1)
+    write_instance_note(handle, "running")
+    return handle
+
+
+def write_instance_note(handle: Any, note: str) -> None:
+    handle.seek(0)
+    handle.truncate()
+    handle.write(note)
+    handle.flush()
+
+
+def leave_terminal() -> None:
+    """The terminal is gone: writing to it would now raise an error."""
+    null = os.open(os.devnull, os.O_RDWR)
+    for descriptor in (0, 1, 2):
+        os.dup2(null, descriptor)
+
+
+async def finish_work(instance_lock: Any) -> None:
+    """What remains to do between the request to stop and the exit."""
+    global closing
+    closing = True
+    write_instance_note(instance_lock, "closing")
+    print("[mc_bot] Stopping, once the work in progress is finished...")
+    while pending_work:
+        await asyncio.sleep(0.2)
+    with contextlib.suppress(Exception):
+        await asyncio.wait_for(set_status_no_data(), timeout=20)
+    with contextlib.suppress(Exception):
+        await asyncio.wait_for(client.close(), timeout=20)
+
+
+async def connect_to_discord() -> None:
+    """Once connected, discord.py reconnects by itself, but not when the
+    network is missing at the very start, as it can be after a boot."""
+    while True:
+        try:
+            await client.start(CONFIG.token)
+            return
+        except Exception as error:
+            if closing:
+                return  # the connection was closed under this attempt
+            if not isinstance(error, OSError):
+                raise
+            print(f"[mc_bot] Discord cannot be reached, new attempt in 30 s: {error}")
+            await asyncio.sleep(30)
+
+
+async def main(instance_lock: Any) -> int:
+    async with client:
+        loop = asyncio.get_running_loop()
+        stop_event = asyncio.Event()
+
+        def on_hangup() -> None:
+            leave_terminal()
+            stop_event.set()
+
+        # start.sh closes the whole tmux session, this window included, as soon
+        # as the server has stopped for good. That arrives here as SIGHUP, which
+        # would kill the bot before a backup, a power-off or a last message ends.
+        loop.add_signal_handler(signal.SIGHUP, on_hangup)
+        for sig in (signal.SIGINT, signal.SIGTERM):
+            loop.add_signal_handler(sig, stop_event.set)
+
+        # Before Discord answers: the world must not stay unsaved because the
+        # network is down.
+        start_pause_recovery()
+        start_task = asyncio.create_task(connect_to_discord())
+        stop_task = asyncio.create_task(stop_event.wait())
+        await asyncio.wait({start_task, stop_task}, return_when=asyncio.FIRST_COMPLETED)
+        if stop_task.done():
+            await finish_work(instance_lock)
+            # discord.py may be sleeping for minutes before a new attempt.
+            await asyncio.wait({start_task}, timeout=5)
+            start_task.cancel()
+        stop_task.cancel()
+        try:
+            await start_task
+        except asyncio.CancelledError:
+            pass
+        except discord.LoginFailure:
+            print('[mc_bot] Discord refused the token: check "token" in bot_config.json')
+            return 1
+        except discord.PrivilegedIntentsRequired:
+            print('[mc_bot] Turn on "Message Content Intent" for this bot in the Discord developer portal')
+            return 1
+    return 0
+
+
+if __name__ == "__main__":
+    exit_status = asyncio.run(main(take_instance_lock()))
+    if reload_requested and not closing:
+        # Same process and terminal, new code. The instance lock is released
+        # by this call and taken again by the new code.
+        os.execv(sys.executable, [sys.executable, BOT_FILE])
+    sys.exit(exit_status)

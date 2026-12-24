@@ -24,6 +24,8 @@ It runs in two modes, chosen by its first argument.
 ## How to change it safely
 
 - Keep the session name `mc` by default and the three marker files: scripts outside this repository use them.
+- [`bot.sh`](minecraft-bot/bot.sh.md) recognises the wrapper `held` by the fourth word of its command line; keep them in step.
+- Programs of `start.d/` receive `SIGHUP` when the loop ends and kills the session. The [Discord bot](minecraft-bot/mc_bot.py.md) handles it to finish its work.
 - Keep the `=` before session names in `tmux -t`: without it, `mc` also matches a session called `mctest`.
 - A copy already in a server folder is not updated by a change here.
 - To test a change, run servers in new scratch folders, never in a real server folder, with another session name (`MC_SESSION=mctest`) and a separate tmux server (`TMUX_TMPDIR`), and never on 25565/25575, which a real server on the machine may use. The tests take the first free pair of ports from 25566/25576 upwards (25567/25577, and so on), checked before each test, since other projects can use them too; the pair goes into the test folder's `server.properties` (`server-port`, `rcon.port`) before its first start, and into the `-P` of `mcrcon`.

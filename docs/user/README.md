@@ -10,8 +10,9 @@ Start here if you are installing this configuration on a machine, or using an ac
 6. [Change your own environment](customize.md) — your own aliases and settings, applying a change, picking up a change made in `/etc/nixos`, and when to use which.
 7. [Shortcuts](shortcuts.md) — keyboard shortcuts, and how to change your own.
 8. [Run a Minecraft server](minecraft-server.md) — create a server folder with `setup-minecraft-server`, start it, stop it, add programs such as a bot.
-9. [Updating](updating.md) — pick up a change made in this repository, or a new Serpantinum release.
-10. [Add an account](add-account.md) — add another person to the machine (needs `sudo`).
-11. [Troubleshooting](troubleshooting.md) — rollback ladder and common problems.
+9. [Control a Minecraft server from Discord](minecraft-bot.md) — add the bot, set it up, back up and restore.
+10. [Updating](updating.md) — pick up a change made in this repository, or a new Serpantinum release.
+11. [Add an account](add-account.md) — add another person to the machine (needs `sudo`).
+12. [Troubleshooting](troubleshooting.md) — rollback ladder and common problems.
 
 Architecture and administration live under [docs/dev](../dev/concepts.md), for whoever maintains this repository.
