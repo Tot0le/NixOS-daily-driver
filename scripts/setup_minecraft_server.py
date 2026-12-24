@@ -617,6 +617,10 @@ def kit_templates() -> dict[str, Path]:
     return kit
 
 
+def is_broken_link(path: Path) -> bool:
+    return path.is_symlink() and not path.exists()
+
+
 def copy_template(source: Path, target: Path) -> None:
     # Store files are read-only; the copy must belong to the user.
     shutil.copyfile(source, target)
@@ -629,7 +633,8 @@ def copy_kit_files(dest: Path, kit: dict[str, Path], only_missing: bool) -> list
     copied = []
     for name, source in kit.items():
         target = dest / name
-        if target.exists():
+        # lexists: copying onto a broken link would create the file it names.
+        if os.path.lexists(target):
             if not only_missing:
                 raise SetupError(f"{target} already exists")
             continue
@@ -931,6 +936,8 @@ def repair(folder: Path, args: Options, kit: dict[str, Path], prompter: Prompter
         print("Nothing changed.")
         return 1
     kit_json = folder / "minecraft-kit.json"
+    if is_broken_link(kit_json):
+        raise SetupError("minecraft-kit.json is a broken link; remove it and run --repair again")
     if not kit_json.exists():
         if not args.java:
             raise SetupError("minecraft-kit.json is missing; pass --java N so shell.nix knows which JDK to use")
@@ -938,6 +945,9 @@ def repair(folder: Path, args: Options, kit: dict[str, Path], prompter: Prompter
         print("  wrote minecraft-kit.json")
     copied = copy_kit_files(folder, kit, only_missing=True)
     print(f"  copied: {', '.join(copied) if copied else 'nothing, all present'}")
+    for name in kit:
+        if is_broken_link(folder / name):
+            print(f"warning: {name} is a broken link and was kept. Remove it and run --repair again to get the file.")
     for name in outdated_kit_files(folder, kit):
         print(
             f"warning: the existing {name} differs from this version's template and was kept; "

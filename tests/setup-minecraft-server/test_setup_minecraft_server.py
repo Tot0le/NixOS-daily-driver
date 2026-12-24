@@ -860,6 +860,26 @@ class Repair(ToolTest):
         self.existing_server()
         self.refuse("minecraft-kit.json is missing; pass --java N", "--repair")
 
+    def test_a_broken_link_is_kept_and_not_written_through(self) -> None:
+        for name in ("shell.nix", "start.sh"):
+            with self.subTest(name):
+                self.folder = self.temp / f"server with {name}"
+                self.existing_server()
+                target = self.temp / f"target of {name}"
+                (self.folder / name).symlink_to(target)
+                result = self.start("--repair", "--java", "21")
+                self.assertEqual((result.status, result.err), (0, ""))
+                self.assertFalse(target.exists())
+                self.assertTrue((self.folder / name).is_symlink())
+                self.assertIn(f"warning: {name} is a broken link and was kept", result.out)
+
+    def test_a_broken_link_named_minecraft_kit_json(self) -> None:
+        self.existing_server()
+        target = self.temp / "target"
+        (self.folder / "minecraft-kit.json").symlink_to(target)
+        self.refuse("minecraft-kit.json is a broken link", "--repair", "--java", "21")
+        self.assertFalse(target.exists())
+
     def test_without_a_server_there_is_nothing_to_repair(self) -> None:
         self.refuse("--repair is for folders that already hold a server", "--repair")
 
