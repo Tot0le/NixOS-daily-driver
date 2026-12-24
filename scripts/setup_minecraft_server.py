@@ -47,7 +47,17 @@ NIX_JDKS = [8, 11, 17, 21, 25]
 
 # Entries this tool writes itself: a folder holding only these can be
 # installed into. Anything else means a server (and maybe a world) is there.
-KIT_ENTRIES = {"shell.nix", "start.sh", "minecraft-kit.json", "start.d"}
+KIT_ENTRIES = {"shell.nix", "start.sh", "minecraft-kit.json", "start.d", "bot"}
+
+# The Discord bot: file in templates/minecraft-bot/ -> place in the server.
+BOT_FILES = {
+    "mc_bot.py": "bot/mc_bot.py",
+    "mc_backup.py": "bot/mc_backup.py",
+    "locales/en.json": "bot/locales/en.json",
+    "locales/fr.json": "bot/locales/fr.json",
+    "bot_config.example.json": "bot/bot_config.example.json",
+    "bot.sh": "start.d/bot.sh",
+}
 
 # Hidden folders this tool installs into; one left behind by a killed run is
 # not a server and is ignored.
@@ -506,6 +516,56 @@ def copy_kit_files(dest, shell_template, start_template, only_missing):
     return copied
 
 
+def bot_template_path():
+    here = Path(__file__).resolve().parent.parent / "templates"
+    bot = Path(os.environ.get("MC_KIT_BOT", here / "minecraft-bot"))
+    for name in BOT_FILES:
+        if not (bot / name).is_file():
+            raise SetupError(f"template not found: {bot / name}")
+    return bot
+
+
+def copy_bot_files(folder, bot_template):
+    """Add the Discord bot to a server; never replace a file."""
+    if (folder / "mc_bot.py").exists():
+        raise SetupError(f"{folder / 'mc_bot.py'}: a bot is already installed here, outside bot/; nothing was copied")
+    different = []
+    copied = []
+    for name, place in BOT_FILES.items():
+        source, target = bot_template / name, folder / place
+        # lexists: a broken link is also something the user put there.
+        if os.path.lexists(target):
+            if not target.is_file() or target.read_bytes() != source.read_bytes():
+                different.append(place)
+            continue
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, target)
+        target.chmod(0o755 if name.endswith(".sh") else 0o644)
+        copied.append(place)
+
+    config = folder / "bot" / "bot_config.json"
+    try:
+        # O_EXCL: fails if the file exists, so it can never be overwritten.
+        # Its mode is 0600 from the start: it will hold the bot's token.
+        descriptor = os.open(config, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    except FileExistsError:
+        print("  kept your bot/bot_config.json")
+    else:
+        with os.fdopen(descriptor, "wb") as handle:
+            handle.write((bot_template / "bot_config.example.json").read_bytes())
+        copied.append("bot/bot_config.json")
+
+    print(f"  bot: copied {', '.join(copied) if copied else 'nothing, all present'}")
+    for place in different:
+        print(
+            f"warning: {place} differs from this version's and was kept. "
+            "To update it, move it away and run --bot again."
+        )
+    if not (folder / "start.sh").exists():
+        print("warning: there is no start.sh here (see --repair): start the bot by hand with ./start.d/bot.sh")
+    print("Before the first start, fill in bot/bot_config.json (docs/user/minecraft-bot.md).")
+
+
 def write_kit_json(dest, data):
     path = dest / "minecraft-kit.json"
     path.write_text(json.dumps(data, indent=2) + "\n")
@@ -724,12 +784,20 @@ def run(args):
     if folder.exists() and not folder.is_dir():
         raise SetupError(f"{folder} is not a folder")
     shell_template, start_template = template_paths()
+    bot_template = bot_template_path() if args.bot else None
     prompter = Prompter(args.yes)
 
     present = existing_server_entries(folder) if folder.exists() else []
     if present:
         print("Found: " + ", ".join(present[:12]) + (" ..." if len(present) > 12 else ""))
-        return repair(folder, args, shell_template, start_template, prompter)
+        if bot_template and not args.repair:
+            print(f"\n{folder} already contains a server: only the bot is added.")
+            status = 0
+        else:
+            status = repair(folder, args, shell_template, start_template, prompter)
+        if bot_template and status == 0:
+            copy_bot_files(folder, bot_template)
+        return status
     if args.repair:
         raise SetupError("--repair is for folders that already hold a server; this one does not")
     outdated = outdated_kit_files(folder, shell_template, start_template) if folder.exists() else []
@@ -848,6 +916,9 @@ def run(args):
             shutil.rmtree(downloads, ignore_errors=True)
         shutil.rmtree(staging, ignore_errors=True)
 
+    if bot_template:
+        copy_bot_files(folder, bot_template)
+
     print(f"\nDone: {loader_name} {mc}" + (f" {build}" if build else "") + f", Java {java}, -Xmx{xmx}, in {folder}")
     if not eula:
         print(f"The EULA is not accepted: the server will not start until eula.txt says eula=true ({EULA_URL}).")
@@ -875,6 +946,7 @@ def main():
     parser.add_argument("--accept-eula", action="store_true", help=f"accept the Minecraft EULA ({EULA_URL})")
     parser.add_argument("--yes", action="store_true", help="take the default for every question not given as an option")
     parser.add_argument("--repair", action="store_true", help="in a folder that already holds a server, copy only the missing kit files")
+    parser.add_argument("--bot", action="store_true", help="add the Discord bot, to a new server or to an existing one; never replaces a file")
     args = parser.parse_args()
     # Installers run as child processes and write straight to the terminal or
     # log; line buffering keeps this tool's messages in order with theirs.
