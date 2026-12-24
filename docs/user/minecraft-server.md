@@ -88,9 +88,13 @@ The RCON password is in `server.properties`, generated when the folder was creat
 - **On the same network**: port 25565 is open on this machine, so friends connect to its address.
 - **From elsewhere**: the `playit` window runs [Playit](https://playit.gg) (this window has not been tried with this kit yet: [status](../dev/status.md#not-verified)), which makes the server reachable from the internet without opening anything on your router. Linking it to your Playit account and creating the tunnel are explained in [Playit's documentation](https://playit.gg/support/); the tunnel goes to port 25565, and nothing ever goes to 25575. If you do not use Playit, start with `PLAYIT=0 ./start.sh`.
 
+## Control the server from Discord
+
+`setup-minecraft-server --bot` adds a Discord bot to a new or existing server: status, link with the game chat, stop, restart, backups. See [control a Minecraft server from Discord](minecraft-bot.md).
+
 ## Add a program that starts with the server
 
-The `start.d/` folder is for programs that should run next to the server, a Discord bot for example. It works like this:
+The `start.d/` folder is for programs that should run next to the server, such as [the Discord bot](minecraft-bot.md) or one of your own. It works like this:
 
 - Put a script in `start.d/` and make it executable (`chmod +x start.d/bot.sh`).
 - Each time `./start.sh` opens the session, every executable script of `start.d/` gets its own window, named after the file, and starts in the server folder.
@@ -125,7 +129,7 @@ Without `nix-shell`, the answer is `tmux: command not found`.
 
 ## Back up the world
 
-Stop the server, then copy its folder (or at least `world/`) elsewhere. A copy made while the server runs can be incomplete.
+Stop the server, then copy its folder (or at least `world/`) elsewhere. A copy made while the server runs can be incomplete. With the Discord bot, `!backup` does it for you, also while the server runs ([back up](minecraft-bot.md#back-up)).
 
 ## Official documentation
 
