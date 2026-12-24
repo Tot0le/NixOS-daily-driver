@@ -688,10 +688,14 @@ def is_broken_link(path: Path) -> bool:
 
 
 def copy_template(source: Path, target: Path) -> None:
+    # The shell scripts are the only templates that are run directly.
+    mode = 0o755 if target.suffix == ".sh" else 0o644
+    # Before the content: an interrupted copy is then never a complete file
+    # with the wrong mode, which nothing would report later.
+    target.touch(mode)
     # Store files are read-only; the copy must belong to the user.
     shutil.copyfile(source, target)
-    # The shell scripts are the only templates that are run directly.
-    target.chmod(0o755 if target.suffix == ".sh" else 0o644)
+    target.chmod(mode)
 
 
 def copy_kit_files(dest: Path, kit: dict[str, Path], only_missing: bool) -> list[str]:
@@ -1004,12 +1008,19 @@ def repair(folder: Path, args: Options, kit: dict[str, Path], prompter: Prompter
     kit_json = folder / "minecraft-kit.json"
     if is_broken_link(kit_json):
         raise SetupError("minecraft-kit.json is a broken link; remove it and run --repair again")
-    if not kit_json.exists():
-        if not args.java:
-            raise SetupError("minecraft-kit.json is missing; pass --java N so shell.nix knows which JDK to use")
-        write_kit_json(folder, "unknown", "unknown", None, args.java)
-        print("  wrote minecraft-kit.json")
-    copied = copy_kit_files(folder, kit, only_missing=True)
+    if not kit_json.exists() and not args.java:
+        raise SetupError("minecraft-kit.json is missing; pass --java N so shell.nix knows which JDK to use")
+    try:
+        if not kit_json.exists() and args.java:
+            write_kit_json(folder, "unknown", "unknown", None, args.java)
+            print("  wrote minecraft-kit.json")
+        copied = copy_kit_files(folder, kit, only_missing=True)
+    except (OSError, KeyboardInterrupt) as error:
+        state = (
+            "some of the missing files may be there already: once the cause is fixed, "
+            "run --repair again and check that no file it kept was cut short"
+        )
+        raise stopped(error, state) from error
     print(f"  copied: {', '.join(copied) if copied else 'nothing, all present'}")
     for name in (*kit, "start.d"):
         if is_broken_link(folder / name):
