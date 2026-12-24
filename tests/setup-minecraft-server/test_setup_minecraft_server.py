@@ -812,6 +812,26 @@ class Folders(ToolTest):
         (self.folder / "minecraft-kit.json").write_text("{}")
         self.refuse("minecraft-kit.json is already here without a server", "--yes")
 
+    def test_a_broken_link_is_refused_before_anything_is_downloaded(self) -> None:
+        for name in ("shell.nix", "start.sh", "minecraft-kit.json", "start.d"):
+            with self.subTest(name):
+                self.folder = self.temp / f"server with {name}"
+                self.folder.mkdir()
+                (self.folder / name).symlink_to(self.temp / "nowhere")
+                self.refuse(f"broken link here: {name}; remove it, or choose an empty folder", "--yes")
+                self.assertTrue((self.folder / name).is_symlink())
+                self.assertEqual(self.requests, [])
+
+    def test_a_broken_link_that_appears_during_the_install_is_kept(self) -> None:
+        def add_link(url: str) -> None:
+            if url.endswith("/server.jar"):
+                (self.folder / "start.sh").symlink_to(self.temp / "nowhere")
+
+        self.on_request = add_link
+        result = self.install("--loader", "vanilla")
+        self.assertTrue((self.folder / "start.sh").is_symlink())
+        self.assertIn("  kept the existing start.sh (not replaced)\n", result.out)
+
     def test_a_folder_with_only_kit_files_is_accepted(self) -> None:
         (self.folder / "start.d").mkdir(parents=True)
         (self.folder / "start.d" / "mine.sh").write_text("mine")

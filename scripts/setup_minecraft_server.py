@@ -977,6 +977,9 @@ def complete_existing_server(
 
 def refuse_leftover_kit(folder: Path, kit: dict[str, Path]) -> None:
     """Stop if a folder without a server holds kit files that would not fit the new one."""
+    broken = [name for name in (*kit, "minecraft-kit.json", "start.d") if is_broken_link(folder / name)]
+    if broken:
+        raise SetupError(f"broken link here: {', '.join(broken)}; remove it, or choose an empty folder")
     outdated = outdated_kit_files(folder, kit)
     if outdated:
         raise SetupError(
@@ -1028,7 +1031,8 @@ def move_into(folder: Path, staging: Path) -> None:
     to_move = []
     for entry in sorted(staging.iterdir()):
         target = folder / entry.name
-        if target.exists():
+        # lexists: a rename would silently replace a broken link.
+        if os.path.lexists(target):
             if entry.name in KIT_ENTRIES:
                 print(f"  kept the existing {entry.name} (not replaced)")
                 continue
