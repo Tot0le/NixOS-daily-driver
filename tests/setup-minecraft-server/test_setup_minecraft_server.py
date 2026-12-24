@@ -446,6 +446,10 @@ class Vanilla(ToolTest):
         self.assertIn("eula=false\n", self.read("eula.txt"))
         self.assertIn("The EULA is not accepted: the server will not start until eula.txt says eula=true", result.out)
 
+    def test_a_loader_version_is_refused(self) -> None:
+        self.refuse("--loader-version does not apply to vanilla", "--yes", "--loader", "vanilla", "--loader-version", "1")
+        self.assertEqual(self.requests, [])
+
     def test_java_8_gets_a_run_sh_without_argument_file(self) -> None:
         self.install("--loader", "vanilla", "--mc", "1.7.10")
         self.assertEqual(self.kit()["java"], 8)
