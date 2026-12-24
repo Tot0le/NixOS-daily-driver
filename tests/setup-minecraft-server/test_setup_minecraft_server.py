@@ -1057,6 +1057,22 @@ class Repair(ToolTest):
                 copied = [other for other in ("shell.nix", "start.sh", "start.d/") if other.rstrip("/") != name]
                 self.assertIn(f"  copied: {', '.join(copied)}\n", result.out)
 
+    def test_a_repair_that_stops_half_way_says_so(self) -> None:
+        copyfile = tool.shutil.copyfile
+        for error, status in ((OSError("disk full"), 1), (KeyboardInterrupt(), 130)):
+            def copy(source: Path, target: Path, error: BaseException = error) -> None:
+                if target.name == "start.sh":
+                    raise error
+                copyfile(source, target)
+
+            with self.subTest(status), mock.patch.object(tool.shutil, "copyfile", copy):
+                self.folder = self.temp / f"server {status}"
+                self.existing_server()
+                result = self.start("--repair", "--java", "21")
+                self.assertEqual(result.status, status)
+                self.assertTrue((self.folder / "shell.nix").exists())
+                self.assertIn("; some of the missing files may be there already: once the cause is fixed, run --repair", result.err)
+
     def test_a_broken_link_named_minecraft_kit_json(self) -> None:
         self.existing_server()
         target = self.temp / "target"
@@ -1161,6 +1177,20 @@ class Bot(ToolTest):
         if target.parent.name == "bot":
             raise KeyboardInterrupt
         target.write_bytes(source.read_bytes())
+
+    def test_a_launcher_is_executable_as_soon_as_it_exists(self) -> None:
+        # Complete but not executable, it would pass for a good one, and start.sh would skip it.
+        copyfile = tool.shutil.copyfile
+
+        def copy_then_stop(source: Path, target: Path) -> None:
+            copyfile(source, target)
+            if target.name == "bot.sh":
+                raise KeyboardInterrupt
+
+        self.existing_server()
+        with mock.patch.object(tool.shutil, "copyfile", copy_then_stop):
+            self.assertEqual(self.start("--bot").status, 130)
+        self.assertEqual(self.mode("start.d/bot.sh"), 0o755)
 
     def test_a_missing_template(self) -> None:
         self.environment["MC_KIT_BOT"] = str(self.temp)
