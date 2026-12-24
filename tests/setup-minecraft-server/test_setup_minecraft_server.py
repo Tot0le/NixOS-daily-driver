@@ -903,6 +903,35 @@ class Bot(ToolTest):
         self.assertLess(result.out.index("  copied: shell.nix, start.sh, start.d/"), result.out.index("  bot: copied "))
         self.assertNotIn("there is no start.sh here", result.out)
 
+    def test_a_failure_after_the_install_says_the_server_is_there(self) -> None:
+        self.folder.mkdir()
+        (self.folder / "bot").write_text("a file, where a folder is needed")
+        result = self.start("--yes", "--loader", "vanilla", "--bot")
+        self.assertEqual(result.status, 1)
+        self.assertTrue((self.folder / "server.jar").exists())
+        self.assertIn(f"File exists: '{self.folder / 'bot'}'; the server is in place, but the bot may be incomplete", result.err)
+        self.assertNotIn("nothing was moved", result.err)
+
+    def test_a_failure_on_an_existing_server_says_the_same(self) -> None:
+        self.existing_server()
+        (self.folder / "bot").write_text("a file, where a folder is needed")
+        result = self.start("--bot")
+        self.assertEqual(result.status, 1)
+        self.assertIn("; the server is in place, but the bot may be incomplete", result.err)
+
+    def test_an_interruption_after_the_install_says_the_server_is_there(self) -> None:
+        with mock.patch.object(tool, "copy_template", side_effect=self.interrupt_in_bot):
+            result = self.start("--yes", "--loader", "vanilla", "--bot")
+        self.assertEqual(result.status, 130)
+        self.assertTrue((self.folder / "server.jar").exists())
+        self.assertIn("\nInterrupted; the server is in place, but the bot may be incomplete", result.err)
+
+    @staticmethod
+    def interrupt_in_bot(source: Path, target: Path) -> None:
+        if target.parent.name == "bot":
+            raise KeyboardInterrupt
+        target.write_bytes(source.read_bytes())
+
     def test_a_missing_template(self) -> None:
         self.environment["MC_KIT_BOT"] = str(self.temp)
         self.refuse(f"template not found: {self.temp / 'mc_bot.py'}", "--yes", "--bot")

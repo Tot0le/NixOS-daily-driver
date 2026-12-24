@@ -701,6 +701,20 @@ def copy_bot_files(folder: Path, bot_template: Path) -> None:
     print("Before the first start, fill in bot/bot_config.json (docs/user/minecraft-bot.md).")
 
 
+def add_bot(folder: Path, bot_template: Path) -> None:
+    """copy_bot_files(), with a true message if it stops: the server is already there."""
+    state = (
+        "the server is in place, but the bot may be incomplete: once the cause is fixed, "
+        "run --bot again and check that no file it kept was cut short"
+    )
+    try:
+        copy_bot_files(folder, bot_template)
+    except OSError as error:
+        raise SetupError(f"{error}; {state}") from error
+    except KeyboardInterrupt:
+        raise KeyboardInterrupt(state) from None
+
+
 # ---------------------------------------------------------------- files written
 
 def write_kit_json(dest: Path, loader: str, minecraft: str, loader_version: str | None, java: int) -> None:
@@ -936,7 +950,7 @@ def complete_existing_server(
     else:
         status = repair(folder, args, kit, prompter)
     if bot_template and status == 0:
-        copy_bot_files(folder, bot_template)
+        add_bot(folder, bot_template)
     return status
 
 
@@ -1049,7 +1063,7 @@ def run(args: Options) -> int:
     # no new one.
     install_server(folder, choices, kit)
     if bot_template:
-        copy_bot_files(folder, bot_template)
+        add_bot(folder, bot_template)
     print_summary(folder, choices)
     return 0
 
@@ -1112,8 +1126,9 @@ def main() -> int:
     except EOFError:
         print("\nNo answer (end of input); nothing was moved into the folder.", file=sys.stderr)
         return 1
-    except KeyboardInterrupt:
-        print("\nInterrupted; nothing was moved into the folder.", file=sys.stderr)
+    except KeyboardInterrupt as error:
+        # add_bot() says what is already there; a plain Ctrl+C or signal() does not.
+        print(f"\nInterrupted; {str(error) or 'nothing was moved into the folder'}.", file=sys.stderr)
         return 130
 
 
