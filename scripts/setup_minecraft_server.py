@@ -642,7 +642,7 @@ def copy_kit_files(dest: Path, kit: dict[str, Path], only_missing: bool) -> list
         copy_template(source, target)
         copied.append(name)
     start_d = dest / "start.d"
-    if not start_d.exists():
+    if not os.path.lexists(start_d):
         start_d.mkdir()
         copied.append("start.d/")
     return copied
@@ -948,9 +948,9 @@ def repair(folder: Path, args: Options, kit: dict[str, Path], prompter: Prompter
         print("  wrote minecraft-kit.json")
     copied = copy_kit_files(folder, kit, only_missing=True)
     print(f"  copied: {', '.join(copied) if copied else 'nothing, all present'}")
-    for name in kit:
+    for name in (*kit, "start.d"):
         if is_broken_link(folder / name):
-            print(f"warning: {name} is a broken link and was kept. Remove it and run --repair again to get the file.")
+            print(f"warning: {name} is a broken link and was kept. Remove it and run --repair again to replace it.")
     for name in outdated_kit_files(folder, kit):
         print(
             f"warning: the existing {name} differs from this version's template and was kept; "
