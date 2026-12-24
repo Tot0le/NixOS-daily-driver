@@ -30,11 +30,22 @@ The description of each Minecraft version is itself checked against the SHA-1 th
 
 **Java.** The required major version is the larger of `javaVersion.majorVersion` in Mojang's description and, for Paper, `java.version.minimum`. The JDK is the smallest of `NIX_JDKS` (8, 11, 17, 21, 25: the `pkgs.jdk<N>` nixpkgs has) at or above it, so 16 (Minecraft 1.17) becomes 17. `--java N` overrides it; N must be one of `NIX_JDKS`, and a warning is printed when it is below the required version. It is written to `minecraft-kit.json`, which `shell.nix` reads.
 
-**Folder checks.** A folder may only contain `start.d` and copies of this version's `shell.nix` and `start.sh` (a different one, from an older kit, stops the install: it would start the server with another JDK); hidden `.setup-minecraft-*` folders left by a killed run are ignored. With anything else, nothing is installed; it offers (or, with `--repair`, does) only to copy the missing `shell.nix`, `start.sh` and `start.d/`, and writes a `minecraft-kit.json` only when `--java` is given; a kept `shell.nix` that differs from the template gets a warning. A `minecraft-kit.json` without a server is refused. Before installing, it warns if `nix-instantiate --find-file nixpkgs` resolves into `~/.nix-defexpr`, since a personal channel would then provide the JDK.
+**Folder checks.** A folder may only contain `start.d`, `bot` and copies of this version's `shell.nix` and `start.sh` (a different one, from an older kit, stops the install: it would start the server with another JDK); hidden `.setup-minecraft-*` folders left by a killed run are ignored. With anything else, nothing is installed; it offers (or, with `--repair`, does) only to copy the missing `shell.nix`, `start.sh` and `start.d/`, and writes a `minecraft-kit.json` only when `--java` is given; a kept `shell.nix` that differs from the template gets a warning. A `minecraft-kit.json` without a server is refused. Before installing, it warns if `nix-instantiate --find-file nixpkgs` resolves into `~/.nix-defexpr`, since a personal channel would then provide the JDK.
 
 **Installation.** Everything happens in a hidden `.setup-minecraft-*` folder inside the target, downloads in a second one. Installers run inside that folder's `shell.nix` (`nix-shell --run`), so with the deduced JDK: Fabric's with `server -dir <dir> -mcversion <v> -loader <l>` and no `-downloadMinecraft`, so that the launcher uses the checked `server.jar`; Forge's and NeoForge's with `--installServer <dir>`. It then writes `user_jvm_args.txt` (`-Xmx`, and `-Xms1G`, or `-Xms` equal to `-Xmx` below 1G, since Java refuses an initial heap above the maximum; `-Xmx` must be a positive number of `M` or `G`; for Forge and NeoForge, appended to theirs after removing any `-Xms`/`-Xmx`), `run.sh` when the installer wrote none (Vanilla, Paper, Fabric: `java @user_jvm_args.txt -jar <jar>`; for Java 8, which has no `@` files, the non-comment lines of that file as arguments), `server.properties` (`server-port=25565`, `enable-rcon=true`, `rcon.port=25575`, `rcon.password=` from `secrets.token_urlsafe(24)`, mode `0600`) and `eula.txt`. Only then are the files moved into the folder: every name is checked first, a kit file already there is kept, and any other existing name stops everything before the first move. Both hidden folders are deleted at the end, also on failure, `Ctrl+C` or `SIGTERM`.
 
 **The Discord bot.** `--bot` adds the files of `BOT_FILES`, from `templates/minecraft-bot/`: the program in `bot/` and its launcher in `start.d/`. After a new install, or in a folder that already holds a server, where it does nothing else unless `--repair` is given too. A file already there is never replaced; one that differs gets a warning. `bot/bot_config.json` is created from the example with `O_EXCL` and mode `0600`: the creation fails if the file exists, so it cannot be overwritten. A folder with an `mc_bot.py` at its root is refused: it already has a bot. Details: [`mc_bot.py`](../templates/minecraft-bot/mc_bot.py.md).
+
+## How it is organised
+
+One file, read from top to bottom; `run()` near the end gives the order of an install:
+
+1. `complete_existing_server` for a folder already in use, or `refuse_leftover_kit` for one whose kit files would not fit.
+2. `make_choices` asks every question, one function each (`choose_minecraft`, `choose_build`, `choose_java`, `choose_xmx`), and returns a `Choices`.
+3. `install_server` creates the hidden folders, `write_server` fills the first one, `move_into` moves its content.
+4. `copy_bot_files` with `--bot`, then `print_summary`.
+
+Each type of server is a subclass of `Loader`, which says what the rest of the script asks of it: `minecraft_versions`, `default_minecraft`, `builds`, `extra_java_minimum` and `install`. Outside these classes, no code tests which loader it has. Forge and NeoForge share `install_with_forge_installer`, since both installers take the same options.
 
 ## Who depends on it
 
@@ -43,7 +54,8 @@ The feature `users/features/setup-minecraft-server.nix`, listed by the `all-Feat
 ## How to change it safely
 
 - A new JDK in nixpkgs goes into `NIX_JDKS`; [`minecraft-server-kit.nix`](../templates/minecraft-server-kit.nix.md) needs no change.
-- A new loader is one class with `minecraft_versions`, `default_minecraft`, `builds`, `extra_java_minimum`, plus a branch in `install_server`.
+- A new loader is one subclass of `Loader`, added to `LOADER_CLASSES`, whose order is that of the menu. `mypy` does not report a missing method: the command stops with `internal error` once that loader is chosen, so give it a test.
+- Run the [tests](../tests/setup-minecraft-server.md), then `nix-shell -p mypy --run 'mypy --strict scripts/setup_minecraft_server.py'`, which must report nothing. Answers of the sources are `Any` for `mypy`: only a real run shows that a source changed.
 - Check a source's URL and format before relying on it: Paper's former `api.papermc.io/v2` answers 410 since its move to Fill (checked 17 December 2026).
 - Test servers follow the rules of [`minecraft-server-start.sh`](../templates/minecraft-server-start.sh.md#how-to-change-it-safely): scratch folders, session `mctest`, and the first free pair of ports from 25566/25576.
 - The installers' options were read from their help (`fabric-installer help`) and from use, on 17 December 2026.
@@ -55,5 +67,5 @@ The feature `users/features/setup-minecraft-server.nix`, listed by the `all-Feat
 - Installers run in their own process group: `Ctrl+C`, `SIGTERM` or `SIGHUP` (the terminal closing) stops them before the staging folder is deleted. Network and file-system errors, format changes in a source and end of input end with a message, not a traceback. The target folder is created only once every choice is made, and `--loader-version`, which becomes part of a URL, must look like a version.
 - Between the last name check and the move, a file created in the folder by something else would be replaced: `rename` does not refuse, and folders such as `libraries/` cannot be moved with `link`.
 - RCON listens on every interface (`*:25575`); only the firewall, which opens 25565 alone, keeps it local.
-- When an installer writes no `run.sh` (Forge 1.12.2 does not), the script launches the last `forge-*.jar` in name order (there is one) ([status](../../status.md#verified)).
+- When an installer writes no `run.sh` (Forge 1.12.2 does not), the script launches the `forge-*.jar` it finds (there is one; the order of several would be that of the file system) ([status](../../status.md#verified)).
 - Paper's newest Minecraft version can have only `ALPHA` builds (26.4 on 17 December 2026): the default then falls back to an older version (26.3).
