@@ -579,7 +579,8 @@ class Prompter:
             answer = input(f"Choice [Enter = {default}]: ").strip()
             if not answer:
                 return default
-            if numbered and answer.isdigit() and 1 <= int(answer) <= min(show, len(options)):
+            # isdecimal, not isdigit, which accepts ² where int() does not.
+            if numbered and answer.isdecimal() and 1 <= int(answer) <= min(show, len(options)):
                 return values[int(answer) - 1]
             if answer in values:
                 return answer
