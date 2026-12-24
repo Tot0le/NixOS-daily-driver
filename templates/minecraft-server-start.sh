@@ -15,7 +15,7 @@
 #
 #  Switch windows          : Ctrl+B then the window number (or n / p)
 #  Detach without stopping : Ctrl+B then D
-#  Reattach                : ./start.sh  (or tmux attach -t mc)
+#  Reattach                : ./start.sh
 # ============================================================
 
 set -u
