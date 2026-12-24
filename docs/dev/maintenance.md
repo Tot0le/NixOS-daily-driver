@@ -82,6 +82,12 @@ git -C /etc/nixos worktree add ~/dev/<name> <branch>
 
 Rewriting the history of the branch the accounts follow (a squash, a rebase), or checking out another branch in `/etc/nixos` and deleting the old one, can leave an account's lock naming a commit the repository no longer has; what Nix does then is not verified ([status](status.md#not-verified)). Once the new history is checked out in `/etc/nixos`, each account runs `nix flake update etc-nixos` when it chooses, which locks a commit of the new history.
 
+## Clean up at the end of a piece of work
+
+A test Minecraft server takes 130 to 220 MB, and tests are often run several times: left in place, they fill the disk. At the end of each piece of work, before the report, delete the test servers and every other test folder it created, wherever they are (scratch area, tmux socket folders in `$XDG_RUNTIME_DIR`), then the working tree and the branch once merged.
+
+First check that nothing runs in them any more (`pgrep -x java`, then `readlink /proc/<pid>/cwd` for each process found; the same for `tmux`, `nix-shell` and a bot's `python3`). Delete only folders this work created, named one by one: a pattern could match those of another piece of work, or a real server.
+
 ## Move to a newer nixpkgs
 
 Update the system first, then bring each user to the same revision; otherwise a user flake locks a newer nixpkgs than the system, which can fail to build something the system builds (see [troubleshooting](../user/troubleshooting.md#flakes-and-git)).
