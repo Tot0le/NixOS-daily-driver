@@ -1048,6 +1048,12 @@ class Questions(ToolTest):
         self.assertIn("  Not in the list.\n", result.out)
         self.assertEqual(self.kit()["loaderVersion"], "99")
 
+    def test_a_digit_that_is_not_a_number_is_asked_again(self) -> None:
+        result = self.start("--loader", "vanilla", answers="²\n2\n\n\n")
+        self.assertEqual((result.status, result.err), (0, ""))
+        self.assertIn("  Not in the list.\n", result.out)
+        self.assertEqual(self.kit()["minecraft"], "26.3")
+
     def test_the_end_of_the_input(self) -> None:
         result = self.start(answers="1\n")
         self.assertEqual(result.status, 1)
