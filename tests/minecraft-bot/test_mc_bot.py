@@ -513,8 +513,8 @@ class AutomaticAddress(Unit):
 
     def refresh(self, module):
         with mock.patch.object(module, "update_status", mock.AsyncMock()) as update:
-            answered = asyncio.run(module.refresh_playit_address())
-        return answered, update.await_count
+            lookup = asyncio.run(module.refresh_playit_address())
+        return bool(lookup.answered), update.await_count
 
     def test_life_of_an_address(self):
         module = self.load()
@@ -560,6 +560,10 @@ class AutomaticAddress(Unit):
         self.agent(tunnel("voice.example.com:9000", 24454))
         self.assertEqual(self.refresh(module), (True, 0))
         self.assertEqual(self.shown(module), "one.example.com:9001")
+        self.assertIn("last one Playit gave", self.ask(module, "!address"))
+
+    def test_unknown_home_folder(self):
+        self.assertIn("does not answer", self.ask(self.load(playit_socket="~nobody-here/x.sock"), "!address"))
 
     def test_unusable_state_file(self):
         (self.server / ".bot_state.json").write_text('{"playit": ["x"]}')
@@ -576,7 +580,7 @@ class AutomaticAddress(Unit):
                 before = time.monotonic()
                 await asyncio.sleep(0.01)
                 longest = max(longest, time.monotonic() - before)
-            self.assertFalse(await search)
+            self.assertFalse((await search).answered)
             return time.monotonic() - started, longest
 
         total, longest = asyncio.run(scenario())
@@ -654,6 +658,101 @@ class Doubts(Unit):
             self.task = asyncio.create_task(end())
 
         self.assertEqual(self.power_off_with(module, backup_begins), [(False, 0)])
+
+    def test_poweroff_survives_discord_and_a_full_disk(self):
+        module = self.load(enable_poweroff=True)
+        self.channel.send = mock.AsyncMock(side_effect=ConnectionError("Discord is away"))
+        done = SimpleNamespace(returncode=0, stderr="")
+        with (
+            mock.patch.object(module, "save_state", side_effect=OSError("disk full")),
+            mock.patch.object(module.subprocess, "run", return_value=done) as run,
+        ):
+            asyncio.run(module.on_message(self.message("!shutdown")))
+        run.assert_called_once()
+
+    def test_two_shutdowns_call_systemctl_once(self):
+        module = self.load(enable_poweroff=True)
+        done = SimpleNamespace(returncode=0, stderr="")
+
+        async def scenario():
+            await asyncio.gather(*(module.on_message(self.message("!shutdown")) for _ in range(2)))
+            # The machine is going down: still no backup.
+            self.assertIn("about to power off", await self.say(module, "!backup"))
+
+        with mock.patch.object(module.subprocess, "run", return_value=done) as run:
+            asyncio.run(scenario())
+        run.assert_called_once()
+
+    def test_systemctl_missing(self):
+        module = self.load(enable_poweroff=True)
+        with mock.patch.object(module.subprocess, "run", side_effect=FileNotFoundError("systemctl")):
+            self.assertIn("refused to power off", self.ask(module, "!shutdown"))
+        self.assertFalse(module.poweroff_pending)
+
+    def test_shutdown_after_a_restart_that_fails(self):
+        module = self.load(enable_poweroff=True)
+        self.marker.touch()
+        requests = []
+
+        def exchange(command, _timeout):
+            requests.append(command)
+            if len(requests) == 1:
+                time.sleep(0.5)
+                return False, None
+            self.marker.unlink()
+            return True, ""
+
+        async def scenario():
+            restart = asyncio.create_task(module.on_message(self.message("!restart")))
+            await asyncio.sleep(0.1)
+            await module.on_message(self.message("!shutdown"))
+            await restart
+
+        done = SimpleNamespace(returncode=0, stderr="")
+        with (
+            mock.patch.object(module, "_rcon_exchange", exchange),
+            mock.patch.object(module.subprocess, "run", return_value=done) as run,
+        ):
+            asyncio.run(asyncio.wait_for(scenario(), 20))
+        self.assertGreaterEqual(requests.count("stop"), 2)
+        run.assert_called_once()
+
+    def test_stop_just_after_java_ended_for_a_restart(self):
+        module = self.load()
+        (self.server / ".auto_restart").touch()
+        self.assertIn("Stopping", self.ask(module, "!stop"))
+        self.assertTrue((self.server / ".sleep_stop").exists())
+        self.assertFalse((self.server / ".auto_restart").exists())
+
+    def test_players_who_join_during_a_backup(self):
+        module = self.load()
+        self.marker.touch()
+        module.backups_running = 1
+        naps = 0
+
+        async def nap(_seconds):
+            nonlocal naps
+            naps += 1
+            if naps == 5:
+                module.backups_running = 0
+                module.get_player_info = mock.AsyncMock(return_value=(2, ["A", "B"]))
+            if naps > 10:
+                raise asyncio.CancelledError
+
+        with (
+            mock.patch.object(module, "get_player_info", mock.AsyncMock(return_value=(0, []))),
+            mock.patch.object(module.asyncio, "sleep", nap),
+            mock.patch.object(module, "stop_and_wait") as stop,
+            contextlib.suppress(asyncio.CancelledError),
+        ):
+            asyncio.run(module.run_sleep_mode(self.channel, 0))
+        stop.assert_not_called()
+
+    def test_reload_would_forget_the_sleep_mode(self):
+        module = self.load()
+        module.sleep_task = SimpleNamespace(done=lambda: False)
+        self.assertIn("!cancelsleep", self.ask(module, "!reload"))
+        self.assertFalse(module.reload_requested)
 
     def test_stop_whose_answer_is_lost(self):
         module = self.load()

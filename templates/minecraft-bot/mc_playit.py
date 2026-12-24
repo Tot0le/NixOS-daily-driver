@@ -53,7 +53,7 @@ def candidate_sockets(configured: str = "") -> list[Path]:
     ($XDG_RUNTIME_DIR/playit-<session>.sock, /tmp without that variable) and
     /tmp/playit.sock, used by older launch scripts."""
     if configured:
-        return [Path(configured).expanduser()]
+        return [Path(os.path.expanduser(configured))]
     runtime = Path(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.geteuid()}")
     shared = Path("/tmp")
     return [*sorted(runtime.glob("playit-*.sock")), *sorted(shared.glob("playit-*.sock")), shared / "playit.sock"]

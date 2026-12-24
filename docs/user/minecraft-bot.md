@@ -86,7 +86,7 @@ You type them in the commands channel. The bot ignores everyone else.
 | `!maintenance on` / `off` | Shows a maintenance message, then puts your own back |
 | `!sleepinfo on` / `off` | Shows or hides the sleep mode in the status message |
 | `!fixschem [player]` | Repairs damaged schematics (Create mod) |
-| `!reload` | Restarts the bot, with its new settings or its new code |
+| `!reload` | Restarts the bot, with its new settings or its new code (not while a sleep mode is active: `!cancelsleep` first) |
 | `!help` | The whole list |
 
 ## Show the address to your players
@@ -166,7 +166,7 @@ If you do turn it on:
 
 ## Power off the machine
 
-With `enable_poweroff` on `true`, `!shutdown` stops the server, waits until the world is saved, then powers off **the whole machine**, including what other people are doing on it. `!sleep 20 --shutdown` does the same once the server has been empty for 20 minutes. If the server has not stopped after 5 minutes, the machine stays on, so that the world is not damaged. If the machine refuses, for example because someone else is logged in, it stays on too. The bot tells you in both cases.
+With `enable_poweroff` on `true`, `!shutdown` stops the server, waits until the world is saved, then powers off **the whole machine**, including what other people are doing on it and any other Minecraft server it runs. `!sleep 20 --shutdown` does the same once the server has been empty for 20 minutes. If the server has not stopped after 5 minutes, the machine stays on, so that the world is not damaged. If the machine refuses, for example because someone else is logged in, it stays on too. The bot tells you in both cases.
 
 ## Update the bot
 

@@ -180,7 +180,8 @@
     "reload": {
       "compile_error": "❌ Erreur de syntaxe dans mc_bot.py — reload annulé :\n```\n{error}\n```",
       "reloading": "🔄 Rechargement du bot avec le code mis à jour...",
-      "busy": "⏳ Travail en cours (sauvegarde ou arrêt) : réessaie quand il sera fini."
+      "busy": "⏳ Travail en cours (sauvegarde ou arrêt) : réessaie quand il sera fini.",
+      "sleep_active": "⏳ Un mode veille est actif, et un rechargement l'oublierait. Tape d'abord `!cancelsleep`."
     },
     "address": {
       "manual": "🎮 Adresse montrée aux joueurs : `{address}`\nElle a été imposée à la main. `!address auto` la demande à Playit, `!address off` n'affiche rien.",
