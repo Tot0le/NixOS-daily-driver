@@ -561,17 +561,20 @@ class Prompter:
         values = [value for value, _ in options]
         if not self._need_input(title):
             return default
-        print(f"\n{title}")
-        for index, (value, label) in enumerate(options[:show], start=1):
+        # Paper's builds are plain numbers: such a list has no positions, so
+        # that 7 always means build 7, even one that is not offered here.
+        numbered = not any(value.isdigit() for value in values)
+        print(f"\n{title}" if numbered else f"\n{title.removesuffix(':')} (type the number itself):")
+        for position, (value, label) in enumerate(options[:show], start=1):
             marker = "  (default)" if value == default else ""
-            print(f"  {index:2}) {label}{marker}")
+            print(f"  {position:2}) {label}{marker}" if numbered else f"   - {label}{marker}")
         if len(options) > show:
             print(f"  ... {len(options) - show} more: type the exact version")
         while True:
             answer = input(f"Choice [Enter = {default}]: ").strip()
             if not answer:
                 return default
-            if answer.isdigit() and 1 <= int(answer) <= min(show, len(options)):
+            if numbered and answer.isdigit() and 1 <= int(answer) <= min(show, len(options)):
                 return values[int(answer) - 1]
             if answer in values:
                 return answer

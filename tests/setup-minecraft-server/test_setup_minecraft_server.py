@@ -974,7 +974,7 @@ class Questions(ToolTest):
 
     def test_unstable_builds_are_marked(self) -> None:
         result = self.start("--unstable", "--loader", "paper", "--mc", "26.3", answers="278\n\n\n")
-        self.assertIn("   1) 278  [unstable]\n   2) 277  (default)\n   3) 99\n", result.out)
+        self.assertIn("   - 278  [unstable]\n   - 277  (default)\n   - 99\n", result.out)
         self.assertEqual(self.kit()["loaderVersion"], "278")
 
     def test_a_long_list_is_cut_but_accepts_any_version(self) -> None:
@@ -985,6 +985,22 @@ class Questions(ToolTest):
         self.assertIn("  15) 21.1.6\n  ... 5 more: type the exact version\n", result.out)
         self.assertIn("  Not in the list.\n", result.out)
         self.assertEqual(self.kit()["loaderVersion"], "21.1.3")
+
+    def test_paper_builds_are_chosen_by_their_own_number(self) -> None:
+        with mock.patch.dict(PAPER_BUILDS, {"26.3": [(number, "STABLE") for number in range(1, 21)]}):
+            self.pages = network()
+        result = self.start("--loader", "paper", "--mc", "26.3", answers="21\n7\n\n\n")
+        self.assertEqual(self.kit()["loaderVersion"], "7")
+        self.assertIn("paper version (type the number itself):\n   - 20  (default)\n   - 19\n", result.out)
+        self.assertIn("  Not in the list.\n", result.out)
+
+    def test_a_paper_build_that_is_not_offered_is_not_a_position(self) -> None:
+        # As for the real 26.3: its first builds are unstable, so not listed.
+        with mock.patch.dict(PAPER_BUILDS, {"26.3": [(1, "ALPHA"), (2, "ALPHA"), (99, "STABLE"), (277, "STABLE")]}):
+            self.pages = network()
+        result = self.start("--loader", "paper", "--mc", "26.3", answers="2\n99\n\n\n")
+        self.assertIn("  Not in the list.\n", result.out)
+        self.assertEqual(self.kit()["loaderVersion"], "99")
 
     def test_the_end_of_the_input(self) -> None:
         result = self.start(answers="1\n")
