@@ -235,6 +235,12 @@ On the maintainer's desktop, 24 December 2026, four bugs of [`setup_minecraft_se
 - Each has [tests](reference/tests/setup-minecraft-server.md) that fail on the script before its fix; the 84 tests and `mypy --strict` pass. Over 6000 random scenarios with the fake network, the only differences with the script before the reorganisation were in Paper's menu and in the message of `--bot`.
 - With the real list of NeoForge, the alphas of 26.1 went from `alpha.15` down to `alpha.1`, and no other version changed place. No real server was installed again: the fixes touch neither the downloads nor the installers.
 
+On the maintainer's desktop, 25 December 2026, the bugs of [`setup_minecraft_server.py`](reference/scripts/setup_minecraft_server.py.md) that were left on 24 December fixed (`²` at a menu, broken links, the interrupted final move, a second signal during an installer, `--loader-version` with Vanilla, the message of a `--repair` that stops half-way):
+
+- Each has [tests](reference/tests/setup-minecraft-server.md) that fail on the script before its fix; the 101 tests and `mypy --strict` pass.
+- The real Forge installer, in the real `nix-shell`, stopped 3 s after its Java had started, once with `SIGINT` twice, once with `SIGTERM` then `SIGHUP`: the command ended in less than a second with status 130, no process was left, and the folder was empty. No server was started.
+- The commands listed at the top of the pages on the [server](../user/minecraft-server.md) and the [bot](../user/minecraft-bot.md) were compared with the code: the 25 Discord commands are those of `COMMAND_REGISTRY`, and those marked as asking the password are those that call `ask_password`.
+
 ## Not verified
 
 - The `chown` of `/etc/nixos` that `install.sh` runs before its build (10 December 2026): that root's `nixos-rebuild boot` still works on a repository it no longer owns is expected from the maintainer's own machine, whose repository belongs to the maintainer's account, and was not run in an installation.
