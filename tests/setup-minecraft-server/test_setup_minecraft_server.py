@@ -193,6 +193,18 @@ case "$FAKE_INSTALLER" in
     fail) exit 3 ;;
     clash) echo mine > "$FAKE_TARGET/run.sh"; echo 'installer run.sh' > run.sh ;;
     kit-clash) echo mine > "$FAKE_TARGET/start.sh"; echo 'installer run.sh' > run.sh ;;
+    slow)
+        # Told to stop, it sends a second signal and still needs a moment.
+        trap 'kill -"$FAKE_SIGNAL" "$FAKE_PARENT"; sleep 0.5
+              [[ -f shell.nix ]] && echo "folder kept" >> "$FAKE_LOG" || echo "folder deleted" >> "$FAKE_LOG"
+              exit 1' TERM
+        kill -"$FAKE_SIGNAL" "$FAKE_PARENT"
+        for _ in {1..200}; do sleep 0.1; done ;;
+    stubborn)
+        trap '' TERM
+        echo "installer $$" >> "$FAKE_LOG"
+        kill -"$FAKE_SIGNAL" "$FAKE_PARENT"
+        for _ in {1..200}; do sleep 0.1; done ;;
     hang)
         trap 'echo stopped >> "$FAKE_LOG"; exit 1' TERM
         kill -"$FAKE_SIGNAL" "$FAKE_PARENT"
@@ -261,7 +273,7 @@ class ToolTest(unittest.TestCase):
     @contextlib.contextmanager
     def replaced(self, stdin: io.StringIO) -> Iterator[tuple[io.TextIOWrapper, io.StringIO]]:
         out, err = io.TextIOWrapper(io.BytesIO(), "utf-8"), io.StringIO()
-        handlers = {number: signal.getsignal(number) for number in (signal.SIGTERM, signal.SIGHUP)}
+        handlers = {number: signal.getsignal(number) for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)}
         try:
             with (
                 mock.patch.dict(os.environ, self.environment),
@@ -755,6 +767,36 @@ class Failures(ToolTest):
                 self.log.write_text("")
                 self.environment["FAKE_SIGNAL"] = name
                 self.interrupted_install()
+
+    def test_a_second_signal_does_not_cut_the_wait_for_the_installer(self) -> None:
+        self.environment["FAKE_INSTALLER"] = "slow"
+        for name in ("INT", "TERM", "HUP"):
+            with self.subTest(name):
+                self.log.write_text("")
+                self.environment["FAKE_SIGNAL"] = name
+                result = self.start("--yes", "--loader", "forge")
+                self.assertEqual((result.status, result.err), (130, "\nInterrupted; nothing was moved into the folder.\n"))
+                self.assertEqual(list(self.folder.iterdir()), [])
+                time.sleep(1)  # an installer that was not waited for writes later
+                self.assertTrue(self.programs().endswith("\nfolder kept\n"), self.programs())
+
+    def test_an_installer_that_does_not_stop_is_killed(self) -> None:
+        self.environment["FAKE_INSTALLER"] = "stubborn"
+        with mock.patch.object(tool, "INSTALLER_STOP_SECONDS", 0.3):
+            result = self.start("--yes", "--loader", "forge")
+        self.assertEqual(result.status, 130)
+        self.assertEqual(list(self.folder.iterdir()), [])
+        installer = self.programs().rsplit("installer ", 1)[1].strip()
+        self.assertFalse(Path(f"/proc/{installer}").exists())
+
+    def test_an_ignored_ctrl_c_stays_ignored(self) -> None:
+        # As in a shell script that runs the command with "&".
+        before = signal.signal(signal.SIGINT, signal.SIG_IGN)
+        try:
+            with mock.patch.object(tool, "run", lambda args: int(signal.getsignal(signal.SIGINT) != signal.SIG_IGN)):
+                self.assertEqual(self.start("--yes").status, 0)
+        finally:
+            signal.signal(signal.SIGINT, before)
 
     def interrupted_install(self) -> None:
         self.environment["FAKE_INSTALLER"] = "hang"
