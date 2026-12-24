@@ -26,6 +26,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -68,6 +69,9 @@ BOT_FILES = {
 # Hidden folders this tool installs into; one left behind by a killed run is
 # not a server and is ignored.
 STAGING_PREFIX = ".setup-minecraft-"
+
+# How long an interrupted installer may take to stop before it is killed.
+INSTALLER_STOP_SECONDS = 20.0
 
 RCON_PORT = 25575
 SERVER_PORT = 25565
@@ -236,6 +240,20 @@ def check_nixpkgs() -> None:
         )
 
 
+def stop_group(child: subprocess.Popen[bytes]) -> None:
+    """Stop child and every process of its group, and wait until none is left."""
+    for number in (signal.SIGTERM, signal.SIGKILL):
+        deadline = time.monotonic() + INSTALLER_STOP_SECONDS
+        try:
+            os.killpg(child.pid, number)
+            while time.monotonic() < deadline:
+                child.poll()  # an ended child stays in its group until it is waited for
+                os.killpg(child.pid, 0)  # sends nothing, only looks for the group
+                time.sleep(0.05)
+        except ProcessLookupError:
+            return  # nobody is left
+
+
 def in_kit_shell(folder: Path, command: list[str]) -> None:
     """Run a command inside folder's shell.nix, so it gets the kit's JDK."""
     print(f"  running in shell.nix: {shlex.join(command)}")
@@ -249,11 +267,8 @@ def in_kit_shell(folder: Path, command: list[str]) -> None:
     try:
         returncode = child.wait()
     except BaseException:
-        try:
-            os.killpg(child.pid, signal.SIGTERM)
-        except ProcessLookupError:
-            pass  # the group had already ended
-        child.wait()
+        # The caller deletes the folder the installer writes into.
+        stop_group(child)
         raise
     if returncode != 0:
         raise SetupError(f"{shlex.join(command)} failed (exit code {returncode})")
@@ -1093,7 +1108,15 @@ def run(args: Options) -> int:
     return 0
 
 
+# Ctrl+C, a plain kill, and the terminal closing.
+STOP_SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
+
+
 def interrupt(_signum: int, _frame: FrameType | None) -> NoReturn:
+    # One signal is enough to stop: a second one would cut short the cleanup
+    # that the first one starts.
+    for number in STOP_SIGNALS:
+        signal.signal(number, signal.SIG_IGN)
     raise KeyboardInterrupt
 
 
@@ -1129,11 +1152,13 @@ def main() -> int:
     # Installers run as child processes and write straight to the terminal or
     # log; line buffering keeps this tool's messages in order with theirs.
     cast(io.TextIOWrapper, sys.stdout).reconfigure(line_buffering=True)
-    # Lets the cleanup of hidden_folder() happen on a plain kill, or when the terminal
-    # closes, as on Ctrl+C; installers run in their own session and would
-    # otherwise keep going.
+    # Lets the cleanup happen in the three cases; installers run in their own
+    # session and would otherwise keep going.
     signal.signal(signal.SIGTERM, interrupt)
     signal.signal(signal.SIGHUP, interrupt)
+    # Ignored from the start when a script runs this command in the background.
+    if signal.getsignal(signal.SIGINT) != signal.SIG_IGN:
+        signal.signal(signal.SIGINT, interrupt)
     try:
         return run(args)
     except SetupError as error:
