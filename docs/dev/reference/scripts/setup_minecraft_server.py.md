@@ -43,6 +43,7 @@ The feature `users/features/setup-minecraft-server.nix`, listed by the `all-Feat
 - A new JDK in nixpkgs goes into `NIX_JDKS`; [`minecraft-server-kit.nix`](../templates/minecraft-server-kit.nix.md) needs no change.
 - A new loader is one class with `minecraft_versions`, `default_minecraft`, `builds`, `extra_java_minimum`, plus a branch in `install_server`.
 - Check a source's URL and format before relying on it: Paper's former `api.papermc.io/v2` answers 410 since its move to Fill (checked 17 December 2026).
+- Test servers follow the rules of [`minecraft-server-start.sh`](../templates/minecraft-server-start.sh.md#how-to-change-it-safely): scratch folders, session `mctest`, and the first free pair of ports from 25566/25576.
 - The installers' options were read from their help (`fabric-installer help`) and from use, on 17 December 2026.
 
 ## Known traps

@@ -70,7 +70,7 @@ A session belongs to one server folder: if `mc` is already used by the server of
 
 ## Stop the server
 
-Type `stop` in the server console (rather than pressing Ctrl+C, which stops the server without showing what it saves). The server saves the world and stops; `start.sh` then asks whether to restart it, and restarts by itself after 10 seconds unless you answer `n`. If the server stopped less than 30 seconds after starting, something is wrong (a port already in use, a wrong setting...): `start.sh` then waits for your answer, without restarting by itself, and stops unless you answer `y`. Answering `n` closes the whole session, including the programs of `start.d/` and Playit.
+Type `stop` in the server console (rather than pressing Ctrl+C, which stops the server without showing what it saves). The server saves the world and stops; `start.sh` then asks whether to restart it, and restarts by itself after 10 seconds unless you answer `n` or press Ctrl+C. If the server stopped less than 30 seconds after starting, something is wrong (a port already in use, a wrong setting...): `start.sh` then waits for your answer, without restarting by itself, and stops unless you answer `y`. Answering `n` closes the whole session, including the programs of `start.d/` and Playit.
 
 Without opening the console, the same `stop` can be sent over RCON, the remote-console protocol the server listens to on port 25575:
 
