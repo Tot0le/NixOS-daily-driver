@@ -171,12 +171,15 @@ echo "$FAKE_NIXPKGS"
 FAKE_NIX_SHELL = '''#!/usr/bin/env bash
 [[ -f "$1" && "$2" == --run ]] || exit 9
 grep '"java"' "$(dirname "$1")/minecraft-kit.json" >> "$FAKE_LOG"
-exec bash -c "$3"
+# No exec: with the real one too, the installer is a grandchild of the script.
+bash -c "$3"
+exit $?
 '''
 
 # Stands for the installers of Fabric, Forge and NeoForge.
 FAKE_JAVA = '''#!/usr/bin/env bash
 echo "$*" >> "$FAKE_LOG"
+[[ "$1" == -jar && -s "$2" ]] || exit 8
 case "$FAKE_INSTALLER" in
     run.sh)
         echo 'installer run.sh' > run.sh
@@ -190,8 +193,8 @@ case "$FAKE_INSTALLER" in
     clash) echo mine > "$FAKE_TARGET/run.sh"; echo 'installer run.sh' > run.sh ;;
     kit-clash) echo mine > "$FAKE_TARGET/start.sh"; echo 'installer run.sh' > run.sh ;;
     hang)
-        kill -TERM "$FAKE_PARENT"
         trap 'echo stopped >> "$FAKE_LOG"; exit 1' TERM
+        kill -"$FAKE_SIGNAL" "$FAKE_PARENT"
         for _ in {1..200}; do sleep 0.1; done
         echo 'not stopped' >> "$FAKE_LOG" ;;
 esac
@@ -238,6 +241,7 @@ class ToolTest(unittest.TestCase):
             "FAKE_INSTALLER": "run.sh",
             "FAKE_TARGET": str(self.folder),
             "FAKE_PARENT": str(os.getpid()),
+            "FAKE_SIGNAL": "TERM",
             "MC_KIT_SHELL": str(TEMPLATES / "minecraft-server-kit.nix"),
             "MC_KIT_START": str(TEMPLATES / "minecraft-server-start.sh"),
             "MC_KIT_BOT": str(TEMPLATES / "minecraft-bot"),
@@ -292,11 +296,13 @@ class ToolTest(unittest.TestCase):
 
     def refuse(self, message: str, *options: str, answers: str | None = None) -> Result:
         """A run that must stop with this message and leave nothing new."""
-        before = self.tree()
+        before, names = self.tree(), sorted(self.folder.rglob("*"))
         result = self.start(*options, answers=answers)
         self.assertEqual(result.status, 1)
         self.assertIn(message, result.err)
         self.assertEqual(self.tree(), before)
+        # Folders and broken links too, which tree() does not hold.
+        self.assertEqual(sorted(self.folder.rglob("*")), names)
         return result
 
     def tree(self) -> dict[str, tuple[int, bytes]]:
@@ -550,6 +556,20 @@ class Forge(ToolTest):
         result = self.install("--loader", "forge", "--mc", "26.3", "--loader-version", "66.1.0")
         self.assertIn("warning: forge 66.1.0 is not marked stable", result.out)
 
+    def test_the_latest_build_needs_unstable(self) -> None:
+        self.refuse("forge has no stable build for Minecraft 26.4", "--yes", "--loader", "forge", "--mc", "26.4")
+        result = self.install("--loader", "forge", "--mc", "26.4", "--unstable")
+        self.assertEqual(self.kit()["loaderVersion"], "67.0.1")
+        self.assertIn("warning: forge 67.0.1 is not marked stable", result.out)
+
+    def test_an_error_other_than_404_stops_the_search(self) -> None:
+        def fail(url: str) -> None:
+            if url.endswith(".sha256"):
+                raise urllib.error.HTTPError(url, 500, "Error", Message(), None)
+
+        self.on_request = fail
+        self.refuse("-installer.jar.sha256: HTTP 500", "--yes", "--loader", "forge", "--mc", "1.7.10")
+
     def test_an_unknown_build_is_refused(self) -> None:
         self.refuse(
             "Forge publishes no installer for 26.3-1.2.3",
@@ -574,6 +594,33 @@ class NeoForge(ToolTest):
         self.refuse("neoforge has no stable build for Minecraft 26.4", "--yes", *options)
         self.install(*options, "--unstable")
         self.assertEqual(self.kit()["loaderVersion"], "26.4.0.5-beta")
+
+
+class Requests(ToolTest):
+    def test_each_page_is_asked_for_once_and_in_order(self) -> None:
+        paper, neoforge = f"{PAPER}/versions", f"{NEOFORGE_MAVEN}/26.3.0.10/neoforge-26.3.0.10-installer.jar"
+        fabric = f"{FABRIC_MAVEN}/1.1.0/fabric-installer-1.1.0.jar"
+        forge = f"{FORGE_MAVEN}/26.3-66.1.12/forge-26.3-66.1.12-installer.jar"
+        details, jar = "https://piston-meta.mojang.com/{}.json", "https://piston-data.mojang.com/{}/server.jar"
+        for loader, requests in {
+            "vanilla": [MOJANG, details.format("26.4"), jar.format("26.4")],
+            "paper": [PAPER, MOJANG, f"{paper}/26.4/builds", f"{paper}/26.3/builds", details.format("26.3"),
+                      f"{paper}/26.3", "https://fill-data.papermc.io/paper-26.3-277.jar"],
+            "fabric": [f"{FABRIC}/game", f"{FABRIC}/loader", MOJANG, details.format("26.4"), jar.format("26.4"),
+                       f"{FABRIC}/installer", fabric + ".sha256", fabric],
+            "forge": [FORGE_PROMOTIONS, MOJANG, details.format("26.3"), forge + ".sha256", forge],
+            "neoforge": [f"{NEOFORGE_MAVEN}/maven-metadata.xml", MOJANG, details.format("26.3"),
+                         neoforge + ".sha256", neoforge],
+        }.items():
+            with self.subTest(loader):
+                self.requests.clear()
+                self.folder = self.temp / loader
+                result = self.install("--loader", loader)
+                self.assertEqual(self.requests, requests)
+                kit = self.kit()
+                build = kit["loaderVersion"]
+                self.assertIn(f"Installing {loader} {kit['minecraft']}" + (f" ({build})" if build else "") + " ...\n", result.out)
+                self.assertIn(f"Done: {loader} {kit['minecraft']}" + (f" {build}" if build else "") + ", Java 25", result.out)
 
 
 # ---------------------------------------------------------------- failures
@@ -652,6 +699,19 @@ class Failures(ToolTest):
                 self.refuse(message, *options)
                 self.assertFalse(self.folder.exists())
 
+    def test_a_loader_with_nothing_to_offer(self) -> None:
+        self.pages[f"{FABRIC}/loader"] = b"[]"
+        self.refuse("fabric has no build for Minecraft 26.4", "--yes", "--loader", "fabric")
+        self.pages[f"{FABRIC}/game"] = b"[]"
+        self.refuse("fabric lists no Minecraft version", "--yes", "--loader", "fabric")
+
+    def test_a_file_system_error(self) -> None:
+        (self.temp / "file").touch()
+        self.folder = self.temp / "file" / "server"
+        result = self.start("--yes", "--loader", "vanilla")
+        self.assertEqual(result.status, 1)
+        self.assertRegex(result.err, r"\Asetup-minecraft-server: \[Errno \d+\] .*; nothing was moved into the folder\n\Z")
+
     def test_an_unknown_loader_is_a_usage_error(self) -> None:
         self.assertEqual(self.start("--loader", "spigot").status, 2)
 
@@ -659,7 +719,14 @@ class Failures(ToolTest):
         self.environment["MC_KIT_START"] = str(self.temp / "none")
         self.refuse(f"template not found: {self.temp / 'none'}", "--yes")
 
-    def test_sigterm_stops_the_installer_and_cleans_up(self) -> None:
+    def test_a_signal_stops_the_installer_and_cleans_up(self) -> None:
+        for name in ("TERM", "HUP"):
+            with self.subTest(name):
+                self.log.write_text("")
+                self.environment["FAKE_SIGNAL"] = name
+                self.interrupted_install()
+
+    def interrupted_install(self) -> None:
         self.environment["FAKE_INSTALLER"] = "hang"
         started = time.monotonic()
         result = self.start("--yes", "--loader", "forge")

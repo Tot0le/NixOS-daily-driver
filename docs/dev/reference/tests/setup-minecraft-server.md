@@ -19,7 +19,7 @@ One file, `test_setup_minecraft_server.py`. Almost every test runs `main()` as t
 - Small shell scripts placed first on `PATH` replace `nix-instantiate`, `nix-shell` and `java`. The last one stands for the installers of Fabric, Forge and NeoForge; `FAKE_INSTALLER` chooses what it writes, or makes it fail or hang.
 - `Terminal` holds the answers typed at the questions.
 
-It covers the order of versions, NeoForge's numbering, the choice of the JDK, each loader, wrong checksums and other failures, folders that already hold something, `--repair`, `--bot`, the menu, and `SIGTERM` during an installer.
+It covers the order of versions, NeoForge's numbering, the choice of the JDK, each loader, wrong checksums and other failures, folders that already hold something, `--repair`, `--bot`, the menu, the pages asked for and their order, and `SIGTERM` or `SIGHUP` during an installer.
 
 ## How to change it safely
 
