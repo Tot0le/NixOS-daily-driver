@@ -64,6 +64,7 @@ The server runs inside `tmux`, a program that keeps it running even when you clo
 
 - **Ctrl+B then D** leaves the console without stopping the server (*detach*).
 - **`./start.sh`** again brings you back to it. If the server is already running, it is not started a second time.
+- If you started the server under another name (`MC_SESSION=other ./start.sh`, explained below), give the same name to come back to it: `MC_SESSION=other ./start.sh`. Without it, `start.sh` looks for `mc`, does not find it, and tries to start the server a second time.
 - **Ctrl+B then a number**, or **Ctrl+B then N / P**, switches between windows: `minecraft` (the first one), `playit`, and one per program of `start.d/`.
 
 A session belongs to one server folder: if `mc` is already used by the server of another folder, `./start.sh` says so and starts nothing. To run two servers at once, the second one needs its own ports: in its `server.properties`, change `server-port` (for example to 25566) and `rcon.port` (for example to 25576, and the same number after `-P` in the `mcrcon` command below), then give its session another name, made of letters, digits, `_` and `-` only: `MC_SESSION=other ./start.sh`. Players on the local network can only reach the second server if its port is opened too, which only the administrator can do.
@@ -112,6 +113,15 @@ A bot can ask `start.sh` to restart the server right away by creating the file `
 ### `sleep_mode.sh` and other scripts you run yourself
 
 A script that you start by hand when you need it, like a `sleep_mode.sh` that stops an empty server, stays in the server folder itself, not in `start.d/`: `start.sh` never starts it. Such a script can ask `start.sh` not to restart the server by creating `.sleep_stop` before stopping it. If it types commands into the console with `tmux send-keys`, it should name the window, `-t mc:minecraft`, and not only the session, `-t mc`: otherwise the keys go to whichever window is open.
+
+`tmux` is not installed on the system: it only exists in the server's `shell.nix`. A script that calls it, or a command you type yourself, must therefore go through `nix-shell`, from the server folder:
+
+```bash
+nix-shell --run 'tmux send-keys -t mc:minecraft "say Hello" Enter'
+nix-shell --run ./sleep_mode.sh
+```
+
+Without `nix-shell`, the answer is `tmux: command not found`.
 
 ## Back up the world
 

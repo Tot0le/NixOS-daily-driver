@@ -43,6 +43,39 @@ home-manager switch --flake . -b bak
 
 To remove it later, delete its line and apply again.
 
+### One package in a newer version
+
+The 26.05 channel mostly brings fixes: a program that changes every week can be too old there. You can take that one package from `nixos-unstable`, the channel that receives new versions first, and leave everything else as it is. For example, for `claude-code`, in `~/.config/home-manager/flake.nix`:
+
+1. Next to the other `inputs`, add a second nixpkgs:
+
+   ```nix
+       nixpkgs-unstable.url = "github:nixos/nixpkgs/nixos-unstable";
+   ```
+
+2. Add its name to the line that starts with `outputs`:
+
+   ```nix
+     outputs = { nixpkgs, nixpkgs-unstable, home-manager, etc-nixos, serpantinum, ... }:
+   ```
+
+3. Below the `pkgs = import nixpkgs { ... };` block, add the same one for the new input:
+
+   ```nix
+         pkgsUnstable = import nixpkgs-unstable {
+           system = "x86_64-linux";
+           config.allowUnfree = true;
+         };
+   ```
+
+4. Below `Personal additions go below this line`, install the package from it:
+
+   ```nix
+             { home.packages = [ pkgsUnstable.claude-code ]; }
+   ```
+
+Then apply the change as above. The package comes with its own libraries, so it takes more disk space than the same one from 26.05, and nothing else on your account uses them. To update it later without touching the rest: [updating](updating.md#update-one-package-taken-from-unstable).
+
 ## An application that only exists as a flake
 
 Some applications are not in nixpkgs and are only published as a flake, a self-contained Nix project usually hosted on GitHub. Adding one takes three additions to `~/.config/home-manager/flake.nix`. Below, `monapp` and `github:author/monapp` stand for the application's name and address.
