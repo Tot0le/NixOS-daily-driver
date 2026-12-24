@@ -10,6 +10,41 @@ The bot does three things:
 
 **It must run on the same machine as the Minecraft server.** It reads the server's files and log, looks at the lock Minecraft puts on the world to know whether the server runs, and sends its commands over RCON on the machine itself (`127.0.0.1`). On another computer, none of that would work. Discord does not need to reach your machine: the bot connects to Discord, so there is no port to open.
 
+## Commands at a glance
+
+In a terminal, in the server folder:
+
+| Command | What it does |
+|---|---|
+| `setup-minecraft-server --bot` | Adds the bot to the server |
+| `./start.d/bot.sh` | Starts the bot by hand ([details](#start-the-bot)) |
+| `python3 bot/mc_backup.py list` | Lists the backups |
+| `python3 bot/mc_backup.py restore <backup> <folder>` | Rebuilds a server from a backup, in a new or empty folder ([details](#restore)) |
+| `python3 bot/mc_backup.py remove <backup>` | Shows what would be deleted, and deletes nothing |
+| `python3 bot/mc_backup.py remove <backup> --yes` | Deletes that backup, and its mods if no other backup needs them; the current mods folder is always kept |
+
+In the commands channel on Discord ([details](#commands)):
+
+| Command | Password | What it does |
+|---|---|---|
+| `!help` | no | Lists the commands |
+| `!status` | no | Tells whether the server runs and who is playing |
+| `!logs [n]` | no | Shows the last lines of the log (40 if you give no number) |
+| `!address` | no | Shows the address players type, or changes it |
+| `!maintenance on` / `off` | no | Shows or removes a maintenance message |
+| `!sleepinfo on` / `off` | no | Shows or hides the sleep mode in the status |
+| `!cancelsleep` | no | Cancels `!sleep` |
+| `!reload` | no | Restarts the bot |
+| `!stop` | **yes** | Stops the server |
+| `!restart` | **yes** | Restarts the server |
+| `!sleep [minutes]` | **yes** | Stops the server once it has been empty for that long |
+| `!backup` | **yes** | Backs up the server |
+| `!fixschem [player]` | **yes** | Repairs damaged schematics (Create mod) |
+| `!shutdown` | **yes** | Stops the server and powers off the machine, if `enable_poweroff` is on |
+| `!begin` | **yes** | Opens the remote shell, if `enable_shell` is on ([read this first](#the-remote-shell)) |
+| `!cmd`, `!ls`, `!cat`, `!get`, `!put`, `!mkdir`, `!mv`, `!cp`, `!rm` | no, but only after `!begin` | Run a command or handle files on your machine |
+| `!endcmd` | no | Closes the remote shell |
+
 ## 1. Add the bot to the server
 
 In the server folder, new or existing:

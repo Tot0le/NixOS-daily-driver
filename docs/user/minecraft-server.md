@@ -4,6 +4,22 @@
 
 You need the `setup-minecraft-server` feature in your own `~/.config/home-manager/flake.nix` (`grep minecraft ~/.config/home-manager/flake.nix` shows whether it is there; [add software](add-software.md#remove-or-add-a-feature-or-an-application) explains how to add it).
 
+## Commands at a glance
+
+Typed in a terminal, in the server folder:
+
+| Command | What it does |
+|---|---|
+| `setup-minecraft-server` | Creates a server in this folder, by asking a few questions ([details](#create-a-server)) |
+| `setup-minecraft-server --help` | Lists every option |
+| `setup-minecraft-server --bot` | Adds the Discord bot ([details](minecraft-bot.md)) |
+| `setup-minecraft-server --repair --java 21` | Adds the missing kit files to an existing server, without replacing any ([details](#if-the-folder-already-holds-a-server)) |
+| `./start.sh` | Starts the server, or brings you back to its console if it runs ([details](#start-the-server)) |
+| `PLAYIT=0 ./start.sh` | Starts the server without Playit |
+| `MC_SESSION=other ./start.sh` | The same as `./start.sh`, for a second server running at the same time, which needs its own ports ([details](#start-the-server)) |
+| **Ctrl+B then D**, in the console | Leaves the console without stopping the server |
+| `stop`, in the console | Saves the world and stops the server; answer `n` when asked whether to restart it, or it starts again after 10 seconds ([details](#stop-the-server)) |
+
 ## Create a server
 
 Make an empty folder, go into it, and run the command:
