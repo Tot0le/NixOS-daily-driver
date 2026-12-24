@@ -16,7 +16,7 @@ The Discord bot of one Minecraft server: a status message, a bridge between a ch
 
 **Texts.** `Translator` reads `locales/<language>.json`, then `en.json` for a missing key.
 
-**State.** `.bot_state.json`, in the server folder: the ID of the status message, the maintenance and sleep modes, and the MOTD to put back after `!maintenance off`, in the escaped form of `server.properties`.
+**State.** `.bot_state.json`, in the server folder: the ID of the status message, the maintenance and sleep modes, and the MOTD to put back after `!maintenance off`, in the escaped form of `server.properties`. `save_state` writes a temporary file, then renames it over the old one, so the file is never half-written. The bot never writes `bot_config.json`.
 
 **Who may do what.** `on_message` runs commands only for `owner_id` in `cmd_channel_id`. Any member can write in the chat channel, which is relayed with `tellraw`. The client is created with `AllowedMentions.none()`, so a player typing `@everyone` notifies nobody.
 
@@ -24,7 +24,9 @@ The Discord bot of one Minecraft server: a status message, a bridge between a ch
 
 **Shell.** `shell_command_slot` guards every shell command: it refuses them when `enable_shell` is false or no session is open, and counts the running ones. `expire_shell` closes the session after `shell_timeout_minutes`; the delay restarts at the end of each command and does not run during one. Each command has its own limit of 30 seconds.
 
-**Power-off.** `!shutdown` and `!sleep … --shutdown` need `enable_poweroff`. `stop_and_wait` sends `stop`, again if it did not get through, and waits up to 5 minutes for the world to be released; if it is not, nothing is powered off and the owner is told. `power_off` then waits for backups, sends the last messages and runs `systemctl --no-ask-password poweroff`; a refusal is reported in Discord.
+**Power-off.** `!shutdown` and `!sleep … --shutdown` need `enable_poweroff`. `stop_and_power_off` waits for backups, stops the server, sends the last messages, checks the server and the backups once more, then runs `systemctl --no-ask-password poweroff`; a refusal is reported in Discord. Meanwhile, `!restart`, `!backup` and `!begin` are refused. `stop_and_wait` sends `stop`, again if it did not get through, and waits up to 5 minutes for the world to be released; if it is not, nothing is powered off and the owner is told.
+
+**Stop or restart.** `request_stop` creates `.sleep_stop` or `.auto_restart` for the launch script, and removes the other one: the last request wins. It takes the file back only if the request could not be sent; a `stop` sent whose answer is lost is obeyed all the same.
 
 **Players.** `get_player_info` returns `None` when the server runs but does not answer. Unknown is never treated as empty: the sleep mode then behaves as if someone were playing.
 
@@ -50,5 +52,5 @@ The Discord bot of one Minecraft server: a status message, a bridge between a ch
 - While the server stops, no RCON query must be sent: the RCON thread would wait for the server thread and Java would not exit. `send_server_command` refuses to send anything while `get_server_state().stopping` is true.
 - discord.py reconnects by itself, but not when the first connection fails: `connect_to_discord` retries. Closing the client does not interrupt its waits, so `main` cancels that task.
 - `tmux` is not used, on purpose: programs of `start.d/` do not have it on `PATH`.
-- Tests that reach `power_off` must put a fake `systemctl` first on `PATH`.
+- Tests that reach `stop_and_power_off` must put a fake `systemctl` first on `PATH`.
 - `run_sleep_mode` is still one long function, and the program keeps its state in module variables; splitting it is left for later.

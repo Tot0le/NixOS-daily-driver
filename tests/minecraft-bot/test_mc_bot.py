@@ -386,7 +386,7 @@ class Commands(Unit):
     def test_stop_while_the_server_starts(self):
         module = self.load()
         self.marker.touch()
-        with mock.patch.object(module, "_rcon_command_sync", return_value=None):
+        with mock.patch.object(module, "_rcon_exchange", return_value=(False, None)):
             for command in ("!stop", "!restart"):
                 self.assertIn("does not answer yet", self.ask(module, command))
         self.assertFalse((self.server / ".sleep_stop").exists() or (self.server / ".auto_restart").exists())
@@ -422,13 +422,106 @@ class Doubts(Unit):
         self.marker.touch()
         original = module.stop_and_wait
         with (
-            mock.patch.object(module, "_rcon_command_sync", return_value=None),
+            mock.patch.object(module, "_rcon_exchange", return_value=(False, None)),
             mock.patch.object(module, "stop_and_wait", lambda: original(1.5)),
             mock.patch.object(module.subprocess, "run") as run,
         ):
-            self.assertIn("cancelled", self.ask(module, "!shutdown"))
+            self.assertIn("stays on", self.ask(module, "!shutdown"))
             run.assert_not_called()
         self.assertFalse(module.poweroff_pending)
+
+    def test_nothing_starts_while_the_machine_powers_off(self):
+        module = self.load(enable_poweroff=True, enable_shell=True)
+        self.marker.touch()
+        module.poweroff_pending = True
+        for command in ("!backup", "!begin", "!restart", "!shutdown"):
+            self.assertIn("about to power off", self.ask(module, command), command)
+        self.assertEqual((self.finished_backups(), self.rcon.log), ([], []))
+
+    def power_off_with(self, module, during_last_message):
+        """!shutdown, with something happening while Discord answers."""
+        module.set_status_no_data = during_last_message
+        states = []
+
+        def run(*_arguments, **_options):
+            states.append((module.is_server_running(), module.backups_running))
+            return SimpleNamespace(returncode=0, stderr="")
+
+        with mock.patch.object(module.subprocess, "run", run):
+            self.ask(module, "!shutdown")
+        return states
+
+    def test_server_back_just_before_the_poweroff(self):
+        module = self.load(enable_poweroff=True)
+        self.rcon.on_command = lambda command: command == "stop" and self.marker.unlink()
+
+        async def server_starts_again():
+            self.marker.touch()
+
+        self.assertEqual(self.power_off_with(module, server_starts_again), [(False, 0)])
+        self.assertEqual(self.rcon.log, ["stop"])
+
+    def test_backup_begun_just_before_the_poweroff(self):
+        module = self.load(enable_poweroff=True)
+
+        async def backup_begins():
+            module.backups_running += 1
+
+            async def end():
+                await asyncio.sleep(1.5)
+                module.backups_running -= 1
+
+            self.task = asyncio.create_task(end())
+
+        self.assertEqual(self.power_off_with(module, backup_begins), [(False, 0)])
+
+    def test_stop_whose_answer_is_lost(self):
+        module = self.load()
+        self.marker.touch()
+        self.rcon.delays["stop"] = 6  # the bot waits 5 seconds
+        self.assertIn("Stopping server", self.ask(module, "!stop"))
+        self.assertTrue((self.server / ".sleep_stop").exists())
+
+    def test_last_request_wins(self):
+        for first, second, kept, gone in (
+            ("!stop", "!restart", ".auto_restart", ".sleep_stop"),
+            ("!restart", "!stop", ".sleep_stop", ".auto_restart"),
+        ):
+            module = self.load()
+            self.marker.touch()
+            self.ask(module, first)
+            self.ask(module, second)
+            self.assertTrue((self.server / kept).exists())
+            self.assertFalse((self.server / gone).exists())
+            self.assertEqual(self.rcon.log, ["stop"])
+            self.rcon.log.clear()
+
+    def test_cancelled_while_the_request_leaves(self):
+        module = self.load()
+        for sent in (True, False):
+            self.marker.touch()
+
+            async def scenario(sent=sent):
+                async def slow(_command):
+                    await asyncio.sleep(0.3)
+                    return sent
+
+                with mock.patch.object(module, "send_server_command", slow):
+                    request = asyncio.create_task(module.request_stop(module.SLEEP_STOP))
+                    await asyncio.sleep(0.1)
+                    request.cancel()
+                    with self.assertRaises(asyncio.CancelledError):
+                        await request
+
+            asyncio.run(scenario())
+            self.assertEqual((self.server / ".sleep_stop").exists(), sent)
+
+    def test_program_that_leaves_the_group(self):
+        module = self.load()
+        started = time.monotonic()
+        with self.assertRaises(subprocess.TimeoutExpired):
+            module.run_shell_command("setsid sleep 6 & echo hi", 0.5)
+        self.assertLess(time.monotonic() - started, 3)
 
     def test_player_count(self):
         module = self.load()
@@ -459,7 +552,7 @@ class Doubts(Unit):
                 raise asyncio.CancelledError
 
         with (
-            mock.patch.object(module, "_rcon_command_sync", return_value=None),
+            mock.patch.object(module, "_rcon_exchange", return_value=(False, None)),
             mock.patch.object(module.asyncio, "sleep", nap),
             mock.patch.object(module, "request_stop") as request,
             contextlib.suppress(asyncio.CancelledError),

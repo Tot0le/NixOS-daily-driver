@@ -128,7 +128,8 @@
     "stop": {
       "already_stopped": "Le serveur est déjà arrêté.",
       "stopping": "⏹ Arrêt du serveur...",
-      "not_delivered": "⏳ Le serveur ne répond pas encore (il démarre peut-être) : réessaie dans un instant."
+      "not_delivered": "⏳ Le serveur ne répond pas encore (il démarre peut-être) : réessaie dans un instant.",
+      "still_running": "❌ Le serveur ne s'est pas arrêté en 5 minutes. Regarde sa console."
     },
     "restart": {
       "already_stopped": "❌ Le serveur est déjà arrêté — rien à redémarrer.",
@@ -141,7 +142,7 @@
       "already_pending": "⏳ La machine est sur le point de s'éteindre.",
       "now": "🔴 Extinction de la machine.",
       "failed": "❌ La machine a refusé de s'éteindre : {error}",
-      "server_still_running": "❌ Le serveur ne s'est pas arrêté en 5 minutes : l'extinction, si elle était demandée, est annulée pour ne pas abîmer le monde. Regarde la console du serveur."
+      "server_still_running": "❌ Le serveur ne s'est pas arrêté en 5 minutes : la machine reste allumée, pour ne pas abîmer le monde. Regarde la console du serveur."
     },
     "maintenance": {
       "usage": "Usage : `!maintenance on` ou `!maintenance off`",

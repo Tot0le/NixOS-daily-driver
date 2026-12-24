@@ -229,8 +229,10 @@ def load_state() -> dict[str, Any]:
     """Loads the persisted bot state, falling back to sane defaults on the
     very first run or if the state file is missing/corrupted."""
     try:
-        result = json.loads(STATE_FILE.read_text())
-    except Exception:
+        result = json.loads(STATE_FILE.read_text(encoding="utf-8"))
+        if not isinstance(result, dict):
+            raise ValueError("not an object")
+    except (OSError, ValueError):
         result = {
             "status_message_id": None,
             "maintenance": False,
@@ -240,7 +242,14 @@ def load_state() -> dict[str, Any]:
 
 
 def save_state(current_state: dict[str, Any]) -> None:
-    STATE_FILE.write_text(json.dumps(current_state, indent=2))
+    """Writes a new file, then puts it in place of the old one in one step: a
+    crash leaves the former state or the new one, never half a file."""
+    draft = STATE_FILE.with_name(STATE_FILE.name + ".tmp")
+    with open(draft, "w", encoding="utf-8") as handle:
+        json.dump(current_state, handle, indent=2)
+        handle.flush()
+        os.fsync(handle.fileno())
+    os.replace(draft, STATE_FILE)
 
 
 state: dict[str, Any] = load_state()
@@ -305,6 +314,7 @@ class Rcon:
         self.port = port
         self.password = password
         self.timeout = timeout
+        self.sent = False
 
     @staticmethod
     def _recv_exact(sock: socket.socket, size: int) -> bytes:
@@ -337,20 +347,27 @@ class Rcon:
                 raise RconError("RCON authentication failed (wrong password?)")
 
             self._send_packet(sock, 2, 2, cmd)  # SERVERDATA_EXECCOMMAND
+            self.sent = True
             _response_id, _response_type, response_payload = self._read_packet(sock)
             return response_payload
 
 
-def _rcon_command_sync(cmd: str, timeout: float = 5.0) -> str | None:
-    result: str | None
+def _rcon_exchange(cmd: str, timeout: float) -> tuple[bool, str | None]:
+    """Returns (sent, answer). A command can be sent, and obeyed, without its
+    answer coming back in time, when the server lags for example."""
+    rcon: Rcon | None = None
     try:
         # Read each time: the server's own file is the only place they are kept.
         host, port = mc_backup.rcon_address(SERVER_DIR)
         password = mc_backup.read_properties(SERVER_DIR).get("rcon.password", "")
-        result = Rcon(host, port, password, timeout).command(cmd)
+        rcon = Rcon(host, port, password, timeout)
+        return True, rcon.command(cmd)
     except (RconError, OSError, struct.error, ValueError, OverflowError):
-        result = None
-    return result
+        return rcon is not None and rcon.sent, None
+
+
+def _rcon_command_sync(cmd: str, timeout: float = 5.0) -> str | None:
+    return _rcon_exchange(cmd, timeout)[1]
 
 
 async def rcon_command(cmd: str) -> str | None:
@@ -372,10 +389,11 @@ async def send_server_command(cmd: str) -> bool:
     is_stop = cmd.strip().lower() == "stop"
     if is_stop:
         stop_sent_to_run = server.run_id
-    result = await rcon_command(cmd)
-    if is_stop and result is None:
-        stop_sent_to_run = None  # probably not received; the log tells otherwise
-    return result is not None
+    sent, answer = await asyncio.get_running_loop().run_in_executor(None, _rcon_exchange, cmd, 5.0)
+    if is_stop and not sent:
+        stop_sent_to_run = None
+    # A stop is obeyed even if its answer is lost; for the rest, say so.
+    return sent if is_stop else answer is not None
 
 
 async def send_tellraw(components: list[dict[str, Any]]) -> bool:
@@ -621,9 +639,21 @@ async def request_stop(marker: Path) -> bool:
     (`marker`: SLEEP_STOP or AUTO_RESTART). False if the server did not get the
     request, because it is still starting for example."""
     marker.touch()
+    # The last request wins: with both markers, start.sh would obey SLEEP_STOP
+    # now and keep AUTO_RESTART for another day.
+    (AUTO_RESTART if marker == SLEEP_STOP else SLEEP_STOP).unlink(missing_ok=True)
     if get_server_state().stopping:
         return True  # already on its way
-    if await send_server_command("stop") or get_server_state().stopping:
+    request = asyncio.ensure_future(send_server_command("stop"))
+    try:
+        delivered = await asyncio.shield(request)
+    except asyncio.CancelledError:
+        # !cancelsleep at this very moment: the marker must still match what
+        # the server received.
+        if not await request:
+            marker.unlink(missing_ok=True)
+        raise
+    if delivered or get_server_state().stopping:
         return True
     marker.unlink(missing_ok=True)
     return False
@@ -642,15 +672,26 @@ async def stop_and_wait(limit_seconds: float = 300) -> bool:
     return not is_server_running()
 
 
-async def power_off(channel: discord.abc.Messageable) -> None:
-    """Powers the whole machine off, once nothing is left to save or say."""
+async def stop_and_power_off(channel: discord.abc.Messageable) -> None:
+    """Stops the server, then powers the whole machine off, once nothing is
+    left to save or say. Never with a world still open."""
     global poweroff_pending
-    poweroff_pending = True
+    poweroff_pending = True  # refuses new backups and restarts meanwhile
     try:
         await wait_for_backups()
+        if not await stop_and_wait():
+            await channel.send(t("cmd.shutdown.server_still_running"))
+            return
+        set_sleep_info(None)
         await sleep_notice(channel, t("cmd.shutdown.now"))
         with contextlib.suppress(Exception):
             await asyncio.wait_for(set_status_no_data(), timeout=20)
+        # Checked again at the last moment: the launch script, or someone, may
+        # have started the server again while Discord was answering.
+        await wait_for_backups()
+        if not await stop_and_wait():
+            await channel.send(t("cmd.shutdown.server_still_running"))
+            return
         result = await asyncio.get_running_loop().run_in_executor(
             None,
             lambda: subprocess.run(["systemctl", "--no-ask-password", "poweroff"], capture_output=True, text=True),
@@ -1119,14 +1160,14 @@ async def run_sleep_mode(
                     await update_status()
                     await sleep_notice(channel, t("sleep.notice_stopping"))
                     async with must_finish():
-                        await wait_for_backups()
-                        stopped = await stop_and_wait()
+                        if shutdown:
+                            await stop_and_power_off(channel)
+                        else:
+                            await wait_for_backups()
+                            if not await stop_and_wait():
+                                await channel.send(t("cmd.stop.still_running"))
                         set_sleep_info(None)
                         await update_status()
-                        if not stopped:
-                            await channel.send(t("cmd.shutdown.server_still_running"))
-                        elif shutdown:
-                            await power_off(channel)
                     sleep_task = None
                     monitoring = False
                 elif elapsed_seconds % 120 < 30:
@@ -1220,7 +1261,9 @@ async def handle_stop(message: discord.Message, args: list[str]) -> None:
 
 
 async def handle_restart(message: discord.Message, args: list[str]) -> None:
-    if is_server_running():
+    if poweroff_pending:
+        await message.channel.send(t("cmd.shutdown.already_pending"))
+    elif is_server_running():
         delivered = await request_stop(AUTO_RESTART)
         await message.channel.send(t("cmd.restart.restarting" if delivered else "cmd.stop.not_delivered"))
     else:
@@ -1228,7 +1271,6 @@ async def handle_restart(message: discord.Message, args: list[str]) -> None:
 
 
 async def handle_shutdown(message: discord.Message, args: list[str]) -> None:
-    global poweroff_pending
     if not CONFIG.enable_poweroff:
         await message.channel.send(t("cmd.shutdown.disabled"))
     elif backups_running or mc_backup.is_busy(mc_backup.backup_root(SERVER_DIR)):
@@ -1236,17 +1278,9 @@ async def handle_shutdown(message: discord.Message, args: list[str]) -> None:
     elif poweroff_pending:
         await message.channel.send(t("cmd.shutdown.already_pending"))
     else:
-        poweroff_pending = True
-        try:
-            async with must_finish():
-                await message.channel.send(t("cmd.shutdown.stopping"))
-                if await stop_and_wait():
-                    await power_off(message.channel)
-                else:
-                    # Never power off on a world that is still open.
-                    await message.channel.send(t("cmd.shutdown.server_still_running"))
-        finally:
-            poweroff_pending = False
+        async with must_finish():
+            await message.channel.send(t("cmd.shutdown.stopping"))
+            await stop_and_power_off(message.channel)
 
 
 async def handle_maintenance(message: discord.Message, args: list[str]) -> None:
@@ -1341,6 +1375,8 @@ async def handle_begin(message: discord.Message, args: list[str]) -> None:
         await message.channel.send(t("cmd.shell.disabled"))
     elif not CONFIG.shell_password:
         await message.channel.send(t("cmd.shell.no_password"))
+    elif poweroff_pending:
+        await message.channel.send(t("cmd.shutdown.already_pending"))
     elif shell_authenticated:
         await message.channel.send(t("cmd.begin.already_active"))
     else:
@@ -1356,7 +1392,9 @@ async def handle_begin(message: discord.Message, args: list[str]) -> None:
             except Exception:
                 await message.channel.send(t("cmd.begin.password_visible"))
 
-            if hmac.compare_digest(reply.content.strip().encode(), CONFIG.shell_password.encode()):
+            if poweroff_pending:
+                await message.channel.send(t("cmd.shutdown.already_pending"))
+            elif hmac.compare_digest(reply.content.strip().encode(), CONFIG.shell_password.encode()):
                 await message.channel.send(t("cmd.begin.authenticated"))
                 try:
                     result, lines = await perform_backup()
@@ -1422,8 +1460,14 @@ def run_shell_command(command: str, limit_seconds: float = 30) -> str:
     except subprocess.TimeoutExpired:
         with contextlib.suppress(ProcessLookupError):
             os.killpg(process.pid, signal.SIGKILL)
-        process.communicate()
+        process.wait()
         raise
+    finally:
+        # Not communicate() again: a program that left the group (setsid) may
+        # keep the other end open for as long as it likes.
+        for stream in (process.stdout, process.stderr):
+            if stream:
+                stream.close()
     return output.strip() or errors.strip()
 
 
@@ -1919,7 +1963,8 @@ async def connect_to_discord() -> None:
         except Exception as error:
             if closing:
                 return  # the connection was closed under this attempt
-            if not isinstance(error, OSError):
+            # 5xx: Discord itself is out of order for a while.
+            if not isinstance(error, OSError) and getattr(error, "status", 0) < 500:
                 raise
             print(f"[mc_bot] Discord cannot be reached, new attempt in 30 s: {error}")
             await asyncio.sleep(30)
