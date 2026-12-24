@@ -914,6 +914,8 @@ def make_choices(args: Options, prompter: Prompter) -> Choices:
         "Server type:", [(name, loader.label) for name, loader in LOADERS.items()], "paper"
     )
     loader = LOADERS[loader_name](Mojang())
+    if args.loader_version and not loader.has_builds:
+        raise SetupError(f"--loader-version does not apply to {loader_name}, which has no version but Minecraft's: use --mc")
     mc = choose_minecraft(args, prompter, loader)
     build = choose_build(args, prompter, loader, mc)
     java = choose_java(args, loader, mc)
