@@ -17,6 +17,7 @@ import json
 import os
 import re
 import signal
+import subprocess
 import sys
 import tempfile
 import time
@@ -780,11 +781,31 @@ class Failures(ToolTest):
                 time.sleep(1)  # an installer that was not waited for writes later
                 self.assertTrue(self.programs().endswith("\nfolder kept\n"), self.programs())
 
+    def test_a_signal_while_the_installer_starts_still_stops_it(self) -> None:
+        popen, groups = subprocess.Popen, []
+
+        def start(command: list[str], **options: Any) -> Any:
+            installer = command[0] == "nix-shell"
+            # A program that does not end by itself once its folder is deleted.
+            child = popen(["sleep", "30"] if installer else command, **options)
+            if installer:
+                groups.append(child.pid)
+                os.kill(os.getpid(), signal.SIGTERM)  # nobody holds the child yet
+            return child
+
+        with mock.patch.object(subprocess, "Popen", start):
+            result = self.start("--yes", "--loader", "forge")
+        self.assertEqual(result.status, 130)
+        self.assertEqual(list(self.folder.iterdir()), [])
+        with self.assertRaises(ProcessLookupError):
+            os.killpg(groups[0], signal.SIGKILL)
+
     def test_an_installer_that_does_not_stop_is_killed(self) -> None:
         self.environment["FAKE_INSTALLER"] = "stubborn"
         with mock.patch.object(tool, "INSTALLER_STOP_SECONDS", 0.3):
             result = self.start("--yes", "--loader", "forge")
         self.assertEqual(result.status, 130)
+        self.assertIn("  stopping the installer...\n", result.out)
         self.assertEqual(list(self.folder.iterdir()), [])
         installer = self.programs().rsplit("installer ", 1)[1].strip()
         self.assertFalse(Path(f"/proc/{installer}").exists())

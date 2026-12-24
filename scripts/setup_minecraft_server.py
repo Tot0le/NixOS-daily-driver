@@ -86,6 +86,45 @@ def stopped(error: OSError | KeyboardInterrupt, state: str) -> SetupError | Keyb
     return KeyboardInterrupt(state) if isinstance(error, KeyboardInterrupt) else SetupError(f"{error}; {state}")
 
 
+# ---------------------------------------------------------------- signals
+
+# Ctrl+C, a plain kill, and the terminal closing.
+STOP_SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
+
+
+def ignore_signals() -> None:
+    """For a cleanup that must reach its end; the command stops after it."""
+    for number in STOP_SIGNALS:
+        signal.signal(number, signal.SIG_IGN)
+
+
+def interrupt(_signum: int, _frame: FrameType | None) -> NoReturn:
+    # One signal is enough to stop: a second one would cut short the cleanup
+    # that the first one starts.
+    ignore_signals()
+    raise KeyboardInterrupt
+
+
+@contextlib.contextmanager
+def signals_delayed() -> Iterator[None]:
+    """A signal that arrives inside the block is handled at its end.
+
+    Handlers, not a signal mask, which the programs started inside would keep.
+    """
+    received: list[int] = []
+    handlers = {number: signal.getsignal(number) for number in STOP_SIGNALS}
+    for number, handler in handlers.items():
+        if handler != signal.SIG_IGN:
+            signal.signal(number, lambda signum, _frame: received.append(signum))
+    try:
+        yield
+    finally:
+        for number, handler in handlers.items():
+            signal.signal(number, handler)
+        if received:
+            signal.raise_signal(received[0])
+
+
 # ---------------------------------------------------------------- network
 
 def _request(url: str) -> urllib.request.Request:
@@ -264,16 +303,22 @@ def in_kit_shell(folder: Path, command: list[str]) -> None:
     print(f"  running in shell.nix: {shlex.join(command)}")
     # Its own process group, so that an interruption stops the installer too
     # (a grandchild of this process) before its folder is deleted.
-    child = subprocess.Popen(
-        ["nix-shell", str(folder / "shell.nix"), "--run", shlex.join(command)],
-        cwd=folder,
-        start_new_session=True,
-    )
+    child = None
     try:
+        # Delayed, so that a program that has just started is never forgotten.
+        with signals_delayed():
+            child = subprocess.Popen(
+                ["nix-shell", str(folder / "shell.nix"), "--run", shlex.join(command)],
+                cwd=folder,
+                start_new_session=True,
+            )
         returncode = child.wait()
     except BaseException:
-        # The caller deletes the folder the installer writes into.
-        stop_group(child)
+        if child is not None:
+            with contextlib.suppress(OSError):  # the terminal may be gone
+                print("  stopping the installer...")
+            # The caller deletes the folder the installer writes into.
+            stop_group(child)
         raise
     if returncode != 0:
         raise SetupError(f"{shlex.join(command)} failed (exit code {returncode})")
@@ -1139,18 +1184,6 @@ def run(args: Options) -> int:
             raise stopped(error, "the server is already installed") from error
         raise
     return 0
-
-
-# Ctrl+C, a plain kill, and the terminal closing.
-STOP_SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
-
-
-def interrupt(_signum: int, _frame: FrameType | None) -> NoReturn:
-    # One signal is enough to stop: a second one would cut short the cleanup
-    # that the first one starts.
-    for number in STOP_SIGNALS:
-        signal.signal(number, signal.SIG_IGN)
-    raise KeyboardInterrupt
 
 
 def parse_options() -> Options:
