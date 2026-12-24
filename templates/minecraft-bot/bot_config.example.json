@@ -1,0 +1,13 @@
+{
+  "token": "PASTE-THE-TOKEN",
+  "status_channel_id": 0,
+  "chat_channel_id": 0,
+  "cmd_channel_id": 0,
+  "owner_id": 0,
+  "language": "en",
+  "start_with_server": true,
+  "enable_shell": false,
+  "shell_password": "",
+  "shell_timeout_minutes": 10,
+  "enable_poweroff": false
+}

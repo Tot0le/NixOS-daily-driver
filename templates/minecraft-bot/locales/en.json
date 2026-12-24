@@ -1,0 +1,220 @@
+{
+  "status": {
+    "title": {
+      "maintenance": "🟠  Minecraft Server  —  Maintenance",
+      "online": "🟢  Minecraft Server  —  Online",
+      "offline": "🔴  Minecraft Server  —  Offline"
+    },
+    "value": {
+      "maintenance": "Server under maintenance\nCome back later!",
+      "online": "Operational",
+      "offline": "Server stopped",
+      "players_count": "{count} player(s)",
+      "no_players": "No players",
+      "bot_offline": "Offline since {now} — information above is frozen as of this date",
+      "players_unknown": "Unknown (the server does not answer)"
+    },
+    "field": {
+      "state": "State",
+      "players": "👥 Players ({count})",
+      "players_generic": "👥 Players",
+      "sleep_mode": "🌙 Sleep mode",
+      "bot_offline": "⚠️ Management bot"
+    },
+    "footer": {
+      "updated_at": "Updated: {now}"
+    }
+  },
+  "chat": {
+    "badge_discord": "[Discord] ",
+    "separator": " » ",
+    "reply_to": " (reply to {name}: \"{text}\")",
+    "attachment_image": "image",
+    "attachment_file": "file",
+    "attachment_single": "{icon} {kind}: {filename}",
+    "attachment_multiple": "📎 {count} attached files",
+    "ref_default_author": "Server"
+  },
+  "events": {
+    "player_joined": "➡️ **{player}** joined the server",
+    "player_left": "⬅️ **{player}** left the server",
+    "sleep_mode_relay": "🌙 {text}",
+    "chat_message": "**{player}**: {text}",
+    "achievement": "🏆 {text}",
+    "death": "💀 {text}"
+  },
+  "sleep": {
+    "already_active": "⚠️ Sleep mode already active. `!cancelsleep` to cancel.",
+    "invalid_delay": "❌ Invalid delay format: `{value}`",
+    "shutdown_suffix": " + shutdown",
+    "notice_delay": "🌙 Sleep mode — monitoring starts in **{delay}** (around {eta}), stop after **{minutes} min** of inactivity{shutdown_suffix}",
+    "status_delay_countdown": "Monitoring in {remaining}",
+    "notice_delay_elapsed": "🔍 Delay elapsed — monitoring started.",
+    "notice_immediate": "🌙 Sleep mode — stop after **{minutes} min** of inactivity{shutdown_suffix}",
+    "status_active": "Active — stop if empty for {minutes} min",
+    "notice_server_stopped_externally": "ℹ️ The server was stopped outside of sleep mode — monitoring cancelled.",
+    "notice_players_reconnected": "✅ Player(s) reconnected — countdown reset.",
+    "status_empty_countdown": "Server empty — stopping in {minutes} min",
+    "notice_empty_started": "💤 Server empty — countdown started ({minutes} min).",
+    "status_warning": "⚠️ Stopping in {minutes}min{seconds:02d}s",
+    "notice_warning": "⚠️ Stopping in **{minutes}min{seconds:02d}s** if nobody connects.",
+    "status_stopping": "Stopping...",
+    "notice_stopping": "⏹ Inactivity threshold reached — stopping server...",
+    "status_empty_remaining": "Server empty — stopping in {minutes}min{seconds:02d}s",
+    "cancelled": "❌ Sleep mode cancelled.",
+    "none_active": "No sleep mode active."
+  },
+  "cmd": {
+    "status": {
+      "summary": "{icon} **{count} player(s)**: {players}",
+      "none": "none",
+      "rcon_warning": "\n⚠️ RCON misconfigured: {problems}"
+    },
+    "help": {
+      "body": "**Available commands:**\n`!status` — server status\n`!logs [n]` — last log lines (default 40)\n`!sleep [delay Xh/Xm] [minutes] [--shutdown]` — sleep mode\n`!cancelsleep` — cancel sleep mode\n`!stop` — stop the server\n`!restart` — restart the server\n`!shutdown` — stop + power off the whole machine\n`!backup` — back up the world, the settings and the mods\n`!maintenance on|off` — maintenance mode + MOTD\n`!sleepinfo on|off` — show/hide sleep mode in status\n`!reload` — reload the bot with the code updated on disk\n`!fixschem [player]` — detect and replace corrupted .nbt schematics (all players if omitted)\n**Shell (requires !begin):**\n`!begin` — opens a secured shell session (📦 one-time backup on open)\n`!cmd`, `!ls`, `!cat`, `!mkdir`, `!mv`, `!cp`, `!rm`\n`!get <file>` — downloads a file from the server\n`!put [path]` (drag the file into the Discord message) — sends it to the server\n`!endcmd` — closes the session\n`!help` — this message",
+      "shell_disabled": "🔒 The shell is disabled (`enable_shell`).",
+      "poweroff_disabled": "🔒 `!shutdown` and `!sleep … --shutdown` are disabled (`enable_poweroff`)."
+    },
+    "output": {
+      "too_long": "📄 Output too long ({length} characters) — sent as a file:"
+    },
+    "logs": {
+      "not_found": "❌ Log file not found.",
+      "read_error": "❌ Read error: {error}",
+      "empty": "(empty log)"
+    },
+    "shell": {
+      "no_session": "❌ No shell session. Run `!begin` first.",
+      "running": "▶️ `{cmd}`",
+      "timeout": "⏱ Timeout (30s).",
+      "error": "❌ Error: {error}",
+      "no_output": "(no output)",
+      "disabled": "🔒 The remote shell is disabled. To allow it, set `enable_shell` to `true` in `bot_config.json`, then restart the bot.",
+      "no_password": "🔒 The remote shell stays closed: `shell_password` is empty in `bot_config.json`."
+    },
+    "cmd": {
+      "usage": "Usage: `!cmd <command>`"
+    },
+    "cat": {
+      "usage": "Usage: `!cat <file>`"
+    },
+    "mkdir": {
+      "usage": "Usage: `!mkdir <folder>`"
+    },
+    "mv": {
+      "usage": "Usage: `!mv <source> <destination>`"
+    },
+    "cp": {
+      "usage": "Usage: `!cp <source> <destination>`"
+    },
+    "rm": {
+      "usage": "Usage: `!rm <file>` (be careful!)"
+    },
+    "get": {
+      "usage": "Usage: `!get <file>` — downloads the file as an attachment",
+      "path_denied": "❌ Path outside the server folder is denied.",
+      "not_found": "❌ File not found: `{path}`",
+      "too_large": "❌ File too large (> 8 MB) for Discord.",
+      "sending": "📄 `{path}`"
+    },
+    "put": {
+      "no_attachment": "❌ No attached file.\n`!put` is used to **send a file from Discord to the server** — drag and drop the file directly into the message box (as an attachment), not just type its path on your PC.\nExample: drag `whitelist.json` into the message, then write `!put whitelist.json` (the path is the **destination on the server**).",
+      "path_denied": "❌ Path outside the server folder is denied.",
+      "too_large": "❌ File too large (> 8 MB) for Discord.",
+      "saved": "✅ File {action}: `{path}` ({size} bytes)",
+      "action_replaced": "replaced",
+      "action_written": "written"
+    },
+    "stop": {
+      "already_stopped": "The server is already stopped.",
+      "stopping": "⏹ Stopping server...",
+      "not_delivered": "⏳ The server does not answer yet (is it still starting?): try again in a moment."
+    },
+    "restart": {
+      "already_stopped": "❌ The server is already stopped — nothing to restart.",
+      "restarting": "🔄 Restarting server..."
+    },
+    "shutdown": {
+      "stopping": "🔴 Stopping the server, then powering off the machine...",
+      "disabled": "🔒 Powering off the machine is disabled. To allow it, set `enable_poweroff` to `true` in `bot_config.json`, then restart the bot.",
+      "backup_running": "⏳ A backup is running: try again once it is finished.",
+      "already_pending": "⏳ The machine is about to power off.",
+      "now": "🔴 Powering off the machine now.",
+      "failed": "❌ The machine refused to power off: {error}",
+      "server_still_running": "❌ The server did not stop within 5 minutes: power-off, if asked for, is cancelled so that the world is not damaged. Look at the server console."
+    },
+    "maintenance": {
+      "usage": "Usage: `!maintenance on` or `!maintenance off`",
+      "motd_on": "⚠️ Server under maintenance — come back later!",
+      "enabled": "🟠 Maintenance mode enabled.",
+      "disabled": "✅ Maintenance mode disabled."
+    },
+    "sleepinfo": {
+      "usage": "Usage: `!sleepinfo on` or `!sleepinfo off` (currently: {state})\nControls whether the 🌙 Sleep mode field is shown in the status.",
+      "state_on": "enabled",
+      "state_off": "disabled",
+      "updated": "🌙 Sleep mode display in status: {state}."
+    },
+    "begin": {
+      "already_active": "✅ Shell session already active. `!cmd` | `!endcmd`",
+      "ask_password": "🔐 Send your password within 30 seconds.",
+      "authenticated": "✅ Authenticated. 📦 Session backup in progress...",
+      "wrong_password": "❌ Wrong password.",
+      "timeout": "⏱ Timeout.",
+      "cancelled": "Session cancelled for safety.",
+      "opened": "Shell session open. It closes by itself after {minutes} min without a command.\nAvailable: `!cmd`, `!ls`, `!cat`, `!get`, `!put`, `!mkdir`, `!mv`, `!cp`, `!rm` | `!endcmd`",
+      "password_visible": "⚠️ I could not delete your message: your password is still visible above. Delete it, and allow the bot to manage messages in this channel."
+    },
+    "endcmd": {
+      "closed": "🔒 Shell session closed.",
+      "none_active": "No shell session active.",
+      "expired": "🔒 Shell session closed after {minutes} min without a command."
+    },
+    "fixschem": {
+      "scanning": "🔍 Scanning schematics{scope}...",
+      "scope_player": " for `{player}`"
+    },
+    "reload": {
+      "compile_error": "❌ Syntax error in mc_bot.py — reload cancelled:\n```\n{error}\n```",
+      "reloading": "🔄 Reloading bot with updated code...",
+      "busy": "⏳ Work in progress (a backup or a stop): try again once it is finished."
+    }
+  },
+  "schem": {
+    "dir_not_found": "❌ Directory not found: {dir}",
+    "player_dir_not_found": "❌ Player directory not found: `{player}`",
+    "replaced": "✅ {player}/{file} ← replaced with {replacement}",
+    "no_replacement": "❌ {player}/{file}: no healthy replacement found",
+    "none_found": "✅ No corrupted schematic detected{scope}."
+  },
+  "rcon": {
+    "config_error_read": "Could not read server.properties",
+    "enable_rcon_wrong": "`enable-rcon` = `{value}` (must be `true`)",
+    "startup_warning": "⚠️ **Incorrect RCON configuration** — the chat bridge and some commands will not work until this is fixed (**Minecraft server** restart required after fixing):\n{problems}",
+    "password_missing": "`rcon.password` is empty in server.properties"
+  },
+  "watch_self": {
+    "modified_notice": "📝 `mc_bot.py` was modified on disk — type `!reload` to apply the changes."
+  },
+  "backup": {
+    "mods_folder": "🧩 Mods: `{folder}`",
+    "mods_failed": "⚠️ The mods could NOT be saved: {error}",
+    "not_paused": "⚠️ The world was not paused during the copy ({reason}): this backup may be inconsistent.",
+    "world_changed": "⚠️ The world may have changed during the copy: {changes}.",
+    "change_started": "the server started",
+    "change_stopped": "the server stopped",
+    "change_restarted": "the server restarted",
+    "change_stopping": "the server was stopping",
+    "change_ran_meanwhile": "the server started and stopped",
+    "change_files_vanished": "files disappeared",
+    "save_on_failed": "🚨 Automatic saving could not be confirmed as back on. The bot retries every 30 s; you can also type `save-on` in the server console.",
+    "save_on_recovered": "✅ The pause left by a backup is over: automatic saving is on, or the server has stopped.",
+    "partials": "🧹 {count} unfinished folder(s) left by an interrupted operation, to delete by hand: {names}",
+    "error_no_space": "not enough disk space: {needed} to copy, {free} free, and {margin} must stay free.",
+    "error_busy": "another backup operation is already running.",
+    "started": "📦 Backup in progress...",
+    "failed": "⚠️ Backup failed: {error}",
+    "done": "✅ Backup: `{path}`\n📦 Backup size: **{backup_size}**\n💾 Disk usage: **{used} / {total}** ({percent}%)",
+    "without_mods": "⚠️ World saved WITHOUT the mods: `{path}`\n📦 Backup size: **{backup_size}**\n💾 Disk usage: **{used} / {total}** ({percent}%)"
+  }
+}
