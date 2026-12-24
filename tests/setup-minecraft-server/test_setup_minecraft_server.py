@@ -1073,6 +1073,14 @@ class Repair(ToolTest):
                 self.assertTrue((self.folder / "shell.nix").exists())
                 self.assertIn("; some of the missing files may be there already: once the cause is fixed, run --repair", result.err)
 
+    def test_a_kit_file_that_cannot_be_read(self) -> None:
+        self.existing_server()
+        (self.folder / "start.sh").touch(0)
+        result = self.start("--repair", "--java", "21")
+        self.assertEqual(result.status, 1)
+        self.assertTrue((self.folder / "shell.nix").exists())
+        self.assertIn("start.sh'; some of the missing files may be there already", result.err)
+
     def test_a_broken_link_named_minecraft_kit_json(self) -> None:
         self.existing_server()
         target = self.temp / "target"

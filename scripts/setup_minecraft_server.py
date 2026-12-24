@@ -1015,21 +1015,21 @@ def repair(folder: Path, args: Options, kit: dict[str, Path], prompter: Prompter
             write_kit_json(folder, "unknown", "unknown", None, args.java)
             print("  wrote minecraft-kit.json")
         copied = copy_kit_files(folder, kit, only_missing=True)
+        print(f"  copied: {', '.join(copied) if copied else 'nothing, all present'}")
+        for name in (*kit, "start.d"):
+            if is_broken_link(folder / name):
+                print(f"warning: {name} is a broken link and was kept. Remove it and run --repair again to replace it.")
+        for name in outdated_kit_files(folder, kit):
+            print(
+                f"warning: the existing {name} differs from this version's template and was kept; "
+                "an older one may ignore minecraft-kit.json. Move it away and run --repair again to get the current one."
+            )
     except (OSError, KeyboardInterrupt) as error:
         state = (
             "some of the missing files may be there already: once the cause is fixed, "
             "run --repair again and check that no file it kept was cut short"
         )
         raise stopped(error, state) from error
-    print(f"  copied: {', '.join(copied) if copied else 'nothing, all present'}")
-    for name in (*kit, "start.d"):
-        if is_broken_link(folder / name):
-            print(f"warning: {name} is a broken link and was kept. Remove it and run --repair again to replace it.")
-    for name in outdated_kit_files(folder, kit):
-        print(
-            f"warning: the existing {name} differs from this version's template and was kept; "
-            "an older one may ignore minecraft-kit.json. Move it away and run --repair again to get the current one."
-        )
     return 0
 
 
