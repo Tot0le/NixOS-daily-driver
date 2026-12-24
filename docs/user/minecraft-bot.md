@@ -23,7 +23,7 @@ In an empty folder, this installs a server and the bot. In a folder that already
 | File | What it is |
 |---|---|
 | `bot/bot_config.json` | Your settings, with the secret token. Only your account can read it. |
-| `bot/mc_bot.py`, `bot/mc_backup.py`, `bot/locales/` | The program and its texts. |
+| `bot/mc_bot.py`, `bot/mc_backup.py`, `bot/mc_playit.py`, `bot/locales/` | The program and its texts. |
 | `bot/bot_config.example.json` | The settings as they were at first, to look at. |
 | `start.d/bot.sh` | Starts the bot. |
 
@@ -51,6 +51,7 @@ Open `bot/bot_config.json`. For each ID, right-click the channel, or your own na
 | `enable_shell` | Commands on your machine from Discord ([read this first](#the-remote-shell)) | `false` |
 | `shell_password` | The password of that shell | empty |
 | `shell_timeout_minutes` | Closes the shell after this many minutes without a command | `10` |
+| `playit_socket` | Where Playit listens, if not in a usual place ([below](#show-the-address-to-your-players)) | absent |
 | `enable_poweroff` | Lets the bot power off the machine ([below](#power-off-the-machine)) | `false` |
 
 `true`, `false` and numbers go without quotes. The RCON password is not asked for: the bot reads it in `server.properties`.
@@ -78,7 +79,7 @@ You type them in the commands channel. The bot ignores everyone else.
 | Command | What it does |
 |---|---|
 | `!status`, `!logs [n]` | State of the server, last lines of its log |
-| `!address [address]` | Shows the address players type in the status message ([below](#show-the-address-to-your-players)) |
+| `!address [address]` | Shows or sets the address players type ([below](#show-the-address-to-your-players)) |
 | `!stop`, `!restart` | Stops or restarts the server |
 | `!backup` | Backs up the server ([below](#back-up)) |
 | `!sleep [delay 1h30m] [minutes]` | Stops the server once it has been empty for that long (10 minutes if you give nothing); `!cancelsleep` cancels |
@@ -90,24 +91,29 @@ You type them in the commands channel. The bot ignores everyone else.
 
 ## Show the address to your players
 
-`!address` puts what players must type in Minecraft into the status message, ready to copy:
+The status message can show what players must type in Minecraft, ready to copy.
 
-```
-!address play.example.com
-!address 203.0.113.7:25566
-!address off
-```
+**With Playit, there is nothing to do.** The bot asks the Playit program of your machine for the address of the tunnel that leads to your server (the `server-port` of `server.properties`), when it starts and then every minute. Tunnels to other ports, such as voice chat, are ignored. If Playit is stopped, the bot keeps the last address it knew.
 
-It takes a name or an IP address, with a port if it is not the usual 25565. The first two show an address, `off` removes it, and `!address` alone tells you which one is set. The bot checks how the address is written, not whether your server answers there. It remembers it when it restarts, in `.bot_state.json`; it never writes in `bot_config.json`.
+**Without Playit**, or to show another address, set it yourself:
 
-**Everyone who can see the status channel can see the address**, and anyone who has it can try to join. Turn on the whitelist, so that only the players you choose get in. In the server console:
+| Command | What it does |
+|---|---|
+| `!address` | Tells which address is shown, and where it comes from |
+| `!address play.example.com` | Shows this one, whatever Playit says. It can be a name or an IP address, with a port if it is not the usual 25565: `203.0.113.7:25566` |
+| `!address auto` | Goes back to Playit's |
+| `!address off` | Shows no address |
+
+**An address in the status does not prove that players can join.** For an address you typed, the bot only checks how it is written. For Playit's, it only knows that the tunnel is listed: a tunnel you disabled on Playit's website can still be listed. Ask a friend to try.
+
+**Everyone who can see the status channel can see the address**, and anyone who has it can try to join. If you use Playit and do not want that, type `!address off`. In any case, turn on the whitelist, so that only the players you choose get in. In the server console:
 
 ```
 whitelist on
 whitelist add <player>
 ```
 
-If you use Playit, the address is the one its website shows for your tunnel. The bot does not fetch it by itself.
+The bot looks for Playit where `start.sh` puts its socket (the file other programs talk to it through), then in `/tmp/playit.sock`. If yours is elsewhere, add its path to `bot_config.json`: `"playit_socket": "/path/to/playit.sock"`. The bot only accepts a Playit started by your own account.
 
 ## Back up
 
@@ -168,7 +174,7 @@ The files in `bot/` belong to you and are never updated by themselves. To take a
 
 ```bash
 mkdir bot-old
-mv bot/mc_bot.py bot/mc_backup.py bot/locales start.d/bot.sh bot-old/
+mv bot/mc_bot.py bot/mc_backup.py bot/mc_playit.py bot/locales start.d/bot.sh bot-old/
 setup-minecraft-server --bot
 ```
 

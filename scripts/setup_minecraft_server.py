@@ -53,6 +53,7 @@ KIT_ENTRIES = {"shell.nix", "start.sh", "minecraft-kit.json", "start.d", "bot"}
 BOT_FILES = {
     "mc_bot.py": "bot/mc_bot.py",
     "mc_backup.py": "bot/mc_backup.py",
+    "mc_playit.py": "bot/mc_playit.py",
     "locales/en.json": "bot/locales/en.json",
     "locales/fr.json": "bot/locales/fr.json",
     "bot_config.example.json": "bot/bot_config.example.json",

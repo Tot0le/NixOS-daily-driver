@@ -40,12 +40,13 @@ import socket
 import struct
 import time
 from collections.abc import AsyncIterator
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 import mc_backup
+import mc_playit
 
 # ============================================================
 #  Configuration
@@ -74,6 +75,7 @@ class Config:
     shell_password: str = ""
     shell_timeout_minutes: float = 10
     enable_poweroff: bool = False
+    playit_socket: str = ""  # empty: the usual places
 
 
 def load_config(path: Path) -> Config:
@@ -106,7 +108,7 @@ def load_config(path: Path) -> Config:
             if not isinstance(raw[key], bool):
                 problems.append(f'"{key}" must be true or false, without quotes')
             values[key] = raw[key]
-    for key in ("language", "shell_password"):
+    for key in ("language", "shell_password", "playit_socket"):
         if key in raw:
             if not isinstance(raw[key], str):
                 problems.append(f'"{key}" must be a text between quotes')
@@ -256,6 +258,8 @@ def save_state(current_state: dict[str, Any]) -> None:
 state: dict[str, Any] = load_state()
 # The sleep mode does not survive a restart of the bot: neither may its text.
 state["sleep_info"] = None
+if not (isinstance(state.get("playit"), dict) and state["playit"].keys() == {"address", "socket", "disabled"}):
+    state["playit"] = None  # what Playit last answered, see refresh_playit_address()
 
 # ============================================================
 #  In-memory state (current session only)
@@ -813,7 +817,7 @@ def build_embed(running: bool, maintenance: bool, count: int | None, names: list
     else:
         embed.add_field(name=t("status.field.players_generic"), value="—", inline=True)
 
-    address = state.get("address")
+    address = shown_address()
     if address:
         # A code block: nothing in it is formatted, and it can be copied alone.
         embed.add_field(name=t("status.field.address"), value=f"```\n{address}\n```", inline=False)
@@ -1202,8 +1206,9 @@ async def handle_status(message: discord.Message, args: list[str]) -> None:
     icon = "🟢" if running else "🔴"
     player_list = ", ".join(names) if names else t("cmd.status.none")
     status_text = t("cmd.status.summary", icon=icon, count="?" if count is None else count, players=player_list)
-    if state.get("address"):
-        status_text += t("cmd.status.address", address=state["address"])
+    address = shown_address()
+    if address:
+        status_text += t("cmd.status.address", address=address)
     rcon_problems = check_rcon_config()
     if rcon_problems:
         status_text += t("cmd.status.rcon_warning", problems=" ; ".join(rcon_problems))
@@ -1334,28 +1339,94 @@ def parse_address(text: str) -> str | None:
     return f"{host}:{int(port)}" if 1 <= int(port) <= 65535 else None
 
 
+def shown_address() -> str | None:
+    """The address for the players: the owner's if set, else Playit's."""
+    mode = state.get("address_mode", "auto")
+    if mode == "manual":
+        return state.get("address")
+    playit = state.get("playit") if mode == "auto" else None
+    return playit["address"] if playit else None
+
+
+async def refresh_playit_address() -> bool:
+    """Asks Playit, and updates the status if the address changed. Without an
+    answer, the last known address stays. Returns whether an agent answered."""
+    known = state.get("playit") or {}
+    port = mc_backup.read_properties(SERVER_DIR).get("server-port", "25565")
+    lookup = await asyncio.get_running_loop().run_in_executor(
+        None,
+        lambda: mc_playit.look_up(
+            int(port) if port.isdecimal() else 25565,
+            mc_playit.candidate_sockets(CONFIG.playit_socket),
+            parse_address,
+            known.get("address"),
+        ),
+    )
+    if lookup.found:
+        playit: dict[str, Any] | None = asdict(lookup.found)
+    elif known.get("socket") in lookup.answered:
+        playit = None  # the agent that gave the address no longer has it
+    else:
+        playit = state.get("playit")
+    if playit != state.get("playit"):
+        before = shown_address()
+        save_state({**state, "playit": playit})
+        state["playit"] = playit
+        if shown_address() != before:
+            await update_status()
+    return bool(lookup.answered)
+
+
+async def watch_playit() -> None:
+    while True:
+        try:
+            if state.get("address_mode", "auto") == "auto":
+                await refresh_playit_address()
+        except Exception as error:
+            print(f"[watch_playit] {error}")
+        await asyncio.sleep(60)
+
+
+async def describe_address() -> str:
+    """What !address answers: the address, and where it comes from."""
+    mode = state.get("address_mode", "auto")
+    if mode == "off":
+        return t("cmd.address.off")
+    if mode == "manual":
+        return t("cmd.address.manual", address=state.get("address"))
+    try:
+        answered = await refresh_playit_address()
+    except OSError as error:
+        return t("cmd.address.not_saved", error=error)
+    playit = state.get("playit")
+    if not playit:
+        return t("cmd.address.auto_no_tunnel" if answered else "cmd.address.auto_no_answer")
+    if not answered:
+        return t("cmd.address.auto_last_known", address=playit["address"])
+    return t("cmd.address.auto_disabled" if playit["disabled"] else "cmd.address.auto", address=playit["address"])
+
+
 async def handle_address(message: discord.Message, args: list[str]) -> None:
-    """!address [<address>|off] — the address players type, shown in the status."""
+    """!address [<address>|auto|off] — the address players type, shown in the
+    status. One set by hand comes before the one Playit gives."""
     if not args:
-        current = state.get("address")
-        await message.channel.send(t("cmd.address.current", address=current) if current else t("cmd.address.none"))
+        await message.channel.send(await describe_address())
         return
-    if len(args) == 1 and args[0].lower() == "off":
-        address, answer = None, t("cmd.address.removed")
+    if len(args) == 1 and args[0].lower() in ("auto", "off"):
+        change = {"address_mode": args[0].lower(), "address": None}
     else:
         address = parse_address(args[0]) if len(args) == 1 else None
         if address is None:
             await message.channel.send(t("cmd.address.invalid"))
             return
-        answer = t("cmd.address.saved", address=address)
-    changed = {**state, "address": address}
+        change = {"address_mode": "manual", "address": address}
     try:
-        save_state(changed)
+        save_state({**state, **change})
     except OSError as error:
         await message.channel.send(t("cmd.address.not_saved", error=error))
         return
-    state.update(changed)
-    await message.channel.send(answer)
+    state.update(change)
+    await message.channel.send(await describe_address())
     await update_status()
 
 
@@ -1819,7 +1890,9 @@ async def handle_reload(message: discord.Message, args: list[str]) -> None:
     # Verify the file compiles before restarting everything — avoids
     # crash-looping the bot if a !put or an edit introduced a syntax error.
     compile_check = subprocess.run(
-        [sys.executable, "-m", "py_compile", bot_file_path, mc_backup.__file__], capture_output=True, text=True
+        [sys.executable, "-m", "py_compile", bot_file_path, mc_backup.__file__, mc_playit.__file__],
+        capture_output=True,
+        text=True,
     )
     if compile_check.returncode != 0:
         error_output = (compile_check.stderr or compile_check.stdout).strip()[:1500]
@@ -1880,6 +1953,7 @@ watch_logs_task: "asyncio.Task[None] | None" = None
 watch_self_task: "asyncio.Task[None] | None" = None
 heartbeat_task: "asyncio.Task[None] | None" = None
 pause_recovery_task: "asyncio.Task[None] | None" = None
+playit_task: "asyncio.Task[None] | None" = None
 BOT_FILE: str = os.path.abspath(__file__)
 BOT_MTIME_LOADED: float = os.path.getmtime(BOT_FILE)
 
@@ -1904,7 +1978,7 @@ async def watch_self_file() -> None:
 
 @client.event
 async def on_ready() -> None:
-    global watch_logs_task, watch_self_task, heartbeat_task
+    global watch_logs_task, watch_self_task, heartbeat_task, playit_task
     print(f"[mc_bot] Connected as: {client.user}")
     # on_ready can fire multiple times (Discord reconnections) without the
     # process restarting: watch_logs() is only relaunched if no instance
@@ -1916,6 +1990,8 @@ async def on_ready() -> None:
         watch_self_task = asyncio.get_event_loop().create_task(watch_self_file())
     if heartbeat_task is None or heartbeat_task.done():
         heartbeat_task = asyncio.get_event_loop().create_task(status_heartbeat())
+    if playit_task is None or playit_task.done():
+        playit_task = asyncio.get_running_loop().create_task(watch_playit())
     start_pause_recovery()
 
     await update_status()
