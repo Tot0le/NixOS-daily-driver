@@ -73,7 +73,7 @@
       "address": "\n🎮 Adresse : `{address}`"
     },
     "help": {
-      "body": "**Commandes disponibles :**\n`!status` — état du serveur\n`!address [adresse|off]` — affiche, enregistre ou efface l'adresse que tapent les joueurs\n`!logs [n]` — dernières lignes du log (défaut 40)\n`!sleep [delay Xh/Xm] [minutes] [--shutdown]` — sleep mode\n`!cancelsleep` — annule le sleep mode\n`!stop` — arrête le serveur\n`!restart` — redémarre le serveur\n`!shutdown` — arrête + éteint toute la machine\n`!backup` — sauvegarde le monde, les réglages et les mods\n`!maintenance on|off` — mode maintenance + MOTD\n`!sleepinfo on|off` — afficher/masquer le sleep mode dans le statut\n`!reload` — recharge le bot avec le code mis à jour sur disque\n`!fixschem [joueur]` — détecte et remplace les schematics .nbt corrompus (tous les joueurs si omis)\n**Shell (requiert !begin) :**\n`!begin` — ouvre une session shell sécurisée (📦 backup unique à l'ouverture)\n`!cmd`, `!ls`, `!cat`, `!mkdir`, `!mv`, `!cp`, `!rm`\n`!get <fichier>` — télécharge un fichier du serveur\n`!put [chemin]` (glisse le fichier dans le message Discord) — l'envoie sur le serveur\n`!endcmd` — ferme la session\n`!help` — ce message",
+      "body": "**Commandes disponibles :**\n`!status` — état du serveur\n`!address [adresse|auto|off]` — affiche ou choisit l'adresse que tapent les joueurs (auto : demandée à Playit)\n`!logs [n]` — dernières lignes du log (défaut 40)\n`!sleep [delay Xh/Xm] [minutes] [--shutdown]` — sleep mode\n`!cancelsleep` — annule le sleep mode\n`!stop` — arrête le serveur\n`!restart` — redémarre le serveur\n`!shutdown` — arrête + éteint toute la machine\n`!backup` — sauvegarde le monde, les réglages et les mods\n`!maintenance on|off` — mode maintenance + MOTD\n`!sleepinfo on|off` — afficher/masquer le sleep mode dans le statut\n`!reload` — recharge le bot avec le code mis à jour sur disque\n`!fixschem [joueur]` — détecte et remplace les schematics .nbt corrompus (tous les joueurs si omis)\n**Shell (requiert !begin) :**\n`!begin` — ouvre une session shell sécurisée (📦 backup unique à l'ouverture)\n`!cmd`, `!ls`, `!cat`, `!mkdir`, `!mv`, `!cp`, `!rm`\n`!get <fichier>` — télécharge un fichier du serveur\n`!put [chemin]` (glisse le fichier dans le message Discord) — l'envoie sur le serveur\n`!endcmd` — ferme la session\n`!help` — ce message",
       "shell_disabled": "🔒 Le shell est désactivé (`enable_shell`).",
       "poweroff_disabled": "🔒 `!shutdown` et `!sleep … --shutdown` sont désactivés (`enable_poweroff`)."
     },
@@ -183,10 +183,13 @@
       "busy": "⏳ Travail en cours (sauvegarde ou arrêt) : réessaie quand il sera fini."
     },
     "address": {
-      "current": "🎮 Adresse montrée aux joueurs : `{address}`\n`!address off` l'efface.",
-      "none": "Aucune adresse enregistrée. `!address play.example.com` en affiche une dans le statut.",
-      "saved": "✅ Adresse enregistrée : `{address}`\nToute personne qui voit le salon de statut peut la voir.",
-      "removed": "✅ Adresse retirée du statut.",
+      "manual": "🎮 Adresse montrée aux joueurs : `{address}`\nElle a été imposée à la main. `!address auto` la demande à Playit, `!address off` n'affiche rien.",
+      "auto": "🎮 Adresse montrée aux joueurs : `{address}`\nElle vient de Playit, pour le tunnel qui mène à ce serveur. Que Playit cite ce tunnel ne prouve pas qu'il fonctionne.",
+      "auto_disabled": "🎮 Adresse montrée aux joueurs : `{address}`\n⚠️ Elle vient de Playit, qui indique que ce tunnel est désactivé.",
+      "auto_last_known": "🎮 Adresse montrée aux joueurs : `{address}`\nC'est la dernière donnée par Playit, qui ne répond pas en ce moment.",
+      "auto_no_tunnel": "Aucune adresse affichée : Playit répond, mais n'a pas de tunnel vers le port de ce serveur.\n`!address play.example.com` en impose une.",
+      "auto_no_answer": "Aucune adresse affichée : Playit ne répond pas.\n`!address play.example.com` en impose une.",
+      "off": "Aucune adresse affichée (`!address off`). `!address auto` la demande à Playit, `!address play.example.com` en impose une.",
       "invalid": "❌ Ceci ne ressemble pas à une adresse. Exemples : `play.example.com`, `play.example.com:25566`, `203.0.113.7:25566`.",
       "not_saved": "❌ L'adresse n'a pas pu être enregistrée : {error}"
     }

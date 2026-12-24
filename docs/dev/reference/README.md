@@ -83,6 +83,7 @@ Pages land in batches; unchecked items below don't exist yet.
 - [x] `java-kit.nix` → [`templates/java-kit.nix.md`](templates/java-kit.nix.md)
 - [x] `minecraft-bot/mc_bot.py`, `locales/` and `bot_config.example.json` → [`templates/minecraft-bot/mc_bot.py.md`](templates/minecraft-bot/mc_bot.py.md)
 - [x] `minecraft-bot/mc_backup.py` → [`templates/minecraft-bot/mc_backup.py.md`](templates/minecraft-bot/mc_backup.py.md)
+- [x] `minecraft-bot/mc_playit.py` → [`templates/minecraft-bot/mc_playit.py.md`](templates/minecraft-bot/mc_playit.py.md)
 - [x] `minecraft-bot/bot.sh` → [`templates/minecraft-bot/bot.sh.md`](templates/minecraft-bot/bot.sh.md)
 - [x] `minecraft-server-kit.nix` → [`templates/minecraft-server-kit.nix.md`](templates/minecraft-server-kit.nix.md)
 - [x] `minecraft-server-start.sh` → [`templates/minecraft-server-start.sh.md`](templates/minecraft-server-start.sh.md)

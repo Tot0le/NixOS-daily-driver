@@ -73,7 +73,7 @@
       "address": "\n🎮 Address: `{address}`"
     },
     "help": {
-      "body": "**Available commands:**\n`!status` — server status\n`!address [address|off]` — show, set or remove the address players type\n`!logs [n]` — last log lines (default 40)\n`!sleep [delay Xh/Xm] [minutes] [--shutdown]` — sleep mode\n`!cancelsleep` — cancel sleep mode\n`!stop` — stop the server\n`!restart` — restart the server\n`!shutdown` — stop + power off the whole machine\n`!backup` — back up the world, the settings and the mods\n`!maintenance on|off` — maintenance mode + MOTD\n`!sleepinfo on|off` — show/hide sleep mode in status\n`!reload` — reload the bot with the code updated on disk\n`!fixschem [player]` — detect and replace corrupted .nbt schematics (all players if omitted)\n**Shell (requires !begin):**\n`!begin` — opens a secured shell session (📦 one-time backup on open)\n`!cmd`, `!ls`, `!cat`, `!mkdir`, `!mv`, `!cp`, `!rm`\n`!get <file>` — downloads a file from the server\n`!put [path]` (drag the file into the Discord message) — sends it to the server\n`!endcmd` — closes the session\n`!help` — this message",
+      "body": "**Available commands:**\n`!status` — server status\n`!address [address|auto|off]` — show or choose the address players type (auto: asked to Playit)\n`!logs [n]` — last log lines (default 40)\n`!sleep [delay Xh/Xm] [minutes] [--shutdown]` — sleep mode\n`!cancelsleep` — cancel sleep mode\n`!stop` — stop the server\n`!restart` — restart the server\n`!shutdown` — stop + power off the whole machine\n`!backup` — back up the world, the settings and the mods\n`!maintenance on|off` — maintenance mode + MOTD\n`!sleepinfo on|off` — show/hide sleep mode in status\n`!reload` — reload the bot with the code updated on disk\n`!fixschem [player]` — detect and replace corrupted .nbt schematics (all players if omitted)\n**Shell (requires !begin):**\n`!begin` — opens a secured shell session (📦 one-time backup on open)\n`!cmd`, `!ls`, `!cat`, `!mkdir`, `!mv`, `!cp`, `!rm`\n`!get <file>` — downloads a file from the server\n`!put [path]` (drag the file into the Discord message) — sends it to the server\n`!endcmd` — closes the session\n`!help` — this message",
       "shell_disabled": "🔒 The shell is disabled (`enable_shell`).",
       "poweroff_disabled": "🔒 `!shutdown` and `!sleep … --shutdown` are disabled (`enable_poweroff`)."
     },
@@ -183,10 +183,13 @@
       "busy": "⏳ Work in progress (a backup or a stop): try again once it is finished."
     },
     "address": {
-      "current": "🎮 Address shown to players: `{address}`\n`!address off` removes it.",
-      "none": "No address is set. `!address play.example.com` shows one in the status.",
-      "saved": "✅ Address saved: `{address}`\nEveryone who can see the status channel can see it.",
-      "removed": "✅ Address removed from the status.",
+      "manual": "🎮 Address shown to players: `{address}`\nIt was set by hand. `!address auto` asks Playit instead, `!address off` shows nothing.",
+      "auto": "🎮 Address shown to players: `{address}`\nIt comes from Playit, for the tunnel that leads to this server. That Playit lists the tunnel does not prove that it works.",
+      "auto_disabled": "🎮 Address shown to players: `{address}`\n⚠️ It comes from Playit, which says that this tunnel is disabled.",
+      "auto_last_known": "🎮 Address shown to players: `{address}`\nIt is the last one Playit gave: Playit does not answer now.",
+      "auto_no_tunnel": "No address is shown: Playit answers, but has no tunnel to this server's port.\n`!address play.example.com` sets one by hand.",
+      "auto_no_answer": "No address is shown: Playit does not answer.\n`!address play.example.com` sets one by hand.",
+      "off": "No address is shown (`!address off`). `!address auto` asks Playit, `!address play.example.com` sets one by hand.",
       "invalid": "❌ This does not look like an address. Examples: `play.example.com`, `play.example.com:25566`, `203.0.113.7:25566`.",
       "not_saved": "❌ The address could not be saved: {error}"
     }

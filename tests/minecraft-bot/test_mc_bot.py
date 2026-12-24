@@ -27,6 +27,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
+from fake_playit import FakeAgent, tunnel
+
 HERE = Path(__file__).resolve().parent
 BOT = HERE.parents[1] / "templates" / "minecraft-bot"
 sys.path[:0] = [str(HERE / "discord_stub"), str(BOT)]
@@ -111,7 +113,9 @@ class ServerFolder(unittest.TestCase):
 
     def write_config(self, **changes):
         path = self.bot / "bot_config.json"
-        path.write_text(json.dumps({**CONFIG, **changes}))
+        # Never the usual places: the real Playit of the machine may be there.
+        settings = {**CONFIG, "playit_socket": str(self.tmp / "playit.sock"), **changes}
+        path.write_text(json.dumps(settings))
         path.chmod(0o600)
 
     def finished_backups(self):
@@ -151,6 +155,11 @@ class Unit(ServerFolder):
         before = len(self.channel.sent)
         await module.on_message(self.message(text, **who))
         return "\n".join(self.channel.sent[before:])
+
+    def shown(self, module):
+        """The address in the status message, None if there is none."""
+        fields = {name: value for name, value in module.build_embed(True, False, 0, []).fields}
+        return fields.get("🎮 Server address", "").strip("`\n") or None
 
     def ask(self, module, text, **who):
         return asyncio.run(self.say(module, text, **who))
@@ -447,32 +456,28 @@ class Address(Unit):
         for text in refused:
             self.assertIsNone(module.parse_address(text), text)
 
-    def embed_of(self, module):
-        embed = module.build_embed(True, False, 0, [])
-        return {name: value for name, value in embed.fields}
-
     def test_set_show_and_remove(self):
         self.write_config()
         module = self.load()
         settings = (self.bot / "bot_config.json").read_bytes()
-        self.assertNotIn("🎮 Server address", self.embed_of(module))
+        self.assertIsNone(self.shown(module))
         self.assertNotIn("🎮", self.ask(module, "!status"))
-        self.assertIn("No address", self.ask(module, "!address"))
+        self.assertIn("Playit does not answer", self.ask(module, "!address"))
 
         with mock.patch.object(module, "update_status", mock.AsyncMock()) as update:
             self.assertIn("play.example.com:25566", self.ask(module, "!address play.example.com:25566"))
             update.assert_awaited_once()
-        self.assertIn("`play.example.com:25566`", self.ask(module, "!address"))
+        self.assertIn("set by hand", self.ask(module, "!address"))
         self.assertIn("`play.example.com:25566`", self.ask(module, "!status"))
-        self.assertEqual(self.embed_of(module)["🎮 Server address"], "```\nplay.example.com:25566\n```")
+        self.assertEqual(self.shown(module), "play.example.com:25566")
 
         for wrong in ("!address nope", "!address a.example.com b.example.com"):
             self.assertIn("does not look like", self.ask(module, wrong))
         module = self.load()  # another start of the bot
-        self.assertIn("play.example.com:25566", self.embed_of(module)["🎮 Server address"])
+        self.assertEqual(self.shown(module), "play.example.com:25566")
 
-        self.assertIn("removed", self.ask(module, "!address off"))
-        self.assertNotIn("🎮 Server address", self.embed_of(self.load()))
+        self.assertIn("No address is shown (", self.ask(module, "!address off"))
+        self.assertIsNone(self.shown(self.load()))
         self.assertEqual((self.bot / "bot_config.json").read_bytes(), settings)
 
     def test_only_the_owner_in_the_command_channel(self):
@@ -491,6 +496,92 @@ class Address(Unit):
                 self.assertIn("could not be saved", self.ask(module, "!address other.example.com"))
             self.assertEqual(path.read_bytes(), before)
             self.assertEqual(module.state["address"], "play.example.com")
+
+
+class AutomaticAddress(Unit):
+    """!address with a fake Playit agent."""
+
+    def setUp(self):
+        super().setUp()
+        with open(self.server / "server.properties", "a") as handle:
+            handle.write("server-port=25570\n")
+
+    def agent(self, *tunnels):
+        agent = FakeAgent(self.tmp / "playit.sock", tunnels)
+        self.addCleanup(agent.stop)
+        return agent
+
+    def refresh(self, module):
+        with mock.patch.object(module, "update_status", mock.AsyncMock()) as update:
+            answered = asyncio.run(module.refresh_playit_address())
+        return answered, update.await_count
+
+    def test_life_of_an_address(self):
+        module = self.load()
+        agent = self.agent(tunnel("voice.example.com:9000", 24454), tunnel("one.example.com:9001", 25570))
+        self.assertEqual(self.refresh(module), (True, 1))
+        self.assertEqual(self.shown(module), "one.example.com:9001")
+        self.assertEqual(self.refresh(module), (True, 0))  # nothing new, nothing sent
+        answer = self.ask(module, "!address")
+        self.assertIn("comes from Playit", answer)
+        self.assertIn("does not prove", answer)
+
+        agent.tunnels = [tunnel("two.example.com:9002", 25570, disabled=True)]
+        self.assertEqual(self.refresh(module), (True, 1))
+        self.assertIn("disabled", self.ask(module, "!address"))
+
+        agent.stop()
+        self.assertEqual(self.refresh(module), (False, 0))
+        module = self.load()  # another start, without Playit
+        self.assertEqual(self.shown(module), "two.example.com:9002")
+        self.assertIn("does not answer now", self.ask(module, "!address"))
+
+        self.agent(tunnel("voice.example.com:9000", 24454))
+        self.assertEqual(self.refresh(module), (True, 1))
+        self.assertIsNone(self.shown(module))
+        self.assertIn("no tunnel to this server's port", self.ask(module, "!address"))
+
+    def test_by_hand_comes_first(self):
+        module = self.load()
+        self.agent(tunnel("one.example.com:9001", 25570))
+        self.ask(module, "!address play.example.com")
+        self.refresh(module)
+        self.assertEqual(self.shown(module), "play.example.com")
+        self.assertEqual(self.shown(self.load()), "play.example.com")
+        self.assertIn("one.example.com:9001", self.ask(module, "!address auto"))
+        self.assertEqual(self.shown(module), "one.example.com:9001")
+        self.ask(module, "!address off")
+        self.refresh(module)
+        self.assertIsNone(self.shown(module))
+
+    def test_another_agent_does_not_remove_the_address(self):
+        module = self.load()
+        module.state["playit"] = {"address": "one.example.com:9001", "socket": "/elsewhere.sock", "disabled": False}
+        self.agent(tunnel("voice.example.com:9000", 24454))
+        self.assertEqual(self.refresh(module), (True, 0))
+        self.assertEqual(self.shown(module), "one.example.com:9001")
+
+    def test_unusable_state_file(self):
+        (self.server / ".bot_state.json").write_text('{"playit": ["x"]}')
+        self.assertIsNone(self.shown(self.load()))
+
+    def test_slow_agent_does_not_block_the_bot(self):
+        module = self.load()
+        self.agent(tunnel("one.example.com:9001", 25570)).delay = 10
+
+        async def scenario():
+            search = asyncio.create_task(module.refresh_playit_address())
+            started, longest = time.monotonic(), 0.0
+            while not search.done():
+                before = time.monotonic()
+                await asyncio.sleep(0.01)
+                longest = max(longest, time.monotonic() - before)
+            self.assertFalse(await search)
+            return time.monotonic() - started, longest
+
+        total, longest = asyncio.run(scenario())
+        self.assertLess(total, 3)
+        self.assertLess(longest, 0.5)
 
 
 class Doubts(Unit):
@@ -883,6 +974,17 @@ class Program(ServerFolder):
         self.assertEqual(second.wait(10), 1)
         second.reader.join(2)
         self.assertIn("already running for this server", second.text)
+
+    def test_address_from_playit(self):
+        """The bot asks by itself when it starts, and says nothing without Playit."""
+        self.running_bot()
+        time.sleep(1)
+        self.assertNotIn("Playit", self.outbox())
+        self.assertNotIn("🎮", self.outbox())
+        agent = FakeAgent(self.tmp / "playit.sock", [tunnel("one.example.com:9001", 25565)])
+        self.addCleanup(agent.stop)
+        self.tell("!reload")
+        self.wait_for(lambda: "one.example.com:9001" in self.outbox(), "address in the status")
 
     def test_reload(self):
         process = self.running_bot()

@@ -16,9 +16,9 @@ The Discord bot of one Minecraft server: a status message, a bridge between a ch
 
 **Texts.** `Translator` reads `locales/<language>.json`, then `en.json` for a missing key.
 
-**State.** `.bot_state.json`, in the server folder: the ID of the status message, the maintenance and sleep modes, the address set with `!address`, and the MOTD to put back after `!maintenance off`, in the escaped form of `server.properties`. `save_state` writes a temporary file, then renames it over the old one, so the file is never half-written. The bot never writes `bot_config.json`.
+**State.** `.bot_state.json`, in the server folder: the ID of the status message, the maintenance and sleep modes, the address set by hand and the last one Playit gave, and the MOTD to put back after `!maintenance off`, in the escaped form of `server.properties`. `save_state` writes a temporary file, then renames it over the old one, so the file is never half-written. The bot never writes `bot_config.json`.
 
-**Address.** `!address` stores what players type, once `parse_address` has checked its form: IPv4, IPv6 (in brackets when there is a port) or a name with at least one dot, in ASCII, and a port from 1 to 65535. It appears in the status message and in `!status` only when it is set. The new state is saved before the one in memory changes.
+**Address.** `shown_address` gives the address of the status message and of `!status`. The mode is `auto` until the owner chooses: the address then comes from Playit ([`mc_playit.py`](mc_playit.py.md)), asked when the bot starts and every minute, for the tunnel that leads to `server-port`. `!address <address>` sets one by hand, which comes first; `parse_address` checks its form: IPv4, IPv6 (in brackets when there is a port) or a name with at least one dot, in ASCII, and a port from 1 to 65535. Playit's answers go through the same check. Nothing is said in Discord when Playit does not answer: the last known address stays.
 
 **Who may do what.** `on_message` runs commands only for `owner_id` in `cmd_channel_id`. Any member can write in the chat channel, which is relayed with `tellraw`. The client is created with `AllowedMentions.none()`, so a player typing `@everyone` notifies nobody.
 
