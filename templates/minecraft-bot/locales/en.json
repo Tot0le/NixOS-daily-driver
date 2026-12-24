@@ -73,7 +73,7 @@
       "address": "\n🎮 Address: `{address}`"
     },
     "help": {
-      "body": "**Available commands:**\n`!status` — server status\n`!address [address|auto|off]` — show or choose the address players type (auto: asked to Playit)\n`!logs [n]` — last log lines (default 40)\n`!sleep [delay Xh/Xm] [minutes] [--shutdown]` — sleep mode (🔐 with `--shutdown`)\n`!cancelsleep` — cancel sleep mode\n`!stop` — stop the server\n`!restart` — restart the server\n`!shutdown` — stop + power off the whole machine 🔐\n`!backup` — back up the world, the settings and the mods 🔐\n`!maintenance on|off` — maintenance mode + MOTD\n`!sleepinfo on|off` — show/hide sleep mode in status\n`!reload` — reload the bot with the code updated on disk\n`!fixschem [player]` — detect and replace corrupted .nbt schematics (all players if omitted)\n**Shell (requires !begin):**\n`!begin` — opens a secured shell session (📦 one-time backup on open) 🔐\n`!cmd`, `!ls`, `!cat`, `!mkdir`, `!mv`, `!cp`, `!rm`\n`!get <file>` — downloads a file from the server\n`!put [path]` (drag the file into the Discord message) — sends it to the server\n`!endcmd` — closes the session\n`!help` — this message\n🔐 = asks for the password",
+      "body": "**Available commands:**\n`!status` — server status\n`!address [address|auto|off]` — show or choose the address players type (auto: asked to Playit)\n`!logs [n]` — last log lines (default 40)\n`!sleep [delay Xh/Xm] [minutes] [--shutdown]` — sleep mode 🔐\n`!cancelsleep` — cancel sleep mode\n`!stop` — stop the server 🔐\n`!restart` — restart the server 🔐\n`!shutdown` — stop + power off the whole machine 🔐\n`!backup` — back up the world, the settings and the mods 🔐\n`!maintenance on|off` — maintenance mode + MOTD\n`!sleepinfo on|off` — show/hide sleep mode in status\n`!reload` — reload the bot with the code updated on disk\n`!fixschem [player]` — detect and replace corrupted .nbt schematics (all players if omitted) 🔐\n**Shell (requires !begin):**\n`!begin` — opens a secured shell session (📦 one-time backup on open) 🔐\n`!cmd`, `!ls`, `!cat`, `!mkdir`, `!mv`, `!cp`, `!rm`\n`!get <file>` — downloads a file from the server\n`!put [path]` (drag the file into the Discord message) — sends it to the server\n`!endcmd` — closes the session\n`!help` — this message\n🔐 = asks for the password",
       "shell_disabled": "🔒 The shell is disabled (`enable_shell`).",
       "poweroff_disabled": "🔒 `!shutdown` and `!sleep … --shutdown` are disabled (`enable_poweroff`)."
     },
@@ -193,9 +193,13 @@
   "schem": {
     "dir_not_found": "❌ Directory not found: {dir}",
     "player_dir_not_found": "❌ Player directory not found: `{player}`",
-    "replaced": "✅ {player}/{file} ← replaced with {replacement}",
+    "replaced": "✅ {player}/{file} ← replaced with {replacement}\n   The damaged one is kept: {kept}",
     "no_replacement": "❌ {player}/{file}: no healthy replacement found",
-    "none_found": "✅ No corrupted schematic detected{scope}."
+    "none_found": "✅ No corrupted schematic detected{scope}.",
+    "outside": "⛔ {path}: outside the server's folder, left alone",
+    "error": "❌ {player}/{file}: left as it was ({error})",
+    "link": "⛔ {path}: a link, not followed",
+    "too_recent": "⏳ {player}/{file}: damaged, but written less than a minute ago (still being uploaded?), try again later"
   },
   "rcon": {
     "config_error_read": "Could not read server.properties",

@@ -49,7 +49,7 @@ Open `bot/bot_config.json`. For each ID, right-click the channel, or your own na
 | `language` | `"en"` or `"fr"` | `"en"` |
 | `start_with_server` | Whether the bot starts with the server ([below](#start-the-bot)) | `true` |
 | `enable_shell` | Commands on your machine from Discord ([read this first](#the-remote-shell)) | `false` |
-| `shell_password` | The password asked by `!backup`, `!shutdown`, `!sleep … --shutdown` and `!begin` ([below](#the-password)). Without it, they are refused | empty |
+| `shell_password` | The password that the bot asks before it stops, backs up or changes anything important ([below](#the-password)). Without it, those commands are refused | empty |
 | `shell_timeout_minutes` | Closes the shell after this many minutes without a command | `10` |
 | `playit_socket` | Where Playit listens, if not in a usual place ([below](#show-the-address-to-your-players)) | absent |
 | `enable_poweroff` | Lets the bot power off the machine ([below](#power-off-the-machine)) | `false` |
@@ -74,25 +74,25 @@ The first start downloads Python and `discord.py`. Only one bot can run per serv
 
 ## Commands
 
-You type them in the commands channel. The bot ignores everyone else.
+You type them in the commands channel. The bot ignores everyone else. 🔐 marks those that ask for [the password](#the-password).
 
 | Command | What it does |
 |---|---|
 | `!status`, `!logs [n]` | State of the server, last lines of its log |
 | `!address [address]` | Shows or sets the address players type ([below](#show-the-address-to-your-players)) |
-| `!stop`, `!restart` | Stops or restarts the server |
-| `!backup` | Backs up the server ([below](#back-up)) |
-| `!shutdown` | Stops the server and powers off the machine ([below](#power-off-the-machine)) |
-| `!sleep [delay 1h30m] [minutes]` | Stops the server once it has been empty for that long (10 minutes if you give nothing); `!cancelsleep` cancels |
+| `!stop`, `!restart` 🔐 | Stops or restarts the server |
+| `!backup` 🔐 | Backs up the server ([below](#back-up)) |
+| `!shutdown` 🔐 | Stops the server and powers off the machine ([below](#power-off-the-machine)) |
+| `!sleep [delay 1h30m] [minutes]` 🔐 | Stops the server once it has been empty for that long (10 minutes if you give nothing); `!cancelsleep` cancels |
 | `!maintenance on` / `off` | Shows a maintenance message, then puts your own back |
 | `!sleepinfo on` / `off` | Shows or hides the sleep mode in the status message |
-| `!fixschem [player]` | Repairs damaged schematics (Create mod) |
+| `!fixschem [player]` 🔐 | Repairs damaged schematics, of all players or of one (Create mod): each damaged `.nbt` file of `schematics/uploaded/` is replaced with the closest healthy one of the same series. The damaged one is kept next to it, as `<file>.broken`, and the bot says where. It never touches a file outside the server's folder, follows no link, and leaves alone a file written less than a minute ago, which may still be on its way |
 | `!reload` | Restarts the bot, with its new settings or its new code (not while a sleep mode is active: `!cancelsleep` first) |
 | `!help` | The whole list |
 
 ## The password
 
-Your Discord account is what gives you access to the bot. So that a stolen account is not enough to fill your disk or power off your machine, `!backup`, `!shutdown`, `!sleep … --shutdown` and `!begin` also ask for `shell_password`, **every time**:
+Your Discord account is what gives you access to the bot. So that a stolen account is not enough to stop your server, fill your disk or power off your machine, `!stop`, `!restart`, `!sleep`, `!shutdown`, `!backup`, `!fixschem` and `!begin` also ask for `shell_password`, **every time**:
 
 1. type the command;
 2. the bot asks for the password and **names the command it is for: check that it is yours**;
@@ -103,11 +103,11 @@ Choose a password of 12 characters or more that you use nowhere else, above all 
 - **Two of these commands at the same time cancel each other.** If you typed only one, someone else is using your account: do not send your password, and change your Discord password.
 - **After 5 wrong passwords in a row**, all commands together, the bot accepts none for 15 minutes, even if it is restarted. A thief can block you that way again and again: you then have to act on the machine itself.
 - A password sent too late is deleted too. For two minutes, the bot deletes every message that is not a command, whatever it says.
-- If the disk is full, the bot cannot count the attempts, and refuses every password until there is room again.
+- If the disk is full, the bot cannot count the attempts, and refuses every password until there is room again. You can still stop the server from its console.
 
 **What the password does not protect you from.** Someone who is reading your commands channel *while you type the password* sees it before the bot deletes it. If you think that your account was used by someone else, do not type it: change your Discord password first, then `shell_password`.
 
-**The other commands ask for nothing.** Someone who has your Discord account can stop or restart your server, put it in maintenance, read the last lines of its log (which can hold the names and IP addresses of your players), change the address shown in the status, make `!fixschem` replace damaged `.nbt` files, or use a shell session that you left open. Protect your account with two-factor authentication, keep the commands channel private, and close your shell sessions with `!endcmd`.
+**The other commands ask for nothing.** Someone who has your Discord account can read the last lines of your server's log (which can hold the names and IP addresses of your players), change the address shown in the status, announce a false maintenance, cancel a sleep mode, restart the bot, or use a shell session that you left open. Protect your account with two-factor authentication, keep the commands channel private, and close your shell sessions with `!endcmd`.
 
 ## Show the address to your players
 
