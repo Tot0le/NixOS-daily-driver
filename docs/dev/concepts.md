@@ -126,7 +126,7 @@ Home Manager's `home.stateVersion` is kept at `25.11` on purpose: it records the
 
 Some settings are deliberately not managed by Nix, because an application rewrites them or because they are personal:
 
-- `~/.config/serpantinum/settings.json`: written by the Home Manager module **only if it does not exist yet**. Changing `programs.serpantinum.settings` later has no effect while the file exists; use the application's settings window, or delete the file to apply the Nix values again.
+- `~/.config/serpantinum/settings.json`: written by the Home Manager module **only if it does not exist yet**. Changing `programs.serpantinum.settings` later has no effect while the file exists; use the application's settings window, or delete the file to apply the Nix values again. `hyprland-custom.nix` sets two starting values: no automatic suspend, and no daily request to the server where Serpantinum's author counts the users (`general.dailyPing`, sent by default since v2.6.0).
 - `~/.config/hypr/local.lua`: a user's own Hyprland overrides, never overwritten.
 - `~/.config/shortcuts-override.json`: GNOME shortcut changes made in the GNOME settings (see [shortcuts](../user/shortcuts.md#the-gnome-side)).
 - `~/.config/git/identity`: the Git name and e-mail, for accounts whose flake lists `users/features/git.nix`. The repository contains no identity; `user.useConfigOnly = true` makes Git refuse to commit without one instead of guessing.
