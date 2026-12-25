@@ -251,8 +251,17 @@ On the maintainer's desktop, 25 December 2026, Serpantinum v2.7.4 (`1ef8f80`), b
 
 On the maintainer's desktop (`hosts/nixos`), 25 December 2026, Serpantinum v2.7.4 activated on the account `anatole`, as reported by the maintainer: the bar, the theme, the shortcuts, the sound, the lock screen, and Ski on `SUPER + E` were tried for real, and all work.
 
+On the maintainer's desktop, 25 December 2026, `my.fileManager` (Ski or Nautilus), on copies of the maintainer's flake in a scratch folder, with `etc-nixos` overridden to a separate working tree. Built only, nothing activated:
+
+- The maintainer's flake unchanged: `nix store diff-closures` against the current generation printed nothing. Moved to `extraSpecialArgs`, without its own Ski line: Ski 0.7.7 in the profile, `ski` on `SUPER + E`, its D-Bus services and the two `*-mimeapps.list` files. With `my.fileManager = "nautilus"`: none of these.
+- The same flake on Serpantinum v2.3.0, and a new `simple` account: Nautilus, no error, no warning. A new `all-Feature` account: Ski. `"ski"` on a flake without `extraSpecialArgs`: Nautilus, and the warning.
+- With a temporary home and those files, `gio mime inode/directory` and `xdg-mime query default inode/directory` answered `ski.desktop` with `XDG_CURRENT_DESKTOP` set to `Hyprland` and to `GNOME`, and `text/html` still answered Firefox from `mimeapps.list`.
+- On a private session bus (`dbus-run-session`), with a virtual screen and a temporary home, `ShowItems` of `org.freedesktop.FileManager1` started Ski, which then owned that name.
+- The GNOME shortcut script, with a temporary home and a stand-in `dconf`: a saved `nautilus`, or a store path ending in `ski`, became `ski` and kept its key; a saved `thunar` stayed.
+
 ## Not verified
 
+- Ski as the file manager in a real session (25 December 2026, see Verified): "Show in folder" from Firefox and other applications, and everything under GNOME, where Ski was never seen running. What GNOME's desktop icons open folders with was not checked.
 - The `chown` of `/etc/nixos` that `install.sh` runs before its build (10 December 2026): that root's `nixos-rebuild boot` still works on a repository it no longer owns is expected from the maintainer's own machine, whose repository belongs to the maintainer's account, and was not run in an installation.
 - The warnings of `install.sh` (an installer of another release, a logged-in account the configuration does not declare) and its reboot offer: the run of 7 December 2026 did not report on them. The release check and the `system.stateVersion` limit added on 9 December 2026 were only run with stand-in commands (`nixos-version`, `useradd`, `nixos-rebuild`, …) in a private mount namespace, on a copy of the repository: a newer release, and a pre-release image reported as `26.11pre…`, stopped before the questions, `y` went on and recorded 26.05 instead of 26.11, a `system.stateVersion` of 26.11 read from the old configuration was also recorded as 26.05, an older release only printed the upgrade message, and an unreadable `flake.nix` release stopped.
 - A new account's flake being pinned to the system's nixpkgs revision: the virtual machine of 7 December 2026 built such a flake (the `all-Feature` account's), but whether the revision written in them was the system's was not checked.
