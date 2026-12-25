@@ -147,6 +147,13 @@ in
     # The Hyprland autostart launches the daemon; the default systemd unit is
     # tied to graphical-session.target and would also start in a GNOME session
     systemd.enable = false;
+    # Only the starting values of a new account: the module writes settings.json
+    # once, and the shell owns the file afterwards
+    settings = {
+      # Upstream suspends after ten minutes by default, and suspend hard-locks
+      # the desktop hosts/nixos (docs/dev/maintainer-notes.md)
+      idle.actions.suspend.enabled = lib.mkDefault false;
+    };
   };
 
   assertions = [
