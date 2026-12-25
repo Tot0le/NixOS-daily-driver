@@ -24,7 +24,9 @@ if [ -n "$old" ] && tr '\0' ' ' < "/proc/$old/cmdline" 2> /dev/null | grep -q 'q
   kill -KILL "$old"
 fi
 
-setsid quickshell --path "$shell" > /dev/null 2>&1 9>&- &
+# Without Quickshell's crash handler: it would open a report window and restart
+# the program under a command line that the check above does not recognise
+QS_DISABLE_CRASH_HANDLER=1 setsid quickshell --path "$shell" > /dev/null 2>&1 9>&- &
 new=$!
 echo "$new" > "$run/overview.pid"
 

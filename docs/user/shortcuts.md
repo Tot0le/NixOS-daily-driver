@@ -131,7 +131,7 @@ If the build stops on two shortcuts on the same key, one of your own already use
 
 `SUPER + TAB` shows the ten workspaces with their windows, and the drawers below them. `SUPER + TAB` again, `Escape`, or a click outside closes it.
 
-- **Click** a workspace or a window to go to it. Clicking a drawer, or a window in it, goes to the workspace of that drawer and opens it; the shared drawer ("Tiroir commun") opens on the workspace you are on.
+- **Click** a workspace or a window to go to it. Clicking a drawer, or a window in it, goes to the workspace of that drawer and opens it (a click beside the windows of a drawer that is already open hides it); the shared drawer ("Tiroir commun") opens on the workspace you are on.
 - **Drag** a window to another workspace or to a drawer to move it there; the overview stays open. The shared drawer is always shown, even empty; the others appear once they hold a window.
 - **Middle-click** a window to close it.
 - **Keyboard:** the arrows, the number keys (without `SHIFT` on a French keyboard) and the mouse wheel change workspace while the overview stays open.
@@ -145,6 +145,8 @@ An account created before the end of December 2026 does not have it. To get it, 
 ```nix
           "${etc-nixos}/users/features/hyprland-overview.nix"
 ```
+
+If the build stops on two shortcuts on the same key, one of your own already uses `SUPER + TAB`: move yours, or leave the line out.
 
 ## Key strings
 
