@@ -153,6 +153,9 @@ in
       # Upstream suspends after ten minutes by default, and suspend hard-locks
       # the desktop hosts/nixos (docs/dev/maintainer-notes.md)
       idle.actions.suspend.enabled = lib.mkDefault false;
+      # Upstream counts its users with a daily request to its author's server;
+      # opting in is left to each account
+      general.dailyPing = lib.mkDefault false;
     };
   };
 
