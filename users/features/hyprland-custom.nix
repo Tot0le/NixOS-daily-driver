@@ -11,6 +11,10 @@ let
   # for GNOME but are not pushed to Hyprland.
   coveredByUpstream = [ "volUp" "volDown" "mute" "play" "next" "prev" ];
 
+  # Each account pins its own Serpantinum, so an older one can still need a tool
+  # that newer versions replaced
+  serpantinumOlderThan = lib.versionOlder config.programs.serpantinum.package.version;
+
   # The shortcuts the account's features declared (see base.nix), so that a
   # dropped feature takes its shortcut with it. Fans were never bound here.
   hyprlandShortcuts = removeAttrs (
@@ -208,8 +212,6 @@ in
   # Tools called by the upstream autostart and keybindings, plus what the
   # catalog shortcuts and the shell UI need
   home.packages = with pkgs; [
-    cliphist                   # clipboard history
-    easyeffects                # audio effects
     playerctl                  # media keys
     pamixer                    # volume entries of the shared catalog (GNOME)
     pulseaudio                 # provides pactl, called by the shell (client tools only: the server stays disabled)
@@ -219,5 +221,8 @@ in
     tree
     ripgrep
     fd
-  ];
+  ]
+  # Started by the autostart of older versions; newer ones use their own programs
+  ++ lib.optional (serpantinumOlderThan "2.3.2") easyeffects  # audio effects
+  ++ lib.optional (serpantinumOlderThan "2.6.4") cliphist;    # clipboard history
 }
