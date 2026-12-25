@@ -4,7 +4,7 @@
 
 ## What it is for
 
-Upstream's defaults for the option `my.serpantinum.shortcuts`, and the reference list of Serpantinum's own shortcuts. Every upstream shortcut appears once as a line: left commented out it keeps Serpantinum's key; uncommented, with a new key on the right it would be moved, with `null` disabled, for every Hyprland account that does not override it. The header names the version it was written against, v2.3.0, says it was generated from Serpantinum's `keybinds.lua`, and tells the reader not to edit the file for one machine or account but to copy a line into their own flake. Workspaces are not listed: they are bound in `hyprland-custom.nix` by key code.
+Upstream's defaults for the option `my.serpantinum.shortcuts`, and the reference list of Serpantinum's own shortcuts. Every upstream shortcut appears once as a line: left commented out it keeps Serpantinum's key; uncommented, with a new key on the right it would be moved, with `null` disabled, for every Hyprland account that does not override it. The header names the version it was written against, v2.7.4, says it was generated from Serpantinum's `keybinds.lua`, and tells the reader not to edit the file for one machine or account but to copy a line into their own flake. Workspaces are not listed: they are bound in `hyprland-custom.nix` by key code.
 
 ## Why it exists
 

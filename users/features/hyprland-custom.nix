@@ -194,7 +194,8 @@ in
 
       -- Workspaces by physical key code, so they work on AZERTY, where the digit
       -- row needs Shift. Bound straight to Hyprland instead of going through
-      -- `serpantinum msg workspace`, which does nothing under a Lua config.
+      -- `serpantinum msg workspace`, which does nothing under a Lua config
+      -- before Serpantinum v2.6.0.
       -- Wrapped in pcall: a mistake here must not take the shortcuts above down.
       for i = 1, 10 do
         local code = "code:" .. (9 + i)

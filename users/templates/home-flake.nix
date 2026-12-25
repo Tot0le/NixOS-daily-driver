@@ -26,12 +26,12 @@
       # Used as a plain source tree, not as a flake
       flake = false;
     };
-    # Serpantinum at the revision this configuration was tested with (v2.3.0):
+    # Serpantinum at the revision this configuration was built with (v2.7.4):
     # without a revision, each new account would get whatever upstream has that
     # day, which nobody has built here. `nix flake update serpantinum` does not
     # move it. To update, put another revision in place of this one and build
     # before switching: see /etc/nixos/docs/user/updating.md (Update Serpantinum).
-    serpantinum.url = "github:ilyamiro/serpantinum/e0c1d79375bc7adfd01fecb8a4e319d521df1ea9";
+    serpantinum.url = "github:ilyamiro/serpantinum/1ef8f80b86c7c11413aaea291e3cceaefe6d51bf";
   };
 
   outputs = { nixpkgs, home-manager, etc-nixos, serpantinum, ... }:
