@@ -77,7 +77,7 @@ rm -f result
 **Keep only the branch the machine runs checked out in `/etc/nixos`.** The accounts follow `HEAD`: an account that updates while another branch is checked out takes that branch. Work on any other branch in a separate working tree, which shares the repository but leaves `/etc/nixos` on its branch:
 
 ```bash
-git -C /etc/nixos worktree add ~/dev/<name> <branch>
+git -C /etc/nixos worktree add <folder> <branch>
 ```
 
 Rewriting the history of the branch the accounts follow (a squash, a rebase), or checking out another branch in `/etc/nixos` and deleting the old one, can leave an account's lock naming a commit the repository no longer has; what Nix does then is not verified ([status](status.md#not-verified)). Once the new history is checked out in `/etc/nixos`, each account runs `nix flake update etc-nixos` when it chooses, which locks a commit of the new history.
