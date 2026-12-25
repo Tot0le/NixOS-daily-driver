@@ -271,7 +271,20 @@ On the maintainer's desktop, 25 December 2026, the drawers (`users/features/hypr
 
 On the maintainer's desktop (`hosts/nixos`), 25 December 2026, as reported by the maintainer: the file manager, kitty and the drawers were activated, and all work.
 
+In a virtual machine, 25 December 2026, the overview (`users/features/hyprland-overview.nix`). It was made with nixpkgs' `testers.runNixOSTest`, without a graphics card (software rendering), and ran Hyprland 0.55.4, Serpantinum v2.7.4 with its shell started, Quickshell 0.3.2 and the features of the branch, with real key presses and a virtual mouse:
+
+- quickshell-overview at `4fc131d`, unmodified, next to Serpantinum: opening, `Escape`, a click on a workspace, on a window and on a window in a drawer, and moving a window by dragging it all worked. What the patch changes was seen there: a drawer opened over another workspace stayed open on `SUPER + S`, the digit row needed `SHIFT` on AZERTY, and a floating window lost its floating state when dragged.
+- With the feature: `SUPER + TAB` and `Escape`; clicks and drags between workspaces, drawers and the shared drawer; a named workspace and its drawer; a floating window, which kept its place and size; a window in full screen; the digit row without `SHIFT`; a second, virtual screen, also at 2560x1440 with a scale of 1.25 and plugged in while the overview ran.
+- Killed while open: the keyboard came back, Hyprland and Serpantinum kept running, and the next `SUPER + TAB` started it again. Frozen with `SIGSTOP` while open: the other shortcuts still worked, and `SUPER + TAB` replaced it. Two quick presses at the first start left one program. It kept working after `hyprctl reload`, `serpantinum reload` and `serpantinum kill`.
+- A new theme file, light then dark, changed its colours at the next opening without a restart; without the file, it used Serpantinum's default colours.
+- Memory (PSS): nothing before the first use; about 100 to 120 MB closed, with no growth after more than 30 openings; about 300 to 340 MB open with 6 windows on one screen; 840 MB open with 12 windows on two screens, back to 100 MB once closed. Without a graphics card the images of the windows are counted there; on a real one the figures may differ.
+- With nixpkgs' Quickshell 0.3.0 instead: opening and a click on a workspace worked.
+- Leaving Hyprland ended it. A version started from another path was replaced at the next `SUPER + TAB`.
+- Built only, on the maintainer's desktop: on a copy of the maintainer's flake, without the feature's line, the generated Hyprland files differ from those in use by the new function of `drawers.lua` alone; with it, by the shortcut and the program's settings. `nix store diff-closures` between `main` and the branch printed nothing for `nixos` and `nixos-victus`.
+
 ## Not verified
+
+- The overview in a real session (25 December 2026, see Verified): on a graphics card, with the memory it takes there, on the maintainer's keyboards and with two real screens.
 
 - The drawers in a real session, what the maintainer's report of 25 December 2026 does not detail (see Verified): a real three-finger swipe on the laptop, and two real screens.
 - The right-click entries that open kitty (25 December 2026): "Open in terminal" in Ski, whose use of `managed.json` was read in its code, and "Open in Kitty" in Nautilus. The maintainer's report of that day says that kitty works, not which entries were clicked.

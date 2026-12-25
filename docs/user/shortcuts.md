@@ -125,6 +125,27 @@ An account created before the end of December 2026 does not have the drawers. To
 
 If the build stops on two shortcuts on the same key, one of your own already uses one of these: move yours, or leave the line out.
 
+## Overview
+
+*Only under Hyprland, for an account whose flake lists `hyprland-overview.nix`.*
+
+`SUPER + TAB` shows the ten workspaces with their windows, and the drawers below them. `SUPER + TAB` again, `Escape`, or a click outside closes it.
+
+- **Click** a workspace or a window to go to it. Clicking a drawer, or a window in it, goes to the workspace of that drawer and opens it; the shared drawer ("Tiroir commun") opens on the workspace you are on.
+- **Drag** a window to another workspace or to a drawer to move it there; the overview stays open. The shared drawer is always shown, even empty; the others appear once they hold a window.
+- **Middle-click** a window to close it.
+- **Keyboard:** the arrows, the number keys (without `SHIFT` on a French keyboard) and the mouse wheel change workspace while the overview stays open.
+
+With two screens, it opens on both, and each shows everything; the windows of the other screen are paler. The colours are those of your Serpantinum theme.
+
+It is a program of its own, started the first time you press the shortcut: that first time takes about a second longer. If it crashes or freezes, the rest of the desktop goes on, and `SUPER + TAB` starts it again.
+
+An account created before the end of December 2026 does not have it. To get it, add this line under the one for `hyprland-drawers.nix`, fetch the shared configuration and [apply the change](updating.md#apply-a-change-made-in-this-repository), then run `hyprctl reload`:
+
+```nix
+          "${etc-nixos}/users/features/hyprland-overview.nix"
+```
+
 ## Key strings
 
 - The modifier keys are written `SUPER` (the Windows key), `CTRL`, `SHIFT` and `ALT`, joined with ` + `: `SUPER + SHIFT + R`.
