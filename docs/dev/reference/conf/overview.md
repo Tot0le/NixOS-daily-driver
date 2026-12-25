@@ -15,6 +15,7 @@ The program works unmodified, but knows nothing of the [drawers](hypr.md), of an
 **`overview.patch`** changes the program's QML files:
 
 - the special workspaces become "Tiroirs": each tile has its name, the shared drawer comes first, those of every screen are shown, and the tile that creates a special workspace no shortcut opens is gone;
+- the number of a workspace that holds windows, which they hid, is shown on a small label like the drawers' names;
 - a click on a drawer calls `reveal` of [`drawers.lua`](hypr.md) instead of opening it over the current workspace;
 - the digit row is read by position;
 - releasing `SUPER` no longer goes back to the workspace chosen earlier with the arrows or the digits, which belongs to upstream's Alt-Tab mode, not used here;

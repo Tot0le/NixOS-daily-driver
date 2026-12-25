@@ -48,7 +48,7 @@ index f399a3a..e677cca 100644
                          if (position <= workspacesPerGroup) {
                              targetId = minWorkspaceId + position - 1;
 diff --git a/modules/overview/OverviewWidget.qml b/modules/overview/OverviewWidget.qml
-index 0629e78..4d11fbc 100644
+index 0629e78..d4f188c 100644
 --- a/modules/overview/OverviewWidget.qml
 +++ b/modules/overview/OverviewWidget.qml
 @@ -81,8 +81,6 @@ Item {
@@ -158,6 +158,15 @@ index 0629e78..4d11fbc 100644
              if (root.stripWorkspaceSelector(win) !== trimmedSelector)
                  continue;
  
+@@ -627,7 +639,7 @@ Item {
+ 
+                             StyledText {
+                                 anchors.centerIn: parent
+-                                visible: !workspace.showWallpaper
++                                visible: !workspace.showWallpaper && !root.workspaceHasWindows(workspaceValue)
+                                 text: workspaceValue
+                                 font {
+                                     pixelSize: root.workspaceNumberSize * root.scale
 @@ -678,17 +690,17 @@ Item {
              WorkspaceStrip {
                  overview: root
@@ -211,11 +220,76 @@ index 0629e78..4d11fbc 100644
                                  } else {
                                      Hyprland.dispatch(`movetoworkspacesilent ${targetSpecialWorkspace}, address:${window.windowData?.address}`)
                                  }
+@@ -899,6 +916,22 @@ Item {
+                 }
+             }
+ 
++            Repeater { // Numbers of the workspaces whose windows hide them
++                model: root.workspacesShown
++                delegate: TileLabel {
++                    required property int index
++                    readonly property int rowIndex: Math.floor(index / Config.options.overview.columns)
++                    readonly property int colIndex: index % Config.options.overview.columns
++                    readonly property int workspaceValue: root.getWorkspaceInCell(rowIndex, colIndex)
++                    visible: root.workspaceHasWindows(workspaceValue)
++                    x: (root.workspaceImplicitWidth + workspaceSpacing) * colIndex + margin
++                    y: (root.workspaceImplicitHeight + workspaceSpacing) * root.getVisibleRowPosition(rowIndex) + root.workspaceImplicitHeight - height - margin
++                    z: root.windowDraggingZ - 2
++                    tileWidth: root.workspaceImplicitWidth
++                    text: workspaceValue
++                }
++            }
++
+             Rectangle { // Focused workspace indicator
+                 id: focusedWorkspaceIndicator
+                 visible: root.activeWorkspaceHasNumber || GlobalStates.overviewSelectedWorkspaceId >= 0
+diff --git a/modules/overview/TileLabel.qml b/modules/overview/TileLabel.qml
+new file mode 100644
+index 0000000..0e27ab5
+--- /dev/null
++++ b/modules/overview/TileLabel.qml
+@@ -0,0 +1,28 @@
++import QtQuick
++import "../../common"
++import "../../common/functions"
++import "../../common/widgets"
++
++// Name of a tile, in its bottom left corner, above the windows
++Rectangle {
++    id: root
++    property string text: ""
++    property real tileWidth: 0
++    readonly property real margin: 6
++
++    width: Math.min(tileWidth - 2 * margin, name.implicitWidth + 16)
++    height: name.implicitHeight + 6
++    radius: height / 2
++    color: ColorUtils.applyAlpha(Appearance.colors.colLayer0, 0.9)
++
++    StyledText {
++        id: name
++        anchors.fill: parent
++        anchors.leftMargin: 8
++        anchors.rightMargin: 8
++        text: root.text
++        elide: Text.ElideRight
++        font.weight: Font.DemiBold
++        color: Appearance.colors.colOnLayer1
++    }
++}
 diff --git a/modules/overview/WorkspaceStrip.qml b/modules/overview/WorkspaceStrip.qml
-index a6a07fb..1370aa5 100644
+index a6a07fb..257b823 100644
 --- a/modules/overview/WorkspaceStrip.qml
 +++ b/modules/overview/WorkspaceStrip.qml
-@@ -20,6 +20,8 @@ Item {
+@@ -6,6 +6,7 @@ import "../../common"
+ import "../../common/functions"
+ import "../../common/widgets"
+ import "../../services"
++import "."
+ 
+ Item {
+     id: root
+@@ -20,6 +21,8 @@ Item {
      property bool onlyCurrentMonitor: true
      property string emptyWallpaperPath: ""
      property string activeWorkspace: ""
@@ -224,7 +298,7 @@ index a6a07fb..1370aa5 100644
      // Emitted after the overview has already been closed
      signal tileClicked(string workspace)
  
-@@ -37,7 +39,7 @@ Item {
+@@ -37,7 +40,7 @@ Item {
          if (!root.fitToWindows)
              return maxAspect;
          for (const name of workspaces) {
@@ -233,7 +307,7 @@ index a6a07fb..1370aa5 100644
              const width = geometry?.width;
              const height = geometry?.height;
              if (!Number.isFinite(width) || !Number.isFinite(height) || height <= 0)
-@@ -116,7 +118,7 @@ Item {
+@@ -116,7 +119,7 @@ Item {
                          id: specialWorkspaceTile
                          required property string modelData
                          property string specialName: modelData
@@ -242,7 +316,7 @@ index a6a07fb..1370aa5 100644
                          property color baseColor: ColorUtils.mix(Appearance.colors.colLayer1, Appearance.colors.colLayer0, 0.52)
                          property bool hasWindowBounds: Number.isFinite(specialGeometry?.width)
                              && Number.isFinite(specialGeometry?.height)
-@@ -251,8 +253,8 @@ Item {
+@@ -251,8 +254,8 @@ Item {
                                      availableWorkspaceHeight: specialWorkspaceContent.height
                                      positionBaseX: Number.isFinite(specialWorkspaceTile.specialGeometry?.x) ? specialWorkspaceTile.specialGeometry.x : ((monitor?.x ?? 0) + (monitor?.reserved?.[0] ?? 0))
                                      positionBaseY: Number.isFinite(specialWorkspaceTile.specialGeometry?.y) ? specialWorkspaceTile.specialGeometry.y : ((monitor?.y ?? 0) + (monitor?.reserved?.[1] ?? 0))
@@ -253,7 +327,7 @@ index a6a07fb..1370aa5 100644
                                      xOffset: 0
                                      yOffset: 0
                                      widgetMonitorId: overview.monitor?.id ?? -1
-@@ -322,7 +324,7 @@ Item {
+@@ -322,7 +325,7 @@ Item {
                                                  overview.captureFloatingForMove(specialWindow.windowData, -1, targetSpecialWorkspace)
                                                  // Idk
                                                  if (Hyprland.usingLua) {
@@ -262,7 +336,7 @@ index a6a07fb..1370aa5 100644
                                                  } else {
                                                      Hyprland.dispatch(`movetoworkspacesilent ${targetSpecialWorkspace}, address:${specialWindow.windowData?.address}`)
                                                  }
-@@ -350,7 +352,9 @@ Item {
+@@ -350,7 +353,9 @@ Item {
                                                  return;
                                              if (event.button === Qt.LeftButton) {
                                                  GlobalStates.overviewOpen = false;
@@ -273,35 +347,31 @@ index a6a07fb..1370aa5 100644
                                                      Hyprland.dispatch(`hl.dsp.focus({ window = 'address:${windowData.address}' })`);
                                                  } else {
                                                      Hyprland.dispatch(`focuswindow address:${windowData.address}`);
-@@ -376,6 +380,28 @@ Item {
+@@ -376,6 +381,15 @@ Item {
                              }
                          }
  
-+                        Rectangle { // Name, above the windows
++                        TileLabel {
 +                            visible: root.tileLabel !== null
 +                            anchors.left: parent.left
 +                            anchors.bottom: parent.bottom
-+                            anchors.margins: 6
-+                            width: Math.min(parent.width - 12, tileName.implicitWidth + 16)
-+                            height: tileName.implicitHeight + 6
-+                            radius: height / 2
-+                            color: ColorUtils.applyAlpha(Appearance.colors.colLayer0, 0.9)
-+
-+                            StyledText {
-+                                id: tileName
-+                                anchors.fill: parent
-+                                anchors.leftMargin: 8
-+                                anchors.rightMargin: 8
-+                                text: root.tileLabel ? root.tileLabel(specialWorkspaceTile.specialName) : ""
-+                                elide: Text.ElideRight
-+                                font.weight: Font.DemiBold
-+                                color: Appearance.colors.colOnLayer1
-+                            }
++                            anchors.margins: margin
++                            tileWidth: parent.width
++                            text: root.tileLabel ? root.tileLabel(specialWorkspaceTile.specialName) : ""
 +                        }
 +
                          Rectangle { // Active workspace outline, above wallpaper, tint and windows
                              anchors.fill: parent
                              visible: specialWorkspaceTile.isActive
+diff --git a/modules/overview/qmldir b/modules/overview/qmldir
+index f86dc98..b53be12 100644
+--- a/modules/overview/qmldir
++++ b/modules/overview/qmldir
+@@ -3,3 +3,4 @@ OverviewWidget 1.0 OverviewWidget.qml
+ OverviewWindow 1.0 OverviewWindow.qml
+ WorkspaceStrip 1.0 WorkspaceStrip.qml
+ ScrollingOverviewWidget 1.0 ScrollingOverviewWidget.qml
++TileLabel 1.0 TileLabel.qml
 diff --git a/services/HyprlandData.qml b/services/HyprlandData.qml
 index 86dadc8..d1b8980 100644
 --- a/services/HyprlandData.qml
