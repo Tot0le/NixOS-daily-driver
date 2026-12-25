@@ -18,11 +18,13 @@ The program works unmodified, but knows nothing of the [drawers](hypr.md), of an
 - a click on a drawer calls `reveal` of [`drawers.lua`](hypr.md) instead of opening it over the current workspace;
 - the digit row is read by position;
 - releasing `SUPER` no longer goes back to the workspace chosen earlier with the arrows or the digits, which belongs to upstream's Alt-Tab mode, not used here;
+- names are quoted for Lua, so that a workspace called `l'atelier` works;
+- a floating window dropped on a drawer of the other screen is placed on that screen;
 - two upstream bugs: a floating window lost that state when dragged, because Hyprland 0.55 takes `action = 'set'` as a toggle; and a refresh asked for during another one was lost on a `TypeError`.
 
 **`Appearance.colors.qml`** is the file the program loads when its `colorSource` is `"matugen"`. It reads `~/.local/state/serpantinum/qs_colors.json`, which Serpantinum rewrites at each change of theme, and watches it. Without that file, it uses Serpantinum's default colours.
 
-**`toggle.sh`** is what `SUPER + TAB` runs, with the program's folder as argument. It asks the running overview to open or close; without an answer within two seconds, it kills what is left of it and starts a new one. Its lock and the number of the process are in Hyprland's own folder, `$XDG_RUNTIME_DIR/hypr/<session>/`, which disappears with the session.
+**`toggle.sh`** is what `SUPER + TAB` runs, with the program's folder as argument. It asks the running overview to open or close; without an answer within two seconds, it kills what is left of it and starts a new one, without Quickshell's own crash handler, which would show a report window and restart the program under a command line the script does not recognise. Its lock and the number of the process are in Hyprland's own folder, `$XDG_RUNTIME_DIR/hypr/<session>/`, which disappears with the session.
 
 ## Who depends on it
 

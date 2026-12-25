@@ -48,7 +48,7 @@ index f399a3a..e677cca 100644
                          if (position <= workspacesPerGroup) {
                              targetId = minWorkspaceId + position - 1;
 diff --git a/modules/overview/OverviewWidget.qml b/modules/overview/OverviewWidget.qml
-index 0629e78..7cdd087 100644
+index 0629e78..4d11fbc 100644
 --- a/modules/overview/OverviewWidget.qml
 +++ b/modules/overview/OverviewWidget.qml
 @@ -81,8 +81,6 @@ Item {
@@ -94,6 +94,26 @@ index 0629e78..7cdd087 100644
              attempts += 1;
          }
      }
+@@ -235,15 +236,15 @@ Item {
+         const relX = (windowData.at[0] ?? 0) - (sourceMonitor?.x ?? 0) - (sourceMonitor?.reserved?.[0] ?? 0);
+         const relY = (windowData.at[1] ?? 0) - (sourceMonitor?.y ?? 0) - (sourceMonitor?.reserved?.[1] ?? 0);
+         // Keep the window's position relative to the workspace it lands on;
+-        // special workspaces live on the source monitor, named ones on their own
++        // special and named workspaces have their own, new ones the source's
+         let targetMonitor = sourceMonitor;
+-        if (targetSpecialWorkspace.startsWith("name:")) {
+-            const targetName = targetSpecialWorkspace.slice("name:".length);
++        if (targetSpecialWorkspace) {
++            const targetName = targetSpecialWorkspace.replace(/^name:/, "");
+             const targetWs = (allWorkspaces ?? []).find(ws => `${ws?.name ?? ""}` === targetName);
+             const found = HyprlandData.monitors.find(m => m.name === targetWs?.monitor);
+             if (found)
+                 targetMonitor = found;
+-        } else if (!targetSpecialWorkspace) {
++        } else {
+             const found = HyprlandData.monitors.find(m => m.activeWorkspace?.id === targetWorkspaceId);
+             if (found)
+                 targetMonitor = found;
 @@ -302,8 +303,22 @@ Item {
          return root.isNamedWorkspace(windowData?.workspace?.id, wsName) ? `name:${wsName}` : "";
      }
@@ -138,7 +158,7 @@ index 0629e78..7cdd087 100644
              if (root.stripWorkspaceSelector(win) !== trimmedSelector)
                  continue;
  
-@@ -678,11 +690,11 @@ Item {
+@@ -678,17 +690,17 @@ Item {
              WorkspaceStrip {
                  overview: root
                  visible: root.showNamedWorkspaces && root.visibleNamedWorkspaces.length > 0
@@ -152,6 +172,13 @@ index 0629e78..7cdd087 100644
                  fitToWindows: false
                  onlyCurrentMonitor: false
                  emptyWallpaperPath: root.emptyWorkspaceWallpaperPath
+                 onTileClicked: workspace => {
+                     if (Hyprland.usingLua) {
+-                        Hyprland.dispatch(`hl.dsp.focus({workspace = '${workspace}'})`);
++                        Hyprland.dispatch(`hl.dsp.focus({workspace = ${JSON.stringify(workspace)}})`);
+                     } else {
+                         Hyprland.dispatch(`workspace ${workspace}`);
+                     }
 @@ -697,14 +709,19 @@ Item {
  
              WorkspaceStrip {
@@ -175,8 +202,17 @@ index 0629e78..7cdd087 100644
                      const name = workspace.slice("special:".length);
                      if (Hyprland.usingLua) {
                          Hyprland.dispatch(`hl.dsp.workspace.toggle_special('${name}')`);
+@@ -849,7 +866,7 @@ Item {
+                                 root.captureFloatingForMove(window.windowData, -1, targetSpecialWorkspace)
+                                 // Idk
+                                 if (Hyprland.usingLua) {
+-                                    Hyprland.dispatch(`hl.dsp.window.move({workspace = '${targetSpecialWorkspace}', follow = false, window = 'address:${window.windowData?.address}'})`);
++                                    Hyprland.dispatch(`hl.dsp.window.move({workspace = ${JSON.stringify(targetSpecialWorkspace)}, follow = false, window = 'address:${window.windowData?.address}'})`);
+                                 } else {
+                                     Hyprland.dispatch(`movetoworkspacesilent ${targetSpecialWorkspace}, address:${window.windowData?.address}`)
+                                 }
 diff --git a/modules/overview/WorkspaceStrip.qml b/modules/overview/WorkspaceStrip.qml
-index a6a07fb..74fcec0 100644
+index a6a07fb..1370aa5 100644
 --- a/modules/overview/WorkspaceStrip.qml
 +++ b/modules/overview/WorkspaceStrip.qml
 @@ -20,6 +20,8 @@ Item {
@@ -217,6 +253,15 @@ index a6a07fb..74fcec0 100644
                                      xOffset: 0
                                      yOffset: 0
                                      widgetMonitorId: overview.monitor?.id ?? -1
+@@ -322,7 +324,7 @@ Item {
+                                                 overview.captureFloatingForMove(specialWindow.windowData, -1, targetSpecialWorkspace)
+                                                 // Idk
+                                                 if (Hyprland.usingLua) {
+-                                                    Hyprland.dispatch(`hl.dsp.window.move({workspace = '${targetSpecialWorkspace}', follow = false, window = 'address:${specialWindow.windowData?.address}'})`);
++                                                    Hyprland.dispatch(`hl.dsp.window.move({workspace = ${JSON.stringify(targetSpecialWorkspace)}, follow = false, window = 'address:${specialWindow.windowData?.address}'})`);
+                                                 } else {
+                                                     Hyprland.dispatch(`movetoworkspacesilent ${targetSpecialWorkspace}, address:${specialWindow.windowData?.address}`)
+                                                 }
 @@ -350,7 +352,9 @@ Item {
                                                  return;
                                              if (event.button === Qt.LeftButton) {
