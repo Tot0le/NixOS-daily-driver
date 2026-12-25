@@ -155,6 +155,10 @@ in
   #  wget
     # Basic tools
     gnome-text-editor
+    # Lets Nautilus load extensions written in Python. Adds nothing by itself;
+    # the kitty-terminal feature brings one. Here because Nautilus reads its
+    # loader from the system only (NAUTILUS_4_EXTENSION_DIR).
+    nautilus-python
     pkgs.micro
     pkgs.btop
     

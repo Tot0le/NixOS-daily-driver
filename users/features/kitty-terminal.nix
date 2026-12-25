@@ -1,5 +1,5 @@
 # /etc/nixos/users/features/kitty-terminal.nix
-{ pkgs, lib, ... }:
+{ config, pkgs, lib, ... }:
 
 let
   shortcutCatalog = import ../../conf/shortcuts.list.nix;
@@ -16,7 +16,12 @@ in
     (pkgs.writeShellScriptBin "switch_theme" (builtins.readFile ../../scripts/switch_theme.sh))
     # Script to set and save opacity state
     (pkgs.writeShellScriptBin "set_opacity" (builtins.readFile ../../scripts/set_opacity.sh))
+    # kitty's entries in the context menu of Nautilus. Loaded through the
+    # system's nautilus-python (configuration.nix). Nautilus' own "Open in
+    # Console" is built in and stays.
+    pkgs.nautilus-open-any-terminal
   ];
+  dconf.settings."com/github/stunkymonkey/nautilus-open-any-terminal".terminal = "kitty";
 
   # Execute fastfetch with a custom configuration file on Zsh initialization
   programs.zsh.initContent = ''
@@ -38,6 +43,12 @@ in
 
     "fastfetch/cat-logo.txt".source = ../../conf/fastfetch/cat-logo.txt;
     "fastfetch/config.jsonc".source = ../../conf/fastfetch/fastfetch.jsonc;
+
+    # "Open in terminal" in Ski, which otherwise tries GNOME Console before
+    # kitty. Ski reads this file over its own settings.json; {} is the folder.
+    "ski/managed.json" = lib.mkIf (config.my.fileManager == "ski") {
+      text = builtins.toJSON { terminal = "kitty --directory {}"; };
+    };
   };
 
   # Initialize the dynamic state files to prevent startup errors on first launch

@@ -259,8 +259,14 @@ On the maintainer's desktop, 25 December 2026, `my.fileManager` (Ski or Nautilus
 - On a private session bus (`dbus-run-session`), with a virtual screen and a temporary home, `ShowItems` of `org.freedesktop.FileManager1` started Ski, which then owned that name.
 - The GNOME shortcut script, with a temporary home and a stand-in `dconf`: a saved `nautilus`, or a store path ending in `ski`, became `ski` and kept its key; a saved `thunar` stayed.
 
+On the maintainer's desktop, 25 December 2026, opening a folder in kitty from the file managers, built only:
+
+- `nixos-rebuild`'s system for `nixos` and `nixos-victus`: `nix store diff-closures` against `main` printed `nautilus-python` 4.1.0 and nothing else.
+- Nautilus 50.2.2, on a private session bus with a virtual screen and a temporary home, loaded `nautilus-open-any-terminal` 0.8.1 from the account's profile without error. Its menu was not opened.
+
 ## Not verified
 
+- The right-click entries that open kitty (25 December 2026): "Open in terminal" in Ski, whose use of `managed.json` was read in its code, and "Open in Kitty" in Nautilus. Neither was clicked.
 - Ski as the file manager in a real session (25 December 2026, see Verified): "Show in folder" from Firefox and other applications, and everything under GNOME, where Ski was never seen running. What GNOME's desktop icons open folders with was not checked.
 - The `chown` of `/etc/nixos` that `install.sh` runs before its build (10 December 2026): that root's `nixos-rebuild boot` still works on a repository it no longer owns is expected from the maintainer's own machine, whose repository belongs to the maintainer's account, and was not run in an installation.
 - The warnings of `install.sh` (an installer of another release, a logged-in account the configuration does not declare) and its reboot offer: the run of 7 December 2026 did not report on them. The release check and the `system.stateVersion` limit added on 9 December 2026 were only run with stand-in commands (`nixos-version`, `useradd`, `nixos-rebuild`, …) in a private mount namespace, on a copy of the repository: a newer release, and a pre-release image reported as `26.11pre…`, stopped before the questions, `y` went on and recorded 26.05 instead of 26.11, a `system.stateVersion` of 26.11 read from the old configuration was also recorded as 26.05, an older release only printed the upgrade message, and an unreadable `flake.nix` release stopped.
