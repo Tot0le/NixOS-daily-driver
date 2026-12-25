@@ -12,10 +12,12 @@ A drawer is one of Hyprland's *special workspaces*, which it can show over the c
 
 ## What it reads and what it produces
 
-The drawer of workspace 4 is `special:drawer-4`, the one of a workspace named `web` `special:drawer-name-web`, the shared one `special:drawer-common`. The file returns four functions, all acting on the monitor that has the focus:
+The drawer of workspace 4 is `special:drawer-4`, the one of a workspace named `web` `special:drawer-name-web`, the shared one `special:drawer-common`. The file returns five functions. Four are bound to keys, all acting on the monitor that has the focus:
 
 - `toggle` and `toggle_common` show or hide a drawer; an empty one is not opened, a message says so instead;
 - `move` and `move_common` send the active window to a drawer without following it, or, when it is already in that drawer, back to the workspace, which closes the drawer. A window of the other drawer changes drawer, and a drawer left empty this way is closed.
+
+The fifth, `reveal(name, address)`, is called by the [overview](overview.md) when a drawer is clicked. It first goes to the workspace the drawer belongs to, because `SUPER + S` acts on the drawer of the current workspace and could not close another one; the shared drawer opens where you are. With the address of a window, that window gets the focus; without, a drawer already open is hidden.
 
 Loading it also:
 
@@ -24,7 +26,7 @@ Loading it also:
 
 ## Who depends on it
 
-`users/features/hyprland-drawers.nix` links it to `~/.config/hypr/drawers.lua`, binds the four functions through `my.hyprland.luaBinds`, and moves Serpantinum's calendar from `SUPER + S` to `SUPER + ALT + S` with a `lib.mkDefault` on `my.serpantinum.shortcuts`. `hyprland-custom.nix` writes the bindings in `hyprland.lua`.
+`users/features/hyprland-drawers.nix` links it to `~/.config/hypr/drawers.lua`, binds the first four functions through `my.hyprland.luaBinds`, and moves Serpantinum's calendar from `SUPER + S` to `SUPER + ALT + S` with a `lib.mkDefault` on `my.serpantinum.shortcuts`. `hyprland-custom.nix` writes the bindings in `hyprland.lua`.
 
 ## How to change it safely
 

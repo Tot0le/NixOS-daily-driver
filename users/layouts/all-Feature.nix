@@ -11,6 +11,7 @@
     "zsh-shell"
     "hyprland-custom"
     "hyprland-drawers"
+    "hyprland-overview"
     "kathara"
     "pick-color"
     "git-token"

@@ -18,6 +18,7 @@ All features are described on [one reference page](../dev/reference/users/featur
 - **`zsh-shell`** — the zsh shell, with oh-my-zsh, the Starship prompt, the `toggle_prompt` command to switch between the two prompts ([page](../dev/reference/scripts/toggle_prompt.sh.md)) and the `gittree` alias. kitty opens zsh; without this feature, the shell is bash.
 - **`hyprland-custom`** — the Hyprland desktop with the Serpantinum shell, the Ski file manager, and the tools its shortcuts call ([GNOME or Hyprland](desktop.md)). For those who want Hyprland.
 - **`hyprland-drawers`** — drawers to put windows aside under Hyprland ([shortcuts](shortcuts.md#drawers)). It needs `hyprland-custom`.
+- **`hyprland-overview`** — every workspace and drawer at a glance under Hyprland, to click or drag windows ([shortcuts](shortcuts.md#overview)). It needs `hyprland-custom`.
 - **`kathara`** — Kathará, a network emulator built on Docker, for networking labs.
 - **`curseforge`** — the CurseForge Minecraft mod manager. Unfinished: no layout lists it.
 - **`pick-color`** — a shortcut that picks a colour on screen and copies its code ([page](../dev/reference/scripts/pick_color.sh.md)).

@@ -98,6 +98,28 @@ local function with_own_drawer(action)
   end
 end
 
+-- For the overview: shows a drawer by its name, on the workspace it belongs to,
+-- since elsewhere the shortcuts would act on another drawer. With a window, goes
+-- to that window; without, a drawer already open is hidden.
+function M.reveal(name, address)
+  local drawer = COMMON
+  local number, title = name:match("^drawer%-(%d+)$"), name:match("^drawer%-name%-(.+)$")
+  if number or title then
+    drawer = { name = name, label = "Tiroir " .. (number or title) }
+    local current = hl.get_active_workspace()
+    if not current or drawer_of(current).name ~= name then
+      hl.dispatch(hl.dsp.focus({ workspace = number or "name:" .. title }))
+    end
+  end
+  local open = hl.get_active_special_workspace()
+  if not address or not open or open.name ~= PREFIX .. drawer.name then
+    toggle(drawer)
+  end
+  if address then
+    hl.dispatch(hl.dsp.focus({ window = "address:" .. address }))
+  end
+end
+
 M.toggle = with_own_drawer(toggle)
 M.move = with_own_drawer(move_active_window)
 M.toggle_common = function() toggle(COMMON) end

@@ -1,0 +1,281 @@
+diff --git a/modules/overview/Overview.qml b/modules/overview/Overview.qml
+index f399a3a..e677cca 100644
+--- a/modules/overview/Overview.qml
++++ b/modules/overview/Overview.qml
+@@ -157,14 +157,19 @@ Scope {
+                     // Alt-Tab style: jumping to the selection happens on Super release
+                     if (event.key === Qt.Key_Meta || event.key === Qt.Key_Super_L || event.key === Qt.Key_Super_R) {
+                         keyHandler.superHeld = false;
+-                        keyHandler.commitKeyboardSelection();
++                        // Opened by toggle, a selection has already been followed
++                        if (GlobalStates.overviewSuperHeld)
++                            keyHandler.commitKeyboardSelection();
+                         event.accepted = true;
+                     }
+                 }
+ 
+                 Keys.onPressed: event => {
+                     if (event.key === Qt.Key_Meta || event.key === Qt.Key_Super_L || event.key === Qt.Key_Super_R) {
+-                        keyHandler.superHeld = true;
++                        if (GlobalStates.overviewSuperHeld)
++                            keyHandler.superHeld = true;
++                        else
++                            GlobalStates.overviewSelectedWorkspaceId = -1;
+                         event.accepted = true;
+                         return;
+                     }
+@@ -231,6 +236,10 @@ Scope {
+ 
+                     let targetId = null;
+ 
++                    // Digit row by position (X11 codes 10 to 19): on AZERTY
++                    // these keys only give digits with Shift
++                    const digitKey = event.nativeScanCode >= 10 && event.nativeScanCode <= 19 ? event.nativeScanCode - 9 : 0;
++
+                     // Tab and Backtab cycling (e.g. when opened without compositor bind consuming Tab)
+                     const isTab = event.key === Qt.Key_Tab;
+                     const isBacktab = event.key === Qt.Key_Backtab || (isTab && (event.modifiers & Qt.ShiftModifier));
+@@ -257,7 +266,10 @@ Scope {
+ 
+                     // Number keys: jump to workspace within the current group
+                     // 1-9 map to positions 1-9, 0 maps to position 10
+-                    else if (event.key >= Qt.Key_1 && event.key <= Qt.Key_9) {
++                    else if (digitKey > 0) {
++                        if (digitKey <= workspacesPerGroup)
++                            targetId = minWorkspaceId + digitKey - 1;
++                    } else if (event.key >= Qt.Key_1 && event.key <= Qt.Key_9) {
+                         const position = event.key - Qt.Key_0; // 1-9
+                         if (position <= workspacesPerGroup) {
+                             targetId = minWorkspaceId + position - 1;
+diff --git a/modules/overview/OverviewWidget.qml b/modules/overview/OverviewWidget.qml
+index 0629e78..7cdd087 100644
+--- a/modules/overview/OverviewWidget.qml
++++ b/modules/overview/OverviewWidget.qml
+@@ -81,8 +81,6 @@ Item {
+             const name = `${ws?.name ?? ""}`;
+             if (!name.startsWith("special:"))
+                 continue;
+-            if (`${ws?.monitor ?? ""}` !== `${root.monitor?.name ?? ""}`)
+-                continue;
+             names.push(name.slice(8));
+         }
+         return names;
+@@ -92,8 +90,6 @@ Item {
+         const names = [];
+         for (const addr in windowByAddress) {
+             const win = windowByAddress[addr];
+-            if ((win?.monitor ?? -1) !== (root.monitor?.id ?? -1))
+-                continue;
+             const wsName = `${win?.workspace?.name ?? ""}`;
+             if (!wsName.startsWith("special:"))
+                 continue;
+@@ -121,7 +117,11 @@ Item {
+         for (const name of specialWorkspaceNamesFromWindows)
+             pushUnique(name);
+ 
+-        return out;
++        // Hyprland lists them in no useful order: the shared drawer, the
++        // numbered ones, then the others
++        const rank = name => name === "drawer-common" ? 0
++            : /^drawer-\d+$/.test(name) ? Number(name.slice(7)) : Infinity;
++        return out.sort((a, b) => rank(a) === rank(b) ? (a < b ? -1 : 1) : rank(a) - rank(b));
+     }
+ 
+     readonly property var visibleNamedWorkspaces: {
+@@ -222,8 +222,9 @@ Item {
+                     return;
+                 }
+             }
+-            // Stale data or float not accepted yet: try again
+-            Hyprland.dispatch(`hl.dsp.window.float({ action = 'set', window = 'address:${restore.address}' })`);
++            // Stale data or float not accepted yet: try again. Not 'set',
++            // which Hyprland 0.55 takes as a toggle
++            Hyprland.dispatch(`hl.dsp.window.float({ action = 'on', window = 'address:${restore.address}' })`);
+             attempts += 1;
+         }
+     }
+@@ -302,8 +303,22 @@ Item {
+         return root.isNamedWorkspace(windowData?.workspace?.id, wsName) ? `name:${wsName}` : "";
+     }
+ 
++    function isDrawer(selector) {
++        return `${selector ?? ""}`.startsWith("special:drawer-");
++    }
++
++    // drawers.lua knows which workspace a drawer belongs to
++    function openDrawer(selector, address) {
++        const args = [selector.slice("special:".length)].concat(address ? [address] : []);
++        Hyprland.dispatch(`require("drawers").reveal(${args.map(a => JSON.stringify(a)).join(", ")})`);
++    }
++
+     function specialWorkspaceLabel(name) {
+-        const raw = `${name ?? ""}`.trim();
++        const raw = `${name ?? ""}`.trim().replace(/^special:/, "");
++        if (raw === "drawer-common")
++            return "Tiroir commun";
++        if (raw.startsWith("drawer-"))
++            return "Tiroir " + raw.replace(/^drawer-(name-)?/, "");
+         if (raw.length === 0)
+             return "Special";
+         return raw.replace(/[-_]+/g, " ");
+@@ -357,9 +372,8 @@ Item {
+         return pinned + floating + focus;
+     }
+ 
+-    function specialWorkspaceGeometry(selector, monitorId) {
++    function specialWorkspaceGeometry(selector) {
+         const trimmedSelector = `${selector ?? ""}`.trim();
+-        const currentMonitorId = monitorId ?? -1;
+         let minX = null;
+         let minY = null;
+         let maxX = null;
+@@ -367,8 +381,6 @@ Item {
+ 
+         for (const addr in windowByAddress) {
+             const win = windowByAddress[addr];
+-            if ((win?.monitor ?? -1) !== currentMonitorId)
+-                continue;
+             if (root.stripWorkspaceSelector(win) !== trimmedSelector)
+                 continue;
+ 
+@@ -678,11 +690,11 @@ Item {
+             WorkspaceStrip {
+                 overview: root
+                 visible: root.showNamedWorkspaces && root.visibleNamedWorkspaces.length > 0
+-                title: "Named Workspaces"
++                title: "Workspaces nommés"
+                 workspaces: root.visibleNamedWorkspaces
+                 columns: Config.options.overview.columns
+                 activeWorkspace: root.activeWorkspaceHasNumber ? "" : `name:${root.monitor?.activeWorkspace?.name ?? ""}`
+-                showLabels: true
++                tileLabel: selector => selector.slice("name:".length)
+                 fitToWindows: false
+                 onlyCurrentMonitor: false
+                 emptyWallpaperPath: root.emptyWorkspaceWallpaperPath
+@@ -697,14 +709,19 @@ Item {
+ 
+             WorkspaceStrip {
+                 overview: root
+-                visible: root.showSpecialWorkspaces
+-                title: "Special Workspaces"
++                visible: root.showSpecialWorkspaces && root.visibleSpecialWorkspaces.length > 0
++                title: "Tiroirs"
+                 workspaces: root.visibleSpecialWorkspaces.map(name => `special:${name}`)
+                 columns: root.specialWorkspaceColumns
+-                showCreateTile: true
++                onlyCurrentMonitor: false
++                tileLabel: root.specialWorkspaceLabel
+                 emptyWallpaperPath: root.specialEmptyWorkspaceWallpaperPath
+                 activeWorkspace: root.activeSpecialWorkspace
+                 onTileClicked: workspace => {
++                    if (root.isDrawer(workspace)) {
++                        root.openDrawer(workspace);
++                        return;
++                    }
+                     const name = workspace.slice("special:".length);
+                     if (Hyprland.usingLua) {
+                         Hyprland.dispatch(`hl.dsp.workspace.toggle_special('${name}')`);
+diff --git a/modules/overview/WorkspaceStrip.qml b/modules/overview/WorkspaceStrip.qml
+index a6a07fb..74fcec0 100644
+--- a/modules/overview/WorkspaceStrip.qml
++++ b/modules/overview/WorkspaceStrip.qml
+@@ -20,6 +20,8 @@ Item {
+     property bool onlyCurrentMonitor: true
+     property string emptyWallpaperPath: ""
+     property string activeWorkspace: ""
++    // Gives the name shown in the corner of each tile
++    property var tileLabel: null
+     // Emitted after the overview has already been closed
+     signal tileClicked(string workspace)
+ 
+@@ -37,7 +39,7 @@ Item {
+         if (!root.fitToWindows)
+             return maxAspect;
+         for (const name of workspaces) {
+-            const geometry = overview.specialWorkspaceGeometry(name, overview.monitor?.id);
++            const geometry = overview.specialWorkspaceGeometry(name);
+             const width = geometry?.width;
+             const height = geometry?.height;
+             if (!Number.isFinite(width) || !Number.isFinite(height) || height <= 0)
+@@ -116,7 +118,7 @@ Item {
+                         id: specialWorkspaceTile
+                         required property string modelData
+                         property string specialName: modelData
+-                        property var specialGeometry: root.fitToWindows ? overview.specialWorkspaceGeometry(specialName, overview.monitor?.id) : null
++                        property var specialGeometry: root.fitToWindows ? overview.specialWorkspaceGeometry(specialName) : null
+                         property color baseColor: ColorUtils.mix(Appearance.colors.colLayer1, Appearance.colors.colLayer0, 0.52)
+                         property bool hasWindowBounds: Number.isFinite(specialGeometry?.width)
+                             && Number.isFinite(specialGeometry?.height)
+@@ -251,8 +253,8 @@ Item {
+                                     availableWorkspaceHeight: specialWorkspaceContent.height
+                                     positionBaseX: Number.isFinite(specialWorkspaceTile.specialGeometry?.x) ? specialWorkspaceTile.specialGeometry.x : ((monitor?.x ?? 0) + (monitor?.reserved?.[0] ?? 0))
+                                     positionBaseY: Number.isFinite(specialWorkspaceTile.specialGeometry?.y) ? specialWorkspaceTile.specialGeometry.y : ((monitor?.y ?? 0) + (monitor?.reserved?.[1] ?? 0))
+-                                    geometryScaleX: specialWorkspaceTile.fitScale / overview.scale * specialWindow.widthRatio
+-                                    geometryScaleY: specialWorkspaceTile.fitScale / overview.scale * specialWindow.heightRatio
++                                    geometryScaleX: specialWorkspaceTile.fitScale / overview.scale * (root.fitToWindows ? 1 : specialWindow.widthRatio)
++                                    geometryScaleY: specialWorkspaceTile.fitScale / overview.scale * (root.fitToWindows ? 1 : specialWindow.heightRatio)
+                                     xOffset: 0
+                                     yOffset: 0
+                                     widgetMonitorId: overview.monitor?.id ?? -1
+@@ -350,7 +352,9 @@ Item {
+                                                 return;
+                                             if (event.button === Qt.LeftButton) {
+                                                 GlobalStates.overviewOpen = false;
+-                                                if (Hyprland.usingLua) {
++                                                if (overview.isDrawer(specialWorkspaceTile.specialName)) {
++                                                    overview.openDrawer(specialWorkspaceTile.specialName, windowData.address);
++                                                } else if (Hyprland.usingLua) {
+                                                     Hyprland.dispatch(`hl.dsp.focus({ window = 'address:${windowData.address}' })`);
+                                                 } else {
+                                                     Hyprland.dispatch(`focuswindow address:${windowData.address}`);
+@@ -376,6 +380,28 @@ Item {
+                             }
+                         }
+ 
++                        Rectangle { // Name, above the windows
++                            visible: root.tileLabel !== null
++                            anchors.left: parent.left
++                            anchors.bottom: parent.bottom
++                            anchors.margins: 6
++                            width: Math.min(parent.width - 12, tileName.implicitWidth + 16)
++                            height: tileName.implicitHeight + 6
++                            radius: height / 2
++                            color: ColorUtils.applyAlpha(Appearance.colors.colLayer0, 0.9)
++
++                            StyledText {
++                                id: tileName
++                                anchors.fill: parent
++                                anchors.leftMargin: 8
++                                anchors.rightMargin: 8
++                                text: root.tileLabel ? root.tileLabel(specialWorkspaceTile.specialName) : ""
++                                elide: Text.ElideRight
++                                font.weight: Font.DemiBold
++                                color: Appearance.colors.colOnLayer1
++                            }
++                        }
++
+                         Rectangle { // Active workspace outline, above wallpaper, tint and windows
+                             anchors.fill: parent
+                             visible: specialWorkspaceTile.isActive
+diff --git a/services/HyprlandData.qml b/services/HyprlandData.qml
+index 86dadc8..d1b8980 100644
+--- a/services/HyprlandData.qml
++++ b/services/HyprlandData.qml
+@@ -284,7 +284,7 @@ Singleton {
+ 
+                 if (root.pendingWorkspacesUpdate) {
+                     root.pendingWorkspacesUpdate = false;
+-                    root.getWorkspaces.running = true;
++                    getWorkspaces.running = true;
+                 }
+             }
+         }
+@@ -304,7 +304,7 @@ Singleton {
+ 
+                 if (root.pendingActiveWorkspaceUpdate) {
+                     root.pendingActiveWorkspaceUpdate = false;
+-                    root.getActiveWorkspace.running = true;
++                    getActiveWorkspace.running = true;
+                 }
+             }
+         }
