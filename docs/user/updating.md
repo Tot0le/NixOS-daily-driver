@@ -52,6 +52,17 @@ Then fetch, build, compare and apply as [above](#apply-a-change-made-in-this-rep
 
 The order matters, though neither mistake breaks anything. Fetch first without the block, and the build succeeds, but your four shortcuts quietly go back to Serpantinum's. Add the block but do not fetch, and the build stops with ``The option `my.serpantinum' does not exist``, because the commit your account reads does not have it yet; nothing is applied, and `nix flake update etc-nixos` fixes it. If you do not want these four shortcuts, fetch without the block: Serpantinum's own come back.
 
+## From Serpantinum 2.3.0 to 2.7.4
+
+*Only for an account whose flake lists `hyprland-custom.nix`, and only once. The steps are those of [update Serpantinum](#update-serpantinum); this is what this version changes.*
+
+- **Fetch the shared configuration too**, with `nix flake update serpantinum etc-nixos`, so that the tools Serpantinum no longer uses are left out.
+- **Copy Serpantinum's own files before switching.** Going back to an older generation restores the programs, not the files the new version rewrites: `~/.config/serpantinum` (your settings) and `~/.local/state/serpantinum`. Copy `~/.cache/cliphist` too, as a precaution: it is the old clipboard history, which the new version only reads.
+- **The equalizer has to be set again.** Serpantinum now has its own audio engine instead of EasyEffects, and v2.7.4 does not take over the old settings. EasyEffects is no longer installed; if you use it for something else, such as your microphone, add `easyeffects` to your applications ([add software](add-software.md#a-package-from-nixpkgs)).
+- **The clipboard history is kept by Serpantinum itself**, instead of `cliphist`, which is no longer installed. According to its documentation, it imports the old history once.
+- **Once a day, Serpantinum sends an empty request to its author's server**, to count its users. This configuration turns that off for new accounts only, because it never rewrites your settings. To turn it off, uncheck **Daily ping** in the General tab of Serpantinum's settings, or, before the first start of the new version, set `"dailyPing": false` inside `"general"` in `~/.config/serpantinum/settings.json`.
+- **`SUPER + E` still opens Nautilus**, the choice of this configuration, although Serpantinum now binds it to its own file manager, Ski.
+
 ## Check a change without applying it
 
 To make sure a change builds before applying it, run these two instead of `home-manager switch`, from `~/.config/home-manager`. The first builds everything but changes nothing on your account; the second deletes the `result` link it leaves in the folder. To also see what would change, see [apply a change](customize.md#apply-a-change).
@@ -108,23 +119,25 @@ Serpantinum, the desktop shell around Hyprland, only changes on your account whe
    clone=<path to your clone of ilyamiro/serpantinum>
    old=$(jq -r '.nodes.serpantinum.locked.rev' ~/.config/home-manager/flake.lock)
    git -C "$clone" pull --ff-only
-   git -C "$clone" log --oneline "$old"..origin/master | head -20
-   git -C "$clone" diff "$old" origin/master -- CHANGELOG.md compositors/hyprland/config/keybinds.lua
+   new=$(git -C "$clone" tag --list 'v*' --sort=-version:refname | head -1)
+   echo "$new"
+   git -C "$clone" log --oneline "$old".."$new" | head -20
+   git -C "$clone" diff "$old" "$new" -- CHANGELOG.md compositors/hyprland/config/keybinds.lua
    ```
 
-   The first two lines remember where the copy is and which version you have now; the next three update the copy and show what changed since your version, then the changes to its changelog and to its shortcuts. Before going further, write down the version you have now: the value of `old`, which `echo "$old"` prints. It is what lets you go back if step 2 goes wrong. Look for shortcuts that appeared, moved or were renamed, and check that none of the keys you move in your own `my.serpantinum.shortcuts` ([shortcuts](shortcuts.md#move-or-disable-a-serpantinum-shortcut-for-yourself)) now does something else. If a shortcut that you move was renamed or removed, the next step fails with a message saying so.
+   The first two lines remember where the copy is and which version you have now; the next three update the copy and print the newest published version, such as `v2.7.4`; the last two show what changed since your version, then the changes to its changelog and to its shortcuts. Before going further, write down the version you have now: the value of `old`, which `echo "$old"` prints. It is what lets you go back if step 2 goes wrong. Look for shortcuts that appeared, moved or were renamed, and check that none of the keys you move in your own `my.serpantinum.shortcuts` ([shortcuts](shortcuts.md#move-or-disable-a-serpantinum-shortcut-for-yourself)) now does something else. If a shortcut that you move was renamed or removed, the next step fails with a message saying so.
 
 2. **Fetch the new version and only build it.** How depends on the `serpantinum.url` line of your `~/.config/home-manager/flake.nix`.
 
-   If it ends with a revision, a long hexadecimal number after `serpantinum/` (accounts created since 9 December 2026 have one), your account stays on that revision until you change it, and `nix flake update serpantinum` does nothing. Replace the number with the new revision; this prints the newest one:
+   If it ends with a revision, a long hexadecimal number after `serpantinum/` (accounts created since 9 December 2026 have one), your account stays on that revision until you change it, and `nix flake update serpantinum` does nothing. Replace the number with the revision of the newest published version, which this prints:
 
    ```bash
-   git -C "$clone" rev-parse origin/master
+   git -C "$clone" rev-parse "$new^{commit}"
    ```
 
-   If the line is only `"github:ilyamiro/serpantinum"`, without a revision, it follows upstream: `nix flake update serpantinum` fetches the newest one.
+   If the line is only `"github:ilyamiro/serpantinum"`, without a revision, `nix flake update serpantinum` fetches whatever its author wrote last, published or not, and that may not build. Add `/` and the revision at the end of the address, to take the published version instead.
 
-   Then, in both cases (with a revision in the line, `nix flake update serpantinum` only records the revision you wrote):
+   Then record the revision you wrote, and build:
 
    ```bash
    cd ~/.config/home-manager

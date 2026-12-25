@@ -27,7 +27,8 @@ The system and user rollbacks are in the [rollback ladder](../user/troubleshooti
 
 ### Hyprland and Serpantinum
 
-- **`serpantinum msg workspace N` does nothing.** Under a Lua configuration, its script (`qs_manager.sh`) runs the legacy `hyprctl dispatch workspace N` first. That prints a syntax error but exits with status 0, so the Lua form after the `||` never runs. Workspaces are bound directly in `hyprland-custom.nix`. The legacy `hyprctl dispatch workspace 2` also fails by hand, with a Lua syntax error.
+- **`serpantinum msg workspace N` does nothing before Serpantinum v2.6.0.** Under a Lua configuration, its script (`qs_manager.sh`) runs the legacy `hyprctl dispatch workspace N` first. That prints a syntax error but exits with status 0, so the Lua form after the `||` never runs. Workspaces are bound directly in `hyprland-custom.nix`. The legacy `hyprctl dispatch workspace 2` also fails by hand, with a Lua syntax error. Since v2.6.0 the script checks the answer of the first command: see [status](status.md#not-verified).
+- **`hash mismatch` in `serpantinum-gamma-0.7.1-vendor`.** Upstream moved gamma to 0.7.1 and updated the hash of its sources but not `cargoHash`, the hash of its Rust dependencies, whose vendored copy contains `Cargo.lock` and so gamma's own version. Only commits of `master` between `c14c324` (5 December 2026) and the fix, `cdcef2f` (6 December 2026), are affected; no published version is. Lock a published version ([updating](../user/updating.md#update-serpantinum)).
 - **A service started by systemd lacks the graphical environment.** Home Manager's Hyprland module used to export the session variables to systemd, and it is no longer used here. See [status](status.md#not-verified).
 
 ### System

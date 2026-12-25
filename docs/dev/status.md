@@ -1,8 +1,8 @@
 # Status
 
-*Last updated 24 December 2026. Before: [concepts](concepts.md). This page is the only place where doubt is written down: the other pages state what is established. When you check something listed here, update this page in the same commit and date the line.*
+*Last updated 25 December 2026. Before: [concepts](concepts.md). This page is the only place where doubt is written down: the other pages state what is established. When you check something listed here, update this page in the same commit and date the line.*
 
-Written against NixOS 26.05, Home Manager `release-26.05`, Hyprland 0.55 and Serpantinum v2.3.0.
+Written against NixOS 26.05, Home Manager `release-26.05`, Hyprland 0.55 and Serpantinum v2.7.4 (v2.3.0 until 25 December 2026; what is verified before that date was verified with v2.3.0).
 
 ## Checked against the sources
 
@@ -241,6 +241,14 @@ On the maintainer's desktop, 25 December 2026, the bugs of [`setup_minecraft_ser
 - The real Forge installer, in the real `nix-shell`, stopped 3 s after its Java had started, once with `SIGINT` twice, once with `SIGTERM` then `SIGHUP`: the command ended in less than a second with status 130, no process was left, and the folder was empty. No server was started.
 - The commands listed at the top of the pages on the [server](../user/minecraft-server.md) and the [bot](../user/minecraft-bot.md) were compared with the code: the 25 Discord commands are those of `COMMAND_REGISTRY`, and those marked as asking the password are those that call `ask_password`.
 
+On the maintainer's desktop, 25 December 2026, Serpantinum v2.7.4 (`1ef8f80`), built only, on copies of the maintainer's flake in a scratch folder, with `etc-nixos` overridden to a separate working tree. Nothing was activated:
+
+- `home-manager build` of the maintainer's flake with only Serpantinum changed succeeded, `serpantinum-gamma` 0.7.1 included. With the changes of the branch too, the generated Hyprland configuration differed from the one in use by upstream's own changes alone (`SUPER + E`, `SUPER + A`, the autostart, `QT_QPA_PLATFORMTHEME`), by a comment and, since that build included the Ski line below, by the command the account puts on `SUPER + E`; the four shortcuts the account moves were still moved, and `cliphist` and `easyeffects` were gone.
+- The same flake left on v2.3.0 with the new code: `nix store diff-closures` against the current generation printed nothing.
+- Accounts rendered from the `all-Feature` and `simple` layouts built. The `settings.json` of the first has the suspend action and `dailyPing` at `false`, and keeps the automatic lock.
+- `nixos-rebuild build` of `nixos` and `nixos-victus`: no package changed compared with `main`, only the flakes written for new accounts.
+- Ski 0.7.7, from `serpantinum.packages.x86_64-linux.ski`, put on `SUPER + E` for one account with `lib.mkForce` on `my.shortcuts.commonApps.explorer`: built, and started without error on a virtual screen (`weston`, headless). The accounts without that line kept Nautilus.
+
 ## Not verified
 
 - The `chown` of `/etc/nixos` that `install.sh` runs before its build (10 December 2026): that root's `nixos-rebuild boot` still works on a repository it no longer owns is expected from the maintainer's own machine, whose repository belongs to the maintainer's account, and was not run in an installation.
@@ -259,6 +267,8 @@ On the maintainer's desktop, 25 December 2026, the bugs of [`setup_minecraft_ser
 - Flatpak applications appearing in the launcher after logging out and back in.
 - Adding Flathub system-wide: on 30 October 2026, `flatpak remote-add --if-not-exists flathub <url>` run without `--user` printed `GPG verification enabled, but no summary found`, and `flatpak remote-ls flathub` then failed with the same message. The cause is unknown. The `--user` installation above is not affected.
 
+- Serpantinum v2.7.4 in a real session (25 December 2026, only built, see Verified): the bar, the themes, the lock screen, the shortcuts, its audio engine, the import of the `cliphist` history that its documentation describes, and what Qt applications look like with `QT_QPA_PLATFORMTHEME=qt6ct` when `qt6ct` is not installed.
+- `serpantinum msg workspace N` since v2.6.0 (25 December 2026): its script now checks that `hyprctl` answered `ok` before giving up on the Lua form. Read, not tried.
 - Moving or disabling a shortcut from `local.lua`. It follows Hyprland's documented `hl.unbind`; adding one works.
 - `my.serpantinum.shortcuts` in a running Hyprland session (16 December 2026): only built (see Verified). The generated files were identical to those in use, so the same behaviour is expected after `home-manager switch` and `hyprctl reload`; not tried.
 - The seeding of `local.lua` on a freshly created account.
@@ -307,8 +317,7 @@ On the maintainer's desktop, 25 December 2026, the bugs of [`setup_minecraft_ser
 - **`setupUserHomes` gives the whole `~/.config` of an account to that account.** When it creates an account's flake, it runs `chown -R <user>:users` on `/home/<user>/.config`, not only on the new directory (found on 5 December 2026, reading `configuration.nix`).
 - **The Minecraft kit relies on a helper kept outside the repository** (found on 5 December 2026, reading the files and searching the repository; updated 24 December 2026). `templates/minecraft-server-start.sh` reads `.sleep_stop`, which a `sleep_mode.sh` writes; that script is not in the repository, by choice: it belongs to a server folder. The Discord bot, which writes `.sleep_stop` and `.auto_restart`, is in the repository since 24 December 2026 ([`mc_bot.py`](reference/templates/minecraft-bot/mc_bot.py.md)). `templates/minecraft-server-kit.nix` no longer installs `discordpy` (17 December 2026). Correction of the 5 December note: the JDK chosen in the menu of the former `scripts/setup_minecraft_server.sh` did reach `shell.nix`, through its first `sed` expression; only the second one, for a line `# Using JDK`, matched nothing. That script was replaced by `scripts/setup_minecraft_server.py` on 17 December 2026.
 - **A signal within microseconds of a disk error, during the final move of `setup_minecraft_server.py`** (25 December 2026, found by sending one at every step of the code), leaves the files already moved in the folder, with the message that the server is installed. Delaying signals during the whole move would close this gap, but a signal could then no longer undo the move.
-- **Updating Serpantinum from v2.3.0 to v2.7.2 fails to build** (5 December 2026). The update from `e0c1d79` (v2.3.0) to `b927648` (v2.7.2) stops with a `hash mismatch` in `serpantinum-gamma-0.7.1-vendor`. The cause was not verified; the hypothesis is a hash not updated in the upstream package. The lock stays on `e0c1d79`. Moving to 2.7.x is a separate piece of work, since the remaps and overrides here were written against 2.3.0.
-- **Accounts created before 9 December 2026 follow Serpantinum's `master`** when they update. Until then the template named no revision, so a new account took upstream's revision of that day: the virtual machine of 7 December 2026 got `21bb799`, which already has `ski`, where the maintainer's account is on `e0c1d79` (v2.3.0). The template now names `e0c1d79`; existing accounts keep their address until they change it.
+- **Accounts created before 9 December 2026 follow Serpantinum's `master`** when they update. Until then the template named no revision, so a new account took upstream's revision of that day: the virtual machine of 7 December 2026 got `21bb799`, which already has `ski`, where the maintainer's account is on `e0c1d79` (v2.3.0). The template has named a revision since then: `e0c1d79` (v2.3.0), then `1ef8f80` (v2.7.4) since 25 December 2026; existing accounts keep their address until they change it.
 - **A suspend workaround for one chipset** (`xhci-fix`, AMD A520, fixed PCI address) exists only in `hosts/nixos/default.nix`.
 - **Old generations are deleted after 14 days** by a weekly garbage collection, which limits rollback ([troubleshooting](../user/troubleshooting.md#rollback-ladder)).
 - **A French keyboard is built in** under Hyprland: `kb_layout = "fr"` and the AZERTY key codes of the workspaces are written in `users/features/hyprland-custom.nix`, with no setting for them.
