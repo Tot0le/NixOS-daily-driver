@@ -4,8 +4,8 @@
 -- hl.bind("SUPER + P", hl.dsp.exec_cmd("firefox --private-window"))
 
 -- Move a shortcut: free the old key, then bind the new one
--- pcall(hl.unbind, "SUPER + S")
--- hl.bind("SUPER + CTRL + S", hl.dsp.exec_cmd("serpantinum msg toggle calendar"))
+-- pcall(hl.unbind, "SUPER + M")
+-- hl.bind("SUPER + CTRL + M", hl.dsp.exec_cmd("serpantinum msg toggle music"))
 
 -- Disable a shortcut
 -- pcall(hl.unbind, "SUPER + A")

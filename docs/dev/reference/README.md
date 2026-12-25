@@ -46,6 +46,7 @@ Pages land in batches; unchecked items below don't exist yet.
 
 - [x] `shortcuts.list.nix` → [`conf/shortcuts.list.nix.md`](conf/shortcuts.list.nix.md)
 - [x] `hyprland-shortcuts.nix` → [`conf/hyprland-shortcuts.nix.md`](conf/hyprland-shortcuts.nix.md)
+- [x] `hypr/` (drawers.lua) → [`conf/hypr.md`](conf/hypr.md)
 - [x] `kitty/` (kitty.conf + 4 catppuccin-*.conf) → [`conf/kitty.md`](conf/kitty.md)
 - [x] `theme/` (wallpaper.jpg) → [`conf/theme.md`](conf/theme.md)
 - [x] `fastfetch/` (fastfetch.jsonc + cat-logo.txt) → [`conf/fastfetch.md`](conf/fastfetch.md)

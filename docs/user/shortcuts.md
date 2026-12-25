@@ -88,14 +88,42 @@ An account gets this file the first time its environment is set up, with every e
 hl.bind("SUPER + P", hl.dsp.exec_cmd("firefox --private-window"))
 
 -- Move a shortcut: free the old key, then bind the new one
-pcall(hl.unbind, "SUPER + S")
-hl.bind("SUPER + CTRL + S", hl.dsp.exec_cmd("serpantinum msg toggle calendar"))
+pcall(hl.unbind, "SUPER + M")
+hl.bind("SUPER + CTRL + M", hl.dsp.exec_cmd("serpantinum msg toggle music"))
 
 -- Disable a shortcut
 pcall(hl.unbind, "SUPER + A")
 ```
 
 The `pcall(...)` around an unbind means that freeing a key that has no shortcut does nothing instead of stopping the rest of the file.
+
+## Drawers
+
+*Only under Hyprland, for an account whose flake lists `hyprland-drawers.nix`.*
+
+A drawer keeps windows out of sight and shows them over your workspace when you ask. Each workspace has its own, and one more is shared by all of them.
+
+| Keys | What they do |
+| --- | --- |
+| `SUPER + S` | show or hide the drawer of the workspace you are on |
+| `SUPER + SHIFT + S` | put the active window in that drawer; if it is already there, take it out |
+| `SUPER` + the key above Tab (`²` on a French keyboard) | show or hide the shared drawer |
+| `SUPER + SHIFT` + the key above Tab | put the active window in the shared drawer, or take it out |
+
+- A window you put away disappears without opening the drawer. One you take out comes back to the workspace, and the drawer closes.
+- When you arrive on a workspace whose drawer holds windows, a message at the top right says how many for two seconds ("Tiroir 4 : 2 fenêtres"). Asking for an empty drawer only shows "Tiroir 4 vide".
+- Changing workspace closes the open drawer; its windows stay in it. So does pressing the shortcut of the workspace you are already on.
+- Only one drawer shows at a time on a screen: opening the other one replaces it. With two screens, each can show its own, and the shared one moves to the screen you ask it on.
+
+Serpantinum's calendar, which had `SUPER + S`, is on `SUPER + ALT + S`.
+
+An account created before the end of December 2026 does not have the drawers. To get them, add this line under the one for `hyprland-custom.nix`, fetch the shared configuration and [apply the change](updating.md#apply-a-change-made-in-this-repository), then run `hyprctl reload`:
+
+```nix
+          "${etc-nixos}/users/features/hyprland-drawers.nix"
+```
+
+If the build stops on two shortcuts on the same key, one of your own already uses one of these: move yours, or leave the line out.
 
 ## Key strings
 

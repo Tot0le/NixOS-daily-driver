@@ -10,6 +10,7 @@
     "kitty-terminal"
     "zsh-shell"
     "hyprland-custom"
+    "hyprland-drawers"
     "kathara"
     "pick-color"
     "git-token"
