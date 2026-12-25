@@ -12,7 +12,7 @@ One list serves both desktops: each entry is written once and given to an accoun
 
 ## What it contains
 
-- `commonApps`: `browser` (`firefox`) and `explorer` (`nautilus`), then the volume keys, mute and the media keys (`pamixer` for volume, `playerctl` for the rest, including `stop`).
+- `commonApps`: `browser` (`firefox`) and `explorer` (`nautilus`, replaced by `ski` in `base.nix` for an account whose `my.fileManager` is `"ski"`), then the volume keys, mute and the media keys (`pamixer` for volume, `playerctl` for the rest, including `stop`).
 - `terminalTools`: `terminal` (`kitty`, `<Super>c`) and `togglePrompt` (command `toggle_prompt`, `<Super>t`).
 - `adminApps`: empty.
 - `graphicTools`: `picker` (command `pick_color.sh`, binding `<Super>ugrave`).
@@ -23,7 +23,7 @@ One list serves both desktops: each entry is written once and given to an accoun
 
 The features pick entries from it into the option `my.shortcuts`, declared in `users/features/base.nix` and kept by group of the catalog. Each entry may be defined only once: a second definition stops the build instead of merging.
 
-- **`base.nix`** adds `commonApps` plus `fanMinus10` and `fanPlus10`, writes every entry of `my.shortcuts` (all groups together) to `~/.config/shortcuts-base.json`, and runs a small Python script from a user systemd service that writes the shortcuts into GNOME's dconf custom keybindings, merges `~/.config/shortcuts-override.json` on top, and watches dconf to write manual changes back to that override file.
+- **`base.nix`** adds `commonApps` plus `fanMinus10` and `fanPlus10`, writes every entry of `my.shortcuts` (all groups together) to `~/.config/shortcuts-base.json`, and runs a small Python script from a user systemd service that writes the shortcuts into GNOME's dconf custom keybindings, merges `~/.config/shortcuts-override.json` on top, and watches dconf to write manual changes back to that override file. That file keeps every shortcut, not only the ones changed by hand, so an `explorer` command saved as `nautilus` or `ski` (a store path ending in `ski` included) is replaced by the one `my.fileManager` picks; its key, and any other command, are kept.
 - **`kitty-terminal.nix`** adds `terminal`, **`zsh-shell.nix`** `togglePrompt`, **`pick-color.nix`** `picker`, and **`fan-shortcuts.nix`** the six `fans` entries `base.nix` leaves out.
 - **`hyprland-custom.nix`** takes every group of `my.shortcuts` except `fans`, minus the names listed in its `coveredByUpstream` (`volUp`, `volDown`, `mute`, `play`, `next`, `prev`), converts each binding to a Hyprland key string (`<Super><Shift>f` becomes `SUPER + SHIFT + F`; a single letter is upper-cased), and for each writes `pcall(hl.unbind, key)` then `hl.bind(key, hl.dsp.exec_cmd(command))`. The `fans` entries are not read there. A build assertion stops the build when two shortcuts resolve to the same Hyprland key, counting the ones moved in [`conf/hyprland-shortcuts.nix`](hyprland-shortcuts.nix.md).
 - No `.nix` or `.sh` file reads `systemOverrides` or `adminApps`.

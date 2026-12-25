@@ -61,7 +61,27 @@ The order matters, though neither mistake breaks anything. Fetch first without t
 - **The equalizer has to be set again.** Serpantinum now has its own audio engine instead of EasyEffects, and v2.7.4 does not take over the old settings. EasyEffects is no longer installed; if you use it for something else, such as your microphone, add `easyeffects` to your applications ([add software](add-software.md#a-package-from-nixpkgs)).
 - **The clipboard history is kept by Serpantinum itself**, instead of `cliphist`, which is no longer installed. According to its documentation, it imports the old history once.
 - **Once a day, Serpantinum sends an empty request to its author's server**, to count its users. This configuration turns that off for new accounts only, because it never rewrites your settings. To turn it off, uncheck **Daily ping** in the General tab of Serpantinum's settings, or, before the first start of the new version, set `"dailyPing": false` inside `"general"` in `~/.config/serpantinum/settings.json`.
-- **`SUPER + E` still opens Nautilus**, the choice of this configuration, although Serpantinum now binds it to its own file manager, Ski.
+- **Ski becomes your file manager** if your flake is in the current format; otherwise Nautilus stays ([below](#ski-as-the-file-manager)).
+
+## Ski as the file manager
+
+*For an account whose flake lists `hyprland-custom.nix`. Any other keeps Nautilus unless it [asks for Ski](customize.md#choose-your-file-manager).*
+
+Since the end of December 2026, an account with Hyprland uses Ski, the file manager that comes with Serpantinum, instead of Nautilus, once its flake hands Serpantinum over to the shared features. Accounts created since 9 December 2026 do, and get Ski at their next `nix flake update etc-nixos` if their Serpantinum has it (v2.7.4 does, v2.3.0 does not). To keep Nautilus, or to choose later: [choose your file manager](customize.md#choose-your-file-manager).
+
+An older flake loads Serpantinum itself, with this line in its list of `modules`:
+
+```nix
+          serpantinum.homeManagerModules.default
+```
+
+It keeps Nautilus, without any error. To get Ski, delete that line and add this one just under `inherit pkgs;`:
+
+```nix
+        extraSpecialArgs = { inherit serpantinum; };
+```
+
+Do both or neither: with only one of them, the build stops. Then fetch, build, compare and apply as [above](#apply-a-change-made-in-this-repository), and log out and back in.
 
 ## Check a change without applying it
 

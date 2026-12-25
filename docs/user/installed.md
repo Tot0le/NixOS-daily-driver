@@ -11,12 +11,12 @@ There are two kinds of pieces:
 
 All features are described on [one reference page](../dev/reference/users/features/README.md). A new account with the `all-Feature` layout starts with all of them except `curseforge`; one with the `simple` layout starts with `base` only.
 
-- **`base`** — required in every account: the shared application shortcuts, and two fan keys (under GNOME, on a machine with fan control). Every feature that adds shortcuts needs it.
+- **`base`** — required in every account: the shared application shortcuts, the choice of [file manager](customize.md#choose-your-file-manager), and two fan keys (under GNOME, on a machine with fan control). Every feature that adds shortcuts needs it.
 - **`git`** — Git, with the name and e-mail read from `~/.config/git/identity`, and `micro` as the text editor Git opens.
 - **`gnome-custom`** — the look of GNOME: theme, cursor, extensions, wallpaper ([theme](../dev/reference/conf/theme.md)). For those who use GNOME.
 - **`kitty-terminal`** — the kitty terminal and `fastfetch`, with the shortcut that opens a terminal, and the `switch_theme` and `set_opacity` commands ([kitty](../dev/reference/conf/kitty.md), [fastfetch](../dev/reference/conf/fastfetch.md), [switch_theme](../dev/reference/scripts/switch_theme.sh.md), [set_opacity](../dev/reference/scripts/set_opacity.sh.md)).
 - **`zsh-shell`** — the zsh shell, with oh-my-zsh, the Starship prompt, the `toggle_prompt` command to switch between the two prompts ([page](../dev/reference/scripts/toggle_prompt.sh.md)) and the `gittree` alias. kitty opens zsh; without this feature, the shell is bash.
-- **`hyprland-custom`** — the Hyprland desktop with the Serpantinum shell, and the tools its shortcuts call ([GNOME or Hyprland](desktop.md)). For those who want Hyprland.
+- **`hyprland-custom`** — the Hyprland desktop with the Serpantinum shell, the Ski file manager, and the tools its shortcuts call ([GNOME or Hyprland](desktop.md)). For those who want Hyprland.
 - **`kathara`** — Kathará, a network emulator built on Docker, for networking labs.
 - **`curseforge`** — the CurseForge Minecraft mod manager. Unfinished: no layout lists it.
 - **`pick-color`** — a shortcut that picks a colour on screen and copies its code ([page](../dev/reference/scripts/pick_color.sh.md)).

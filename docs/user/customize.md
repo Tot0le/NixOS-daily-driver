@@ -33,6 +33,20 @@ Here `ll` is the alias and `ls -l` the command it runs; put yours instead. Keep 
 
 Then [apply the change](#apply-a-change), and open a new terminal: a terminal that was already open keeps its old aliases.
 
+## Choose your file manager
+
+Two file managers are available: Nautilus, GNOME's own ("Files"), and Ski, which comes with Serpantinum. An account with Hyprland starts with Ski, any other with Nautilus. To choose, add this line under `Personal additions go below this line`, with `"nautilus"` or `"ski"`:
+
+```nix
+          { my.fileManager = "nautilus"; }
+```
+
+The choice holds under GNOME as under Hyprland. It sets what `SUPER + E` opens, what opens a folder from another application ("Show in folder" in a browser, for example), and whether Ski is installed at all. Nautilus is part of the system, so it stays in the launcher either way. The windows in which an application asks you to open or save a file do not change.
+
+[Apply the change](#apply-a-change), then log out and back in: the session only reads some of these settings when it starts. While Nautilus is running, "Show in folder" may still go to it, even if you see no window: it can also be started in the background, for a few seconds.
+
+If the build prints a warning saying that your flake provides no Ski, your file is in an older format or your Serpantinum is too old: see [Ski as the file manager](updating.md#ski-as-the-file-manager). Without `hyprland-custom.nix`, the line `extraSpecialArgs` shown there is enough.
+
 ## Apply a change
 
 After any change to your file, or after fetching a change made in `/etc/nixos`, run these commands from your configuration folder. Each one is explained below.

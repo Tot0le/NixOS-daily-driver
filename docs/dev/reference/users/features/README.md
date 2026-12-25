@@ -14,12 +14,12 @@ One file per concern is what lets an account drop a feature: Nix cannot un-impor
 
 | File | What it adds |
 | --- | --- |
-| `base.nix` | Required by every account. `home.stateVersion`; the option `my.shortcuts` with `commonApps`, `fanMinus10` and `fanPlus10`; the GNOME shortcut bridge ([`conf/shortcuts.list.nix`](../../conf/shortcuts.list.nix.md)); the declaration of `my.serpantinum.shortcuts`, which only `hyprland-custom.nix` reads, declared here so that an account without that feature can set it without failing ([settings levels](../../../settings-levels.md)). |
+| `base.nix` | Required by every account. `home.stateVersion`; the option `my.fileManager` (`"nautilus"` or `"ski"`, [below](#myfilemanager)); the option `my.shortcuts` with `commonApps`, `fanMinus10` and `fanPlus10`; the GNOME shortcut bridge ([`conf/shortcuts.list.nix`](../../conf/shortcuts.list.nix.md)); the declaration of `my.serpantinum.shortcuts`, which only `hyprland-custom.nix` reads, declared here so that an account without that feature can set it without failing ([settings levels](../../../settings-levels.md)). |
 | `git.nix` | Git with the identity read from `~/.config/git/identity` and `user.useConfigOnly`; `micro` as Git's editor and as `EDITOR`/`VISUAL`; `GIT_ASKPASS` and `SSH_ASKPASS` set empty. |
 | `gnome-custom.nix` | GNOME theme, the `Adwaita` cursor theme (dconf), extensions, wallpaper and the wallpaper tutorial in `~/Pictures`, with the options `my.gnome.wallpaper`, `my.gnome.desktopIcons` and `my.gnome.taskbar` ([`conf/theme/`](../../conf/theme.md)). |
 | `kitty-terminal.nix` | kitty and fastfetch with their files ([`conf/kitty/`](../../conf/kitty.md), [`conf/fastfetch/`](../../conf/fastfetch.md)); the `terminal` shortcut. |
 | `zsh-shell.nix` | zsh with oh-my-zsh, Starship and `toggle_prompt`; the `togglePrompt` shortcut; the alias `gittree` (`git ls-files \| tree --fromfile .`: the files Git tracks, drawn as a tree; with `--fromfile`, `.` makes `tree` read the list from standard input); and installs `tree`, which the alias calls. |
-| `hyprland-custom.nix` | Serpantinum and the Hyprland configuration ([concepts](../../../concepts.md#the-desktop-shell)). Loads Serpantinum's module itself when the account's flake hands over the `serpantinum` input with `extraSpecialArgs`. Sets the defaults of `my.serpantinum.shortcuts` from [`conf/hyprland-shortcuts.nix`](../../conf/hyprland-shortcuts.nix.md), one `lib.mkDefault` per key, and patches Serpantinum's `keybinds.lua` from the merged option, which the account's flake overrides key by key. Installs `easyeffects` and `cliphist` only for an account whose Serpantinum is older than v2.3.2 and v2.6.4 respectively. A new account's `settings.json` starts with the automatic suspend off. It also starts with the daily request to Serpantinum's author off. |
+| `hyprland-custom.nix` | Serpantinum and the Hyprland configuration ([concepts](../../../concepts.md#the-desktop-shell)). Loads Serpantinum's module itself when the account's flake hands over the `serpantinum` input with `extraSpecialArgs`, and then makes `"ski"` the default of `my.fileManager` if that Serpantinum provides Ski. Sets the defaults of `my.serpantinum.shortcuts` from [`conf/hyprland-shortcuts.nix`](../../conf/hyprland-shortcuts.nix.md), one `lib.mkDefault` per key, and patches Serpantinum's `keybinds.lua` from the merged option, which the account's flake overrides key by key. Installs `easyeffects` and `cliphist` only for an account whose Serpantinum is older than v2.3.2 and v2.6.4 respectively. A new account's `settings.json` starts with the automatic suspend off. It also starts with the daily request to Serpantinum's author off. |
 | `kathara.nix` | Kathará, built from PyPI. |
 | `curseforge.nix` | CurseForge as an AppImage. No layout lists it. |
 | `pick-color.nix` | `pick_color.sh` and the `picker` shortcut ([page](../../scripts/pick_color.sh.md)). |
@@ -27,6 +27,17 @@ One file per concern is what lets an account drop a feature: Nix cannot un-impor
 | `setup-db.nix`, `setup-php.nix`, `setup-java.nix` | One `setup-*` command each ([`scripts/setup_db.sh`](../../scripts/setup_db.sh.md) and its neighbours). |
 | `setup-minecraft-server.nix` | The command `setup-minecraft-server`: a `writeShellApplication` that runs [`scripts/setup_minecraft_server.py`](../../scripts/setup_minecraft_server.py.md) with nixpkgs' `python3 -I`, `cacert`'s certificates, and the Minecraft templates, Discord bot included, as store paths. |
 | `fan-shortcuts.nix` | The six `fans` shortcuts `base.nix` leaves out. |
+
+### `my.fileManager`
+
+The file manager of one account, under GNOME as under Hyprland. The default is `"nautilus"`, which writes nothing: Nautilus and its registrations come from the system's GNOME. `"ski"` takes Ski from `serpantinum.packages.<system>.ski` and:
+
+- installs it, which also puts it in the launchers;
+- makes `ski` the command of the `explorer` shortcut, by name rather than by store path, because GNOME saves the command in `~/.config/shortcuts-override.json`, where a store path would outlive the package;
+- links Ski's D-Bus services into `~/.local/share/dbus-1/services` (Home Manager's `dbus.packages`), which the session bus reads before the system's, so that `org.freedesktop.FileManager1` ("show in folder") starts Ski;
+- writes `gnome-mimeapps.list` and `hyprland-mimeapps.list` in `~/.config`, with the handler of folders alone. They are read before `mimeapps.list`, which applications rewrite and which stays the account's.
+
+When the flake provides no Ski (no `extraSpecialArgs`, or a Serpantinum without it, such as v2.3.0), the default stays `"nautilus"`, and `"ski"` written by hand keeps Nautilus with a warning at each build. The dialogs that open or save a file are not changed: Ski can provide them, but the desktop portal only reads the system's list of providers (`NIX_XDG_DESKTOP_PORTAL_DIR`).
 
 ## Who depends on it
 
@@ -40,6 +51,7 @@ Each account's `~/.config/home-manager/flake.nix`, through the `etc-nixos` input
 
 ## Known traps
 
+- `org.freedesktop.FileManager1` belongs to the first program that asks for it. Nautilus asks for it when it starts, so while it runs, "show in folder" may open Nautilus although `my.fileManager` is `"ski"`. It runs without a window too: started as a service (`--gapplication-service`, which its D-Bus files ask for), it kept the name for about ten seconds, then exited (tried on a private bus, 25 December 2026). A newly chosen file manager is only sure to answer after logging out and back in.
 - The same shortcut name may be defined only once: within a group the option type refuses a second definition, and across groups an assertion in `base.nix` stops the build.
 - An alias can be set by several modules only if they all give it the same value. An account whose own flake sets `programs.zsh.shellAliases.gittree` to a different value stops building with ``The option `programs.zsh.shellAliases.gittree' has conflicting definition values`` once its lock reaches the commit that added the alias (`nix flake update etc-nixos`). This happened on 16 December 2026; what an account does about it: [one setting, one place](../../../../user/customize.md#one-setting-one-place).
 - `hyprland-custom.nix` binds every group of `my.shortcuts` except `fans`, so a new group would be bound under Hyprland as well.

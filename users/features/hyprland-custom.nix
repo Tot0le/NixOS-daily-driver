@@ -142,6 +142,12 @@ in
   imports = [ upstreamDefaults ]
     ++ lib.optional (args ? serpantinum) args.serpantinum.homeManagerModules.default;
 
+  # Serpantinum's own file manager, when the account's version provides it (see
+  # base.nix); an account keeps Nautilus with my.fileManager = "nautilus"
+  my.fileManager = lib.mkIf
+    (args ? serpantinum && args.serpantinum.packages.${pkgs.stdenv.hostPlatform.system} ? ski)
+    (lib.mkDefault "ski");
+
   programs.serpantinum = {
     enable = true;
     # The Hyprland autostart launches the daemon; the default systemd unit is

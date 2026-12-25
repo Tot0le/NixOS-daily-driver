@@ -6,6 +6,7 @@
   # Standard applications for all user profiles
   commonApps = {
     browser  = [ "Browser" "firefox" "<Super>f" ];
+    # The command becomes ski for an account whose my.fileManager is "ski"
     explorer = [ "Explorer" "nautilus" "<Super>e" ];
 
     # Hardware media controls
