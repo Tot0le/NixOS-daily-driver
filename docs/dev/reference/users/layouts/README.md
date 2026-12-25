@@ -18,7 +18,7 @@ The two files say that they are read once, when the account is created, and that
 At the time of writing:
 
 - `simple.nix`: the feature `base` and no package.
-- `all-Feature.nix`: `base`, `git`, `gnome-custom`, `kitty-terminal`, `zsh-shell`, `hyprland-custom`, `kathara`, `pick-color`, `git-token`, `setup-db`, `setup-php`, `setup-java`, `setup-minecraft-server` and `fan-shortcuts`, and eleven packages (`gitkraken`, `vscode`, `obsidian`, `pinta`, `jdk21`, `eclipses.eclipse-java`, `scenebuilder`, `plantuml`, `graphviz`, `sonar-scanner-cli`, `dbeaver-bin`). Its comment says `curseforge` is left out because that feature is unfinished.
+- `all-Feature.nix`: `base`, `git`, `gnome-custom`, `kitty-terminal`, `zsh-shell`, `hyprland-custom`, `hyprland-drawers`, `kathara`, `pick-color`, `git-token`, `setup-db`, `setup-php`, `setup-java`, `setup-minecraft-server` and `fan-shortcuts`, and eleven packages (`gitkraken`, `vscode`, `obsidian`, `pinta`, `jdk21`, `eclipses.eclipse-java`, `scenebuilder`, `plantuml`, `graphviz`, `sonar-scanner-cli`, `dbeaver-bin`). Its comment says `curseforge` is left out because that feature is unfinished.
 
 ## Who depends on it
 

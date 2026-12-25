@@ -89,7 +89,9 @@ let
 
   keyOf = data: toLuaKey (builtins.elemAt data 2);
   cmdOf = data: builtins.elemAt data 1;
-  allKeys = (lib.attrValues movedRemaps) ++ lib.mapAttrsToList (_: keyOf) hyprlandShortcuts;
+  luaBinds = config.my.hyprland.luaBinds;
+  allKeys = (lib.attrValues movedRemaps) ++ lib.mapAttrsToList (_: keyOf) hyprlandShortcuts
+    ++ lib.attrNames luaBinds;
 
   # A block written inline in a flake's module list has no file name of its own
   fileName = file:
@@ -111,10 +113,13 @@ let
     + lib.concatMapStringsSep "\n" (from: "  ${describeRemap from}")
         (lib.attrNames (lib.filterAttrs (_: to: to == key) movedRemaps))
     + lib.concatMapStrings (name: "\n    catalog entry ${name} (conf/shortcuts.list.nix)")
-        (lib.attrNames (lib.filterAttrs (_: data: keyOf data == key) hyprlandShortcuts));
+        (lib.attrNames (lib.filterAttrs (_: data: keyOf data == key) hyprlandShortcuts))
+    + lib.optionalString (luaBinds ? ${key}) "\n    a feature's shortcut (my.hyprland.luaBinds)";
   unboundKeys = lib.filter (key: !(isBoundUpstream key)) (lib.attrNames remaps);
   takenTargets = lib.attrNames (lib.filterAttrs
     (_: to: isBoundUpstream to && !(remaps ? ${to})) movedRemaps);
+  coveredByLuaBinds = lib.filter (key: isBoundUpstream key && !(remaps ? ${key}))
+    (lib.attrNames luaBinds);
 
   # Upstream's defaults, one mkDefault per key: a whole-set mkDefault would be
   # dropped entirely as soon as an account set any key. _file makes errors
@@ -131,6 +136,17 @@ let
     pcall(hl.unbind, ${builtins.toJSON (keyOf data)})
     hl.bind(${builtins.toJSON (keyOf data)}, hl.dsp.exec_cmd(${builtins.toJSON (cmdOf data)}))
   '') hyprlandShortcuts);
+
+  # An error in one of them is shown, and must not take the rest of the file
+  # down, local.lua included
+  featureBinds = lib.concatStringsSep "\n" (lib.mapAttrsToList (key: action: ''
+    do
+      local ok, err = pcall(function() hl.bind(${builtins.toJSON key}, ${action}) end)
+      if not ok then
+        hl.notification.create({ text = ${builtins.toJSON key} .. ": " .. tostring(err), duration = 15000, icon = "error" })
+      end
+    end
+  '') luaBinds);
 in
 {
   # Serpantinum's own module comes with this feature, so that deleting this one
@@ -181,6 +197,11 @@ in
       message = "my.serpantinum.shortcuts: these shortcuts move onto a key serpantinum already uses; move or disable that key too:\n"
         + lib.concatMapStringsSep "\n" (from: "${describeRemap from} -> \"${movedRemaps.${from}}\"") takenTargets;
     }
+    {
+      assertion = coveredByLuaBinds == [ ];
+      message = "my.hyprland.luaBinds: a feature binds a key serpantinum already uses; move or disable that key in my.serpantinum.shortcuts, or drop the feature:\n"
+        + lib.concatMapStringsSep "\n" (key: "  \"${key}\"") coveredByLuaBinds;
+    }
   ];
 
   # Compositor modules read from upstream, with the shortcut changes applied
@@ -213,6 +234,9 @@ in
           hl.bind("SUPER + SHIFT + " .. code, hl.dsp.window.move({ workspace = ws }))
         end)
       end
+
+      -- Shortcuts of the features that need more than a command
+      ${featureBinds}
 
       -- Per-user overrides: edit ~/.config/hypr/local.lua, then `hyprctl reload`
       require("local")

@@ -16,13 +16,13 @@ No active entry since 16 December 2026: every line is commented, so the file shi
 
 ## Who reads it
 
-`users/features/hyprland-custom.nix` imports it in a small module, `upstreamDefaults`, which sets each entry with `lib.mkDefault` and whose `_file` is this file, so that an error message names it. The feature then reads the merged `config.my.serpantinum.shortcuts`, drops the keys mapped to themselves, and from the upstream `keybinds.lua`:
+`users/features/hyprland-drawers.nix` moves one more key, `SUPER + S`, by default, for the accounts that list it. `users/features/hyprland-custom.nix` imports the file in a small module, `upstreamDefaults`, which sets each entry with `lib.mkDefault` and whose `_file` is this file, so that an error message names it. The feature then reads the merged `config.my.serpantinum.shortcuts`, drops the keys mapped to themselves, and from the upstream `keybinds.lua`:
 
 - drops every `hl.bind(` line that binds a disabled key;
 - rewrites the key of every moved shortcut in one pass, so that two keys can be swapped;
 - builds the Hyprland configuration directory as a copy of upstream's with only `keybinds.lua` replaced.
 
-Three build assertions check the merged result: two shortcuts on the same key (catalog entries included); a key that upstream does not bind; and a shortcut moved onto a key upstream already uses without that key being moved or disabled too. Each message lists the keys at fault and the files that set them.
+Four build assertions check the merged result: two shortcuts on the same key (catalog entries and `my.hyprland.luaBinds` included); a key that upstream does not bind; and a shortcut moved onto a key upstream already uses without that key being moved or disabled too; and a key of `my.hyprland.luaBinds` that upstream still uses. Each message lists the keys at fault and the files that set them.
 
 Only accounts whose flake lists `hyprland-custom.nix` are affected: those created with the `all-Feature` layout, unless they removed the line, and any account that added it.
 

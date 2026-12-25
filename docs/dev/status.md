@@ -264,8 +264,14 @@ On the maintainer's desktop, 25 December 2026, opening a folder in kitty from th
 - `nixos-rebuild`'s system for `nixos` and `nixos-victus`: `nix store diff-closures` against `main` printed `nautilus-python` 4.1.0 and nothing else.
 - Nautilus 50.2.2, on a private session bus with a virtual screen and a temporary home, loaded `nautilus-open-any-terminal` 0.8.1 from the account's profile without error. Its menu was not opened.
 
+On the maintainer's desktop, 25 December 2026, the drawers (`users/features/hyprland-drawers.nix`), on a copy of the maintainer's flake in a scratch folder, with `etc-nixos` overridden to a separate working tree. Nothing was activated:
+
+- The generated Hyprland files differ from those in use by the calendar's key, the four new bindings and the `ski` command alone, and `Hyprland --verify-config` answers `config ok`. A shortcut moved to `SUPER + SHIFT + S`, and the calendar kept on `SUPER + S`, each stopped the build with their message.
+- In a virtual machine made with nixpkgs' `testers.runNixOSTest`, running Hyprland 0.55.4 on these files, without Serpantinum's shell, with real key presses and two `foot` windows: showing, hiding, putting in and taking out for both drawers; from one drawer to the other, both ways; an empty drawer; a workspace change; the same with `hide_special_on_workspace_change` turned off, to stand for a swipe; after `hyprctl reload`; two monitors, the second one virtual; two named workspaces that Hyprland deleted and numbered again; and a pinned window. In the review's own virtual machine, before those last two cases were fixed: a monitor removed while its drawer was open, a group of windows, and a window in full screen, which came back at its normal size. The messages were read on screenshots. The key above Tab was sent as a key position.
+
 ## Not verified
 
+- The drawers in a real session (25 December 2026, see Verified): next to Serpantinum's bar, on the maintainer's keyboards, with a real three-finger swipe on the laptop and with two real screens.
 - The right-click entries that open kitty (25 December 2026): "Open in terminal" in Ski, whose use of `managed.json` was read in its code, and "Open in Kitty" in Nautilus. Neither was clicked.
 - Ski as the file manager in a real session (25 December 2026, see Verified): "Show in folder" from Firefox and other applications, and everything under GNOME, where Ski was never seen running. What GNOME's desktop icons open folders with was not checked.
 - The `chown` of `/etc/nixos` that `install.sh` runs before its build (10 December 2026): that root's `nixos-rebuild boot` still works on a repository it no longer owns is expected from the maintainer's own machine, whose repository belongs to the maintainer's account, and was not run in an installation.

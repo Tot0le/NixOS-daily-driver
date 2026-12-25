@@ -1,0 +1,121 @@
+-- Drawers: Hyprland's special workspaces, one per workspace and one shared by
+-- all. Installed as ~/.config/hypr/drawers.lua by
+-- users/features/hyprland-drawers.nix, which also binds the keys.
+
+local M = {}
+
+local PREFIX = "special:"
+local COMMON = { name = "drawer-common", label = "Tiroir commun" }
+
+-- The drawer of a workspace, named after its number. Not for a workspace that
+-- has a name instead: Hyprland gives its (negative) number to another one once
+-- it is gone, and its windows would end up behind the wrong key.
+local function drawer_of(workspace)
+  if workspace.id <= 0 then
+    return { name = "drawer-name-" .. workspace.name, label = "Tiroir " .. workspace.name }
+  end
+  local id = string.format("%d", workspace.id)
+  return { name = "drawer-" .. id, label = "Tiroir " .. id }
+end
+
+local function window_count(drawer)
+  for _, workspace in ipairs(hl.get_workspaces()) do
+    if workspace.name == PREFIX .. drawer.name then
+      return workspace.windows
+    end
+  end
+  return 0
+end
+
+-- One message at a time: going through several workspaces must not pile them up
+local last_message = nil
+local function show(text)
+  if last_message and last_message:is_alive() then
+    last_message:dismiss()
+  end
+  last_message = hl.notification.create({ text = text, duration = 2000, icon = "info" })
+end
+
+local function show_content(drawer)
+  local count = window_count(drawer)
+  if count == 0 then
+    show(drawer.label .. " vide")
+  else
+    show(string.format("%s : %d fenêtre%s", drawer.label, count, count > 1 and "s" or ""))
+  end
+end
+
+local function close_open_drawer()
+  local open = hl.get_active_special_workspace()
+  if open then
+    hl.dispatch(hl.dsp.workspace.toggle_special((open.name:gsub("^" .. PREFIX, ""))))
+  end
+end
+
+local function toggle(drawer)
+  local open = hl.get_active_special_workspace()
+  local is_open = open and open.name == PREFIX .. drawer.name
+  -- Hyprland would open an empty drawer, which only darkens the screen
+  if not is_open and window_count(drawer) == 0 then
+    show_content(drawer)
+    return
+  end
+  hl.dispatch(hl.dsp.workspace.toggle_special(drawer.name))
+end
+
+local function move_active_window(drawer)
+  local window = hl.get_active_window()
+  local workspace = hl.get_active_workspace()
+  if not window or not workspace then
+    return
+  end
+  if window.pinned then
+    -- Hyprland refuses to move it to a special workspace, without a word
+    show("Fenêtre épinglée : elle ne se range pas")
+    return
+  end
+  if window.workspace and window.workspace.name == PREFIX .. drawer.name then
+    -- Named workspaces have a negative number, which Hyprland reads as relative
+    local target = workspace.id > 0 and string.format("%d", workspace.id) or "name:" .. workspace.name
+    hl.dispatch(hl.dsp.window.move({ workspace = target }))
+  else
+    hl.dispatch(hl.dsp.window.move({ workspace = PREFIX .. drawer.name, follow = false }))
+    -- Taken from the other drawer, which may be left open with nothing in it
+    local open = hl.get_active_special_workspace()
+    if open and open.windows == 0 then
+      close_open_drawer()
+    end
+    show_content(drawer)
+  end
+end
+
+local function with_own_drawer(action)
+  return function()
+    local workspace = hl.get_active_workspace()
+    if workspace then
+      action(drawer_of(workspace))
+    end
+  end
+end
+
+M.toggle = with_own_drawer(toggle)
+M.move = with_own_drawer(move_active_window)
+M.toggle_common = function() toggle(COMMON) end
+M.move_common = function() move_active_window(COMMON) end
+
+hl.config({ binds = { hide_special_on_workspace_change = true } })
+
+hl.on("workspace.active", function(workspace)
+  local monitor = hl.get_active_monitor()
+  if not monitor or not workspace.monitor or workspace.monitor.id ~= monitor.id then
+    return
+  end
+  -- The setting above covers the shortcuts, not the touchpad swipe
+  close_open_drawer()
+  local drawer = drawer_of(workspace)
+  if window_count(drawer) > 0 then
+    show_content(drawer)
+  end
+end)
+
+return M

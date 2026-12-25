@@ -127,6 +127,18 @@ in
     '';
   };
 
+  # Declared here for the same reason
+  options.my.hyprland.luaBinds = lib.mkOption {
+    type = lib.types.attrsOf lib.types.str;
+    default = { };
+    example = { "SUPER + O" = "hl.dsp.window.pin()"; };
+    description = ''
+      Hyprland shortcuts a feature adds, as the key and the Lua expression to
+      bind: a dispatcher or a function. For what my.shortcuts cannot say, which
+      only starts commands. Checked against every other shortcut.
+    '';
+  };
+
   config = {
     # Home Manager requires the state version to match the system installation
     home.stateVersion = "25.11";
