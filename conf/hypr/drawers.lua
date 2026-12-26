@@ -5,17 +5,17 @@
 local M = {}
 
 local PREFIX = "special:"
-local COMMON = { name = "drawer-common", label = "Tiroir commun" }
+local COMMON = { name = "drawer-common", label = "Shared drawer" }
 
 -- The drawer of a workspace, named after its number. Not for a workspace that
 -- has a name instead: Hyprland gives its (negative) number to another one once
 -- it is gone, and its windows would end up behind the wrong key.
 local function drawer_of(workspace)
   if workspace.id <= 0 then
-    return { name = "drawer-name-" .. workspace.name, label = "Tiroir " .. workspace.name }
+    return { name = "drawer-name-" .. workspace.name, label = "Drawer " .. workspace.name }
   end
   local id = string.format("%d", workspace.id)
-  return { name = "drawer-" .. id, label = "Tiroir " .. id }
+  return { name = "drawer-" .. id, label = "Drawer " .. id }
 end
 
 local function window_count(drawer)
@@ -39,9 +39,9 @@ end
 local function show_content(drawer)
   local count = window_count(drawer)
   if count == 0 then
-    show(drawer.label .. " vide")
+    show(drawer.label .. " is empty")
   else
-    show(string.format("%s : %d fenêtre%s", drawer.label, count, count > 1 and "s" or ""))
+    show(string.format("%s: %d window%s", drawer.label, count, count > 1 and "s" or ""))
   end
 end
 
@@ -71,7 +71,7 @@ local function move_active_window(drawer)
   end
   if window.pinned then
     -- Hyprland refuses to move it to a special workspace, without a word
-    show("Fenêtre épinglée : elle ne se range pas")
+    show("Pinned window: it cannot go in a drawer")
     return
   end
   if window.workspace and window.workspace.name == PREFIX .. drawer.name then
@@ -105,7 +105,7 @@ function M.reveal(name, address)
   local drawer = COMMON
   local number, title = name:match("^drawer%-(%d+)$"), name:match("^drawer%-name%-(.+)$")
   if number or title then
-    drawer = { name = name, label = "Tiroir " .. (number or title) }
+    drawer = { name = name, label = "Drawer " .. (number or title) }
     local current = hl.get_active_workspace()
     if not current or drawer_of(current).name ~= name then
       hl.dispatch(hl.dsp.focus({ workspace = number or "name:" .. title }))

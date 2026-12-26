@@ -132,9 +132,9 @@ index 0629e78..d4f188c 100644
 -        const raw = `${name ?? ""}`.trim();
 +        const raw = `${name ?? ""}`.trim().replace(/^special:/, "");
 +        if (raw === "drawer-common")
-+            return "Tiroir commun";
++            return "Shared drawer";
 +        if (raw.startsWith("drawer-"))
-+            return "Tiroir " + raw.replace(/^drawer-(name-)?/, "");
++            return "Drawer " + raw.replace(/^drawer-(name-)?/, "");
          if (raw.length === 0)
              return "Special";
          return raw.replace(/[-_]+/g, " ");
@@ -172,7 +172,7 @@ index 0629e78..d4f188c 100644
                  overview: root
                  visible: root.showNamedWorkspaces && root.visibleNamedWorkspaces.length > 0
 -                title: "Named Workspaces"
-+                title: "Workspaces nommés"
++                title: "Named Workspaces"
                  workspaces: root.visibleNamedWorkspaces
                  columns: Config.options.overview.columns
                  activeWorkspace: root.activeWorkspaceHasNumber ? "" : `name:${root.monitor?.activeWorkspace?.name ?? ""}`
@@ -195,7 +195,7 @@ index 0629e78..d4f188c 100644
 -                visible: root.showSpecialWorkspaces
 -                title: "Special Workspaces"
 +                visible: root.showSpecialWorkspaces && root.visibleSpecialWorkspaces.length > 0
-+                title: "Tiroirs"
++                title: "Drawers"
                  workspaces: root.visibleSpecialWorkspaces.map(name => `special:${name}`)
                  columns: root.specialWorkspaceColumns
 -                showCreateTile: true

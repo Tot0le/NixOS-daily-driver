@@ -39,5 +39,4 @@ Loading it also:
 - The setting closes any special workspace, including one an account binds in its `local.lua`.
 - A pinned window cannot go in a drawer: Hyprland refuses, and a message says so.
 - A window put away in full screen comes back at its normal size.
-- The messages are in French, for every account.
 - The key above Tab is bound by position, `code:49`, whatever the layout.

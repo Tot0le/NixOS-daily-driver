@@ -37,5 +37,5 @@ for _ in $(seq 50); do
   kill -0 "$new" 2> /dev/null || break
   sleep 0.1
 done
-hyprctl notify 3 5000 0 "La vue d'ensemble ne démarre pas" > /dev/null
+hyprctl notify 3 5000 0 "The overview does not start" > /dev/null
 exit 1

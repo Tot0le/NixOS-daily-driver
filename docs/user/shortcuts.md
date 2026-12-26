@@ -111,7 +111,7 @@ A drawer keeps windows out of sight and shows them over your workspace when you 
 | `SUPER + SHIFT` + the key above Tab | put the active window in the shared drawer, or take it out |
 
 - A window you put away disappears without opening the drawer. One you take out comes back to the workspace, and the drawer closes.
-- When you arrive on a workspace whose drawer holds windows, a message at the top right says how many for two seconds ("Tiroir 4 : 2 fenêtres"). Asking for an empty drawer only shows "Tiroir 4 vide".
+- When you arrive on a workspace whose drawer holds windows, a message at the top right says how many for two seconds ("Drawer 4: 2 windows"). Asking for an empty drawer only shows "Drawer 4 is empty".
 - Changing workspace closes the open drawer; its windows stay in it. So does pressing the shortcut of the workspace you are already on.
 - Only one drawer shows at a time on a screen: opening the other one replaces it. With two screens, each can show its own, and the shared one moves to the screen you ask it on.
 
@@ -131,7 +131,7 @@ If the build stops on two shortcuts on the same key, one of your own already use
 
 `SUPER + TAB` shows the ten workspaces with their windows, and the drawers below them. `SUPER + TAB` again, `Escape`, or a click outside closes it.
 
-- **Click** a workspace or a window to go to it. Clicking a drawer, or a window in it, goes to the workspace of that drawer and opens it (a click beside the windows of a drawer that is already open hides it); the shared drawer ("Tiroir commun") opens on the workspace you are on.
+- **Click** a workspace or a window to go to it. Clicking a drawer, or a window in it, goes to the workspace of that drawer and opens it (a click beside the windows of a drawer that is already open hides it); the shared drawer ("Shared drawer") opens on the workspace you are on.
 - **Drag** a window to another workspace or to a drawer to move it there; the overview stays open. The shared drawer is always shown, even empty; the others appear once they hold a window.
 - **Middle-click** a window to close it.
 - **Keyboard:** the arrows, the number keys (without `SHIFT` on a French keyboard) and the mouse wheel change workspace while the overview stays open.
