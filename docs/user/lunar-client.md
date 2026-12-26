@@ -1,6 +1,6 @@
 # Lunar Client on a French keyboard
 
-*Before: [change your own environment](customize.md). For an account that plays Minecraft 1.8 with Lunar Client, under Hyprland, on an AZERTY keyboard. The fix is off until you add it.*
+*Before: [change your own environment](customize.md). For an account that plays Minecraft 1.8 with Lunar Client, under Hyprland or GNOME, on an AZERTY keyboard. The fix is off until you add it.*
 
 > [!WARNING]
 > **No rule of Lunar or of Hypixel explicitly allows this fix.** It does not touch Lunar's files, enter the game or play for you: one key press stays one key press. But Hypixel leaves every modification at your own risk, and says that what does not clearly fit its list of allowed ones should be taken as forbidden. Nobody can promise that you will not be punished for it. Read the rules of the servers you play on, then decide.
@@ -23,7 +23,8 @@ You open Lunar as usual, from a menu or with `lunarclient`. The fix is loaded ju
 
 - It also applies to the other programs that use X11, the older display system, while Lunar is open. A notification names those already open. They should type as before; if one does not, close it and open it again.
 - If the fix cannot be loaded, Lunar opens anyway and a notification says so.
-- **Under GNOME, or with a keyboard that is not AZERTY, nothing happens**: Lunar opens as if the fix were not there. The same goes for a keyboard set up with several layouts.
+- **With a keyboard that is not AZERTY, nothing happens**: Lunar opens as if the fix were not there. If you set up several layouts, the first one of the list counts: with French first, the fix is loaded, and each layout still types its own characters; with another one first, nothing is touched. Two variants of the French layout are not recognised either: "French (AZERTY)" and "French (AZERTY, AFNOR)". Plain "French" is.
+- If you change your keyboard settings during a game, the fix comes back by itself within a second or two.
 
 ## Add it
 
@@ -45,7 +46,13 @@ Do this once. The game remembers the old, unknown keys.
 
 If you use other number keys (`(`, `-`, `è`, `_`, `ç`, `à`), for a slot or anything else, choose them again too.
 
-From then on, when the fix is not there (under GNOME, for example), these slots only answer with `SHIFT`.
+From then on, when the fix is not there, these slots only answer with `SHIFT`.
+
+## Full screen under Hyprland
+
+If the bar stays visible over the game after `F11`, turn on **Borderless Fullscreen** in Lunar's settings. This has nothing to do with the fix.
+
+Lunar's **Modern Keybind Handling** setting does not solve the problem of the number keys; you can leave it as it is.
 
 ## Two commands
 
@@ -56,6 +63,10 @@ lunar-azerty restore
 
 - `status` says whether the fix is loaded, and whether Lunar is running. It changes nothing.
 - `restore` puts the normal keyboard back at once, even during a game. The fix comes back the next time you open Lunar. Use it if a program types digits instead of `&` or `é`.
+
+## Before an update
+
+Close the game and Lunar before you apply a new version of your environment: the old version of the fix would otherwise keep running next to the new one.
 
 ## Remove it
 

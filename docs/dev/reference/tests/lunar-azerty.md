@@ -13,9 +13,9 @@ nix-shell -p mypy --run 'mypy --strict tests/lunar-azerty/test_lunar_azerty.py'
 
 ## What it contains
 
-One file, `test_lunar_azerty.py`. The keyboard of XWayland is a file. Small shell scripts placed first on `PATH` replace `xkbcomp`, `xdotool`, `notify-send` and `hyprctl`; `LOAD` makes the first one refuse a description or ignore it. The programs that run are given by the test, one step a second, without waiting for real.
+One file, `test_lunar_azerty.py`. The keyboard of XWayland is a file. Small shell scripts placed first on `PATH` replace `xkbcomp`, `xprop` and `notify-send`, and a small process owns the display; `LOAD` makes the first one refuse a description or ignore it. The programs that run are given by the test, one step a second, without waiting for real.
 
-It covers the change of the description and its undoing, the keyboards that must be left alone (American, Czech, two layouts), the launcher closed before the game, the fix lost and loaded again, `restore` during a game, each failure and its single notification, the end of the session, and the sessions other than Hyprland.
+It covers the change of the description and its undoing, the keyboards that must be left alone (American, Czech, French after American), a second layout that must not change, the launcher closed before the game, the fix lost and loaded again, `restore` during a game, each failure and its single notification, the end of the session, and the sessions other than Hyprland and GNOME.
 
 ## How to change it safely
 

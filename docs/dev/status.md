@@ -316,9 +316,26 @@ In a virtual machine, 26 December 2026, putting a window in a drawer now opens i
 - With a second, virtual screen, the pointer on either one: the drawer opened on the screen of the window, even when the shared one was last shown on the other.
 - The independent review found a case where the window went to the drawer of the other screen: when that screen is empty and the pointer has moved onto it. Since the drawer is chosen by the window's screen, it went to the right one and came back out of it. Nothing else was found in groups, full screen, a workspace moved to the other screen or a screen removed with its drawer open. A large floating window already in the drawer hides a tiled one put in, as on any workspace.
 
+On the maintainer's desktop (`hosts/nixos`), 26 December 2026, as reported by the maintainer, with the real Lunar Client under Hyprland:
+
+- The feature `lunar-azerty` was activated. Lunar, opened from the menu, had the fix: `lunar-azerty status` answered "with the Lunar fix".
+- Lunar's setting "Modern Keybind Handling" does not solve the problem of the number keys.
+- After `F11`, the bar stayed visible over the game. Lunar's setting "Borderless Fullscreen" solves it.
+
+In virtual machines, 26 December 2026, the feature `lunar-azerty` extended to GNOME Shell 50.4 (Mutter 50.4, XWayland 24.1.13), with the stand-in for Lunar described above, and with keyd:
+
+- Why it did nothing under GNOME: the shell adds the layout of the system's language after the account's own (read in its `keyboardManager.js`), so the description held `fr` and `us`.
+- Opened from GNOME's menu, Lunar had the fix, in the game and the inventory, with and without `SHIFT`. It was taken away after both were closed.
+- It stayed through the overview, a Wayland program opened and closed, the lock screen, switching between `fr` and `us`, a second keyboard plugged in and unplugged, with and without keyd, and a change of console. Adding or removing a layout replaced it, and it was loaded again without closing the game. With `us` alone or first, nothing was loaded.
+- Suspend: with the kernel's test mode, which freezes programs but does not cut the devices, the session locked, woke up and still had the fix.
+- The same 13 key presses, with `SHIFT` and `AltGr`, typed the same text in xterm, GTK 3, Qt 6, Swing, Electron and GLFW windows on X11, without the fix, with it loaded and taken away while they were open, and started with it. Under GNOME, IBus was running. Under Hyprland, the GLFW window took no key at all, with or without the fix, and proves nothing there.
+- Logging out of GNOME with Lunar open, then starting Hyprland on the same display: no process was left, the new keyboard was untouched, and Lunar opened there with the fix.
+- Under Hyprland 0.55.4 with Serpantinum v2.7.4, with the new code: Serpantinum's launcher, its lock screen, `serpantinum reload`, `hyprctl reload`, `wtype`, `restore` then opening again, quitting and opening again, two starts at once, the game without its launcher, `SIGTERM` and `SIGKILL` of the watching process, `xkbcomp` refused or hanging, and logging out with a new session at once. The results were those above. `fr,us` is now accepted there too, and a `us` or `de` keyboard was unchanged.
+- The independent review found, with XWayland stopped for a few seconds, that a `de` keyboard could be changed for good, and that the fix could stay after Lunar was closed. Both were corrected and tried again the same way. It also logged out of Hyprland with Lunar open and into GNOME: nothing was left.
+
 ## Not verified
 
-- The feature `lunar-azerty` (26 December 2026) with the real Lunar, whose window, tray and restarts the stand-in does not have; X11 programs other than xterm while the fix is loaded; a Belgian AZERTY keyboard, which the script probably accepts. Whether Lunar or a server could take the fix for a cheat is unknown: Hypixel's page on allowed modifications could not be opened that day, only read through a search engine.
+- The feature `lunar-azerty` (26 December 2026) under GNOME with the real Lunar; under either desktop, what the maintainer's report does not detail (its tray and its restarts), and a real suspend, which the virtual machine did not survive; a Belgian AZERTY keyboard, which the script recognises, in a game. Whether Lunar or a server could take the fix for a cheat is unknown: Hypixel's page on allowed modifications could not be opened that day, only read through a search engine.
 
 - The overview in a real session, what the maintainer's report of 26 December 2026 does not detail (see Verified): the memory it takes on a graphics card, and two real screens.
 

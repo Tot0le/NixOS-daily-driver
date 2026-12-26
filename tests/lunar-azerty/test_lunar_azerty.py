@@ -6,6 +6,7 @@ import io
 import os
 import signal
 import stat
+import subprocess
 import sys
 import tempfile
 import threading
@@ -27,25 +28,39 @@ FRENCH_ROW = ["ampersand 1 onesuperior exclamdown", "eacute 2 asciitilde oneeigh
               "ccedilla 9 asciicircum plusminus", "agrave 0 at degree"]
 
 
-def keymap(row: list[str], letter: str, group2: bool = False) -> str:
+AMERICAN_ROW = ["1 exclam", "2 at", "3 numbersign", "4 dollar", "5 percent", "6 asciicircum",
+                "7 ampersand", "8 asterisk", "9 parenleft", "0 parenright"]
+
+
+def keymap(row: list[str], letter: str, *others: list[str]) -> str:
     """As xkbcomp prints one, with the parts the script looks at."""
-    second = ",\n        symbols[Group2]= [ x, X, x, X ]" if group2 else ""
-    keys = "".join(
-        f'    key <AE{n:02d}> {{\n        type= "FOUR_LEVEL",\n'
-        f"        symbols[Group1]= [ {', '.join(symbols.split())} ]{second}\n    }};\n"
-        for n, symbols in enumerate(row + ["parenright degree bracketright questiondown"], 1))
-    return ('xkb_keymap {\nxkb_types "complete" {\n\n    virtual_modifiers LevelThree;\n\n'
+    keys = ""
+    for n, symbols in enumerate(row, 1):
+        layouts = [symbols, *(other[n - 1] for other in others)]
+        kind = 'type[group1]= "FOUR_LEVEL"' if others else 'type= "FOUR_LEVEL"'
+        keys += f"    key <AE{n:02d}> {{\n        {kind},\n        " + ",\n        ".join(
+            f"symbols[Group{g}]= [ {', '.join(one.split())} ]"
+            for g, one in enumerate(layouts, 1)) + "\n    };\n"
+    return ('xkb_keymap {\nxkb_keycodes "test" {\n    minimum = 8;\n    maximum = 255;\n'
+            "    <AE01> = 10;\n    <I255> = 255;\n};\n\n"
+            'xkb_types "complete" {\n\n    virtual_modifiers LevelThree;\n\n'
             '    type "ONE_LEVEL" {\n        modifiers= none;\n        level_name[Level1]= "Any";\n'
             '    };\n    type "FOUR_LEVEL" {\n        modifiers= Shift+LevelThree;\n    };\n};\n\n'
             'xkb_symbols "test" {\n\n' + keys +
+            '    key <AE11> {\n        type= "FOUR_LEVEL",\n'
+            "        symbols[Group1]= [ parenright, degree, bracketright, questiondown ]\n    };\n"
             '    key <AD01> {\n        type= "FOUR_LEVEL_ALPHABETIC",\n'
-            f"        symbols[Group1]= [ {letter}, {letter.upper()}, ae, AE ]\n    }};\n}};\n\n}};\n")
+            f"        symbols[Group1]= [ {letter}, {letter.upper()}, ae, AE ]\n    }};\n"
+            "    key <I255> {         [ XF86RFKill ] };\n};\n\n};\n")
 
 
 FRENCH = keymap(FRENCH_ROW, "a")
 AMERICAN = (FRENCH[:FRENCH.index("    key <AE01>")] + "".join(
-    f"    key <AE{n:02d}> {{         [ {n % 10}, exclam ] }};\n" for n in range(1, 12)) +
-    "    key <AD01> {         [ q, Q ] };\n};\n\n};\n")
+    f"    key <AE{n:02d}> {{         [ {', '.join(symbols.split())} ] }};\n"
+    for n, symbols in enumerate(AMERICAN_ROW, 1)) + "    key <AD01> {         [ q, Q ] };\n};\n\n};\n")
+# What GNOME makes of a French keyboard on a system in English
+GNOME = keymap(FRENCH_ROW, "a", AMERICAN_ROW)
+AMERICAN_FIRST = keymap(AMERICAN_ROW, "q", FRENCH_ROW)
 # Digits behind Shift too, but no AZERTY
 CZECH = keymap(FRENCH_ROW, "q")
 
@@ -59,20 +74,24 @@ case "$*" in
 esac
 for file; do :; done
 eval file=\\${$(($# - 1))}
+case $file in *:*) echo "Cannot open display" >&2; exit 1;; esac
 case $LOAD in
   BadValue*) [ "$(grep -c '^    type ' "$file")" -ge "${LOAD#* }" ] || { echo "BadValue" >&2; exit 1; };;
   ignore) exit 0;;
   refuse) echo refused >&2; exit 1;;
 esac
+grep -o 'maximum = [0-9]*' "$file" >> "$CALLS"
 cp "$file" "$KEYBOARD"
 """
 OTHERS = """#!/bin/sh
 echo "${0##*/} $*" >> "$CALLS"
 """
-HYPRCTL = """#!/bin/sh
-echo '[{"class": "lunarclient", "title": "", "xwayland": true},
- {"class": "kitty", "title": "", "xwayland": false},
- {"class": "'"$OPEN"'", "title": "", "xwayland": true}]'
+XPROP = """#!/bin/sh
+case "$*" in
+  *_NET_CLIENT_LIST*) echo "_NET_CLIENT_LIST(WINDOW): window id # 0x1a, 0x2b";;
+  *0x1a*) echo 'WM_CLASS(STRING) = "lunarclient", "Lunar Client 1.8.9"';;
+  *0x2b*) echo "WM_CLASS(STRING) = \\"instance\\", \\"$OPEN\\"";;
+esac
 """
 
 
@@ -81,14 +100,22 @@ class Base(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.root = Path(folder.name)
-        self.session = self.root / "hypr" / "sig"
-        self.session.mkdir(parents=True)
-        (self.session / ".socket.sock").touch()
-        (self.session / "hyprland.lock").write_text(f"{os.getpid()}\nwayland-1\n")
+        # The X display belongs to a process that a test can end
+        (self.root / "sockets").mkdir()
+        self.server = subprocess.Popen([sys.executable, "-c", (
+            "import socket, sys; s = socket.socket(socket.AF_UNIX); s.bind(sys.argv[1]); s.listen()\n"
+            "print(flush=True); sys.stdin.read()"), str(self.root / "sockets" / "X99")],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+        self.addCleanup(self.end_session)
+        assert self.server.stdout is not None
+        self.server.stdout.readline()
+        sockets = mock.patch.object(la, "X11_SOCKETS", str(self.root / "sockets"))
+        sockets.start()
+        self.addCleanup(sockets.stop)
         commands = self.root / "bin"
         commands.mkdir()
-        for name, text in (("xkbcomp", XKBCOMP), ("xdotool", OTHERS), ("notify-send", OTHERS),
-                           ("hyprctl", HYPRCTL)):
+        for name, text in (("xkbcomp", XKBCOMP), ("notify-send", OTHERS),
+                           ("xprop", XPROP)):
             (commands / name).write_text(text)
             (commands / name).chmod(stat.S_IRWXU)
         self.keyboard = self.root / "keyboard"
@@ -96,13 +123,20 @@ class Base(unittest.TestCase):
         self.calls = self.root / "calls"
         self.calls.touch()
         self.env = {"PATH": f"{commands}:{os.environ['PATH']}", "DISPLAY": ":99",
-                    "XDG_RUNTIME_DIR": str(self.root), "HYPRLAND_INSTANCE_SIGNATURE": "sig",
+                    "XDG_RUNTIME_DIR": str(self.root), "WAYLAND_DISPLAY": "wayland-9",
                     "XDG_CURRENT_DESKTOP": "Hyprland", "HOME": str(self.root),
                     "KEYBOARD": str(self.keyboard), "CALLS": str(self.calls), "LOAD": "",
                     "OPEN": "lunarclient"}
         patch = mock.patch.dict(os.environ, self.env, clear=True)
         patch.start()
         self.addCleanup(patch.stop)
+
+    def end_session(self) -> None:
+        self.server.kill()
+        self.server.wait()
+        for stream in (self.server.stdin, self.server.stdout):
+            assert stream is not None
+            stream.close()
 
     def notices(self) -> str:
         return "\n".join(line for line in self.calls.read_text().splitlines()
@@ -130,21 +164,46 @@ class Base(unittest.TestCase):
 
 class Description(Base):
     def test_there_and_back(self) -> None:
-        fixed = la.fixed(FRENCH)
-        self.assertTrue(la.is_fixed(fixed))
-        self.assertIn("[ 2, 2, eacute, asciitilde, oneeighth ]", fixed)
-        self.assertEqual(la.symbols_of(la.normal(fixed)), la.symbols_of(FRENCH))
-        self.assertEqual(la.fixed(fixed), fixed)
-        self.assertEqual(fixed.count('type "LUNAR_AZERTY_ROW"'), 1)
+        for keyboard in (FRENCH, GNOME):
+            fixed = la.fixed(keyboard)
+            self.assertTrue(la.is_fixed(fixed))
+            self.assertIn("[ 2, 2, eacute, asciitilde, oneeighth ]", fixed)
+            self.assertTrue(la.same_symbols(la.normal(fixed), keyboard))
+            self.assertFalse(la.same_symbols(fixed, keyboard))
+            self.assertEqual(la.fixed(fixed), fixed)
+            self.assertEqual(fixed.count('type "LUNAR_AZERTY_ROW"'), 1)
 
     def test_only_the_ten_keys_change(self) -> None:
         self.assertIn("[ parenright, degree, bracketright, questiondown ]", la.fixed(FRENCH))
 
-    def test_only_a_single_azerty(self) -> None:
-        self.assertTrue(la.is_azerty(FRENCH))
-        for other in (AMERICAN, CZECH, keymap(FRENCH_ROW, "a", group2=True)):
+    def test_other_layouts_do_not_change(self) -> None:
+        for number, key in la.digit_row(la.fixed(GNOME)).items():
+            self.assertEqual(key.layouts[2], AMERICAN_ROW[number - 1].split())
+            self.assertNotEqual(key.types.get(2), la.TYPE)
+
+    def test_one_type_for_every_layout(self) -> None:
+        both = keymap(FRENCH_ROW, "a", FRENCH_ROW).replace("type[group1]=", "type=")
+        row = la.digit_row(la.fixed(both))
+        self.assertEqual({(key.types[1], key.types[2]) for key in row.values()},
+                         {(la.TYPE, "FOUR_LEVEL")})
+
+    def test_first_layout_decides(self) -> None:
+        for azerty in (FRENCH, GNOME, keymap(FRENCH_ROW, "a", AMERICAN_ROW, FRENCH_ROW)):
+            self.assertTrue(la.is_azerty(azerty))
+        for other in (AMERICAN, CZECH, AMERICAN_FIRST):
             self.assertFalse(la.is_azerty(other))
             self.assertFalse(la.is_fixed(other))
+
+    def test_a_key_it_does_not_understand(self) -> None:
+        odd = FRENCH.replace("symbols[Group1]= [ eacute",
+                             "actions[Group1]= [ NoAction() ],\n        symbols[Group1]= [ eacute")
+        self.assertFalse(la.is_azerty(odd))
+
+    def test_without_last_key(self) -> None:
+        shorter = la.without_last_key(FRENCH)
+        self.assertIn("maximum = 254;", shorter)
+        self.assertNotIn("I255", shorter)
+        self.assertTrue(la.is_azerty(shorter))
 
 
 class Guard(Base):
@@ -154,7 +213,58 @@ class Guard(Base):
         self.assertEqual(seen, [True])
         self.assertTrue(la.is_azerty(self.keyboard.read_text()))
         self.assertEqual(self.notices(), "")
-        self.assertIn("xdotool key 248", self.calls.read_text())
+
+    def test_programs_see_a_new_keyboard(self) -> None:
+        la.load(la.fixed(FRENCH))
+        ranges = [line for line in self.calls.read_text().splitlines() if "maximum" in line]
+        self.assertEqual(ranges, ["maximum = 254", "maximum = 255"])
+
+    def test_another_keyboard_at_the_last_moment(self) -> None:
+        for other in (AMERICAN, CZECH, AMERICAN_FIRST):
+            self.keyboard.write_text(other)
+            self.guard([{"launcher"}])
+            self.assertEqual(self.keyboard.read_text(), other)
+            self.assertRaises(la.FixError, la.fixed, other)
+        self.assertEqual(self.notices(), "")
+
+    def test_unexpected_error_is_told(self) -> None:
+        with mock.patch.object(la, "fixed", side_effect=IndexError):
+            self.guard([])
+        self.assertIn("No keyboard fix", self.notices())
+
+    def test_stuck_when_lunar_closes(self) -> None:
+        answers = [la.NoAnswer("stuck")] * 3
+        real = la.restore
+
+        def restore() -> bool:
+            if answers:
+                raise answers.pop()
+            return bool(real())
+        with mock.patch.object(la, "restore", restore):
+            self.guard([{"launcher"}])
+        self.assertTrue(la.is_azerty(self.keyboard.read_text()))
+        self.assertEqual(self.notices(), "")
+
+    def test_stuck_for_good(self) -> None:
+        with (mock.patch.object(la, "restore", side_effect=la.NoAnswer("stuck")),
+              mock.patch.object(la, "RESTORE_TIMEOUT", 0.0)):
+            self.guard([{"launcher"}])
+        self.assertEqual(self.notices().count("critical Keyboard not restored"), 1)
+
+    def test_suspended_by_an_earlier_session(self) -> None:
+        (la.state_folder() / "suspended").touch()
+        seen: list[bool] = []
+        self.guard([lambda: self.keyboard.write_text(FRENCH), {"game"},
+                    lambda: seen.append(la.is_fixed(self.keyboard.read_text()))])
+        self.assertEqual(seen, [True])
+
+    def test_owner_of_the_display(self) -> None:
+        session = la.Session()
+        self.assertFalse(session.over())
+        with mock.patch.object(la, "started_at", lambda pid: "another time"):
+            self.assertTrue(session.over())
+        with mock.patch.object(la, "started_at", lambda pid: None):
+            self.assertRaises(la.FixError, la.Session)
 
     def test_launcher_closed_before_the_game(self) -> None:
         seen: list[bool] = []
@@ -217,27 +327,35 @@ class Guard(Base):
         self.assertIn("critical Keyboard not restored", self.notices())
 
     def test_next_session_is_left_alone(self) -> None:
-        def normal_end() -> None:
-            (self.session / ".socket.sock").unlink()
-            (self.session / "hyprland.lock").unlink()
+        for next_keyboard in (FRENCH, la.fixed(FRENCH), None):
+            with self.subTest(next=next_keyboard and next_keyboard[:0]):
+                self.doCleanups()
+                self.setUp()
 
-        def crash() -> None:
-            (self.session / "hyprland.lock").write_text("99999999\nwayland-1\n")
-        for end in (crash, normal_end):
-            for next_keyboard in (FRENCH, la.fixed(FRENCH), None):
-                with self.subTest(end=end.__name__, next=next_keyboard and next_keyboard[:0]):
-                    self.setUp()
+                def change() -> None:
+                    self.server.kill()
+                    self.server.wait()
+                    if next_keyboard is None:
+                        self.keyboard.unlink()
+                    else:
+                        self.keyboard.write_text(next_keyboard)
+                self.guard([change] + [{"game"}] * 5)
+                if next_keyboard is not None:
+                    self.assertEqual(self.keyboard.read_text(), next_keyboard)
+                self.assertEqual(self.notices(), "")
 
-                    def change() -> None:
-                        end()
-                        if next_keyboard is None:
-                            self.keyboard.unlink()
-                        else:
-                            self.keyboard.write_text(next_keyboard)
-                    self.guard([change] + [{"game"}] * 5)
-                    if next_keyboard is not None:
-                        self.assertEqual(self.keyboard.read_text(), next_keyboard)
-                    self.assertEqual(self.notices(), "")
+    def test_xwayland_goes_first(self) -> None:
+        real = la.restore
+
+        def restore() -> bool:
+            try:
+                return bool(real())
+            finally:
+                self.server.kill()
+                self.server.wait()
+        with mock.patch.object(la, "restore", restore):
+            self.guard([lambda: self.keyboard.unlink()] + [{"launcher"}] * 6)
+        self.assertEqual(self.notices(), "")
 
     def test_opened_again(self) -> None:
         folder = la.state_folder()
@@ -288,8 +406,8 @@ class Prepare(Base):
             self.assertEqual(la.main(), 0)
 
     def test_does_nothing_elsewhere(self) -> None:
-        for change in ({"XDG_CURRENT_DESKTOP": "GNOME"}, {"XDG_CURRENT_DESKTOP": ""}, {"DISPLAY": ""},
-                       {"HYPRLAND_INSTANCE_SIGNATURE": ""}):
+        for change in ({"XDG_CURRENT_DESKTOP": "KDE"}, {"XDG_CURRENT_DESKTOP": ""}, {"DISPLAY": ""},
+                       {"WAYLAND_DISPLAY": ""}):
             with self.subTest(change), mock.patch.dict(os.environ, change):
                 self.prepare()
         self.assertEqual(self.calls.read_text(), "")
@@ -301,6 +419,13 @@ class Prepare(Base):
         self.assertEqual(self.notices(), "")
 
     def test_returns_with_the_fix_loaded(self) -> None:
+        for desktop, keyboard in (("Hyprland", FRENCH), ("GNOME", GNOME), ("ubuntu:GNOME", GNOME)):
+            with self.subTest(desktop), mock.patch.dict(os.environ, {"XDG_CURRENT_DESKTOP": desktop}):
+                self.keyboard.write_text(keyboard)
+                self.returns_with_the_fix_loaded()
+                self.assertTrue(la.same_symbols(self.keyboard.read_text(), keyboard))
+
+    def returns_with_the_fix_loaded(self) -> None:
         with mock.patch.object(la, "lunar_processes", lambda: set()), \
                 mock.patch.object(la, "START_TIMEOUT", 0.0):
             self.prepare()
@@ -330,7 +455,7 @@ class Prepare(Base):
         self.assertEqual(self.keyboard.read_text(), FRENCH)
 
     def test_no_folder_for_the_session(self) -> None:
-        with (mock.patch.dict(os.environ, {"HYPRLAND_INSTANCE_SIGNATURE": "gone"}),
+        with (mock.patch.dict(os.environ, {"XDG_RUNTIME_DIR": str(self.root / "gone")}),
               mock.patch.object(sys, "argv", ["lunar-azerty", "prepare"]),
               contextlib.redirect_stderr(io.StringIO())):
             self.assertEqual(la.main(), 1)
@@ -349,9 +474,9 @@ class Commands(Base):
         self.keyboard.write_text(la.fixed(FRENCH))
         self.assertIn("with the Lunar fix", self.main("status")[1])
         self.keyboard.write_text(AMERICAN)
-        self.assertIn("not a single AZERTY", self.main("status")[1])
-        with mock.patch.dict(os.environ, {"XDG_CURRENT_DESKTOP": "GNOME"}):
-            self.assertIn("only loaded under Hyprland", self.main("status")[1])
+        self.assertIn("not an AZERTY the fix knows", self.main("status")[1])
+        with mock.patch.dict(os.environ, {"XDG_CURRENT_DESKTOP": "KDE"}):
+            self.assertIn("only loaded under Hyprland and GNOME", self.main("status")[1])
 
     def test_restore(self) -> None:
         self.keyboard.write_text(la.fixed(FRENCH))

@@ -1,14 +1,12 @@
 # Lunar Client on an AZERTY keyboard: makes the digit row work everywhere in
-# Minecraft 1.8 (scripts/lunar_azerty.py says how). Does nothing under GNOME or
-# with another keyboard.
+# Minecraft 1.8 (scripts/lunar_azerty.py says how), under Hyprland and GNOME.
+# Does nothing with another keyboard.
 { lib, pkgs, ... }:
 
 let
   lunar-azerty = pkgs.writeShellApplication {
     name = "lunar-azerty";
-    # hyprctl is deliberately taken from the session, to match the Hyprland
-    # that runs
-    runtimeInputs = [ pkgs.xkbcomp pkgs.xdotool pkgs.libnotify ];
+    runtimeInputs = [ pkgs.xkbcomp pkgs.xprop pkgs.libnotify ];
     text = ''
       exec ${pkgs.python3}/bin/python3 -I ${../../scripts/lunar_azerty.py} "$@"
     '';
