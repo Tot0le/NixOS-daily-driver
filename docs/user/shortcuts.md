@@ -116,7 +116,7 @@ A drawer keeps windows out of sight and shows them over your workspace when you 
 | `SUPER` + the key above Tab (`²` on a French keyboard) | show or hide the shared drawer |
 | `SUPER + SHIFT` + the key above Tab | put the active window in the shared drawer, or take it out |
 
-- A window you put away disappears without opening the drawer. One you take out comes back to the workspace, and the drawer closes.
+- When you put a window away, its drawer opens at once with that window in it, ready to type in. Hide the drawer with its own shortcut. A window you take out comes back to the workspace, and the drawer closes.
 - When you arrive on a workspace whose drawer holds windows, a message at the top right says how many for two seconds ("Drawer 4: 2 windows"). Asking for an empty drawer only shows "Drawer 4 is empty".
 - Changing workspace closes the open drawer; its windows stay in it. So does pressing the shortcut of the workspace you are already on.
 - Only one drawer shows at a time on a screen: opening the other one replaces it. With two screens, each can show its own, and the shared one moves to the screen you ask it on.

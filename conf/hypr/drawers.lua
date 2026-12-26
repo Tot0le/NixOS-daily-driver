@@ -79,13 +79,33 @@ local function move_active_window(drawer)
     local target = workspace.id > 0 and string.format("%d", workspace.id) or "name:" .. workspace.name
     hl.dispatch(hl.dsp.window.move({ workspace = target }))
   else
+    local monitor = hl.get_active_monitor()
     hl.dispatch(hl.dsp.window.move({ workspace = PREFIX .. drawer.name, follow = false }))
-    -- Taken from the other drawer, which may be left open with nothing in it
-    local open = hl.get_active_special_workspace()
-    if open and open.windows == 0 then
-      close_open_drawer()
+    -- Hyprland may have given the focus to the screen that showed this drawer
+    -- last, or to the pointer's: the drawer opens on the screen in use
+    local focused = hl.get_active_monitor()
+    if monitor and (not focused or focused.id ~= monitor.id) then
+      hl.dispatch(hl.dsp.focus({ monitor = monitor.name }))
     end
-    show_content(drawer)
+    -- Opening it also replaces the other drawer, when the window comes from it
+    local open = hl.get_active_special_workspace()
+    if not open or open.name ~= PREFIX .. drawer.name then
+      hl.dispatch(hl.dsp.workspace.toggle_special(drawer.name))
+    end
+    hl.dispatch(hl.dsp.focus({ window = "address:" .. window.address }))
+  end
+end
+
+-- The pointer may have drifted to another screen, an empty one: that screen is
+-- then the active one, although the window still has the keyboard
+local function on_its_screen(action)
+  return function()
+    local window, monitor = hl.get_active_window(), hl.get_active_monitor()
+    if window and window.monitor and (not monitor or monitor.id ~= window.monitor.id) then
+      hl.dispatch(hl.dsp.focus({ monitor = window.monitor.name }))
+      hl.dispatch(hl.dsp.focus({ window = "address:" .. window.address }))
+    end
+    action()
   end
 end
 
@@ -121,9 +141,9 @@ function M.reveal(name, address)
 end
 
 M.toggle = with_own_drawer(toggle)
-M.move = with_own_drawer(move_active_window)
+M.move = on_its_screen(with_own_drawer(move_active_window))
 M.toggle_common = function() toggle(COMMON) end
-M.move_common = function() move_active_window(COMMON) end
+M.move_common = on_its_screen(function() move_active_window(COMMON) end)
 
 hl.config({ binds = { hide_special_on_workspace_change = true } })
 

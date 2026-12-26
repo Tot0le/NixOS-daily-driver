@@ -309,6 +309,13 @@ In virtual machines made with nixpkgs' `testers.runNixOSTest`, 26 December 2026,
 - A second keyboard plugged in, used and unplugged did not remove the fix, with the earlier script.
 - Built only, on a copy of the maintainer's flake: without the feature's line, the result is the generation in use; with it, only the two commands, `xkbcomp` and `xdotool` are added. The systems of `nixos` and `nixos-victus` are unchanged.
 
+In a virtual machine, 26 December 2026, putting a window in a drawer now opens it (`conf/hypr/drawers.lua`), with Hyprland 0.55.4, real key presses and four `foot` windows that record what is typed in them:
+
+- With `SUPER + SHIFT + S` and with `SUPER + SHIFT` + the key above Tab, the drawer opened at once, and the window put away got the keyboard: into an empty drawer, next to another window, from one drawer to the other, on a named workspace, with a floating or a full-screen window already in the drawer, and 24 times out of 24 with the pointer left at different places.
+- No message was shown then. The one on arriving on a workspace, the one for an empty drawer and the one for a pinned window still were. Taking a window out did as before.
+- With a second, virtual screen, the pointer on either one: the drawer opened on the screen of the window, even when the shared one was last shown on the other.
+- The independent review found a case where the window went to the drawer of the other screen: when that screen is empty and the pointer has moved onto it. Since the drawer is chosen by the window's screen, it went to the right one and came back out of it. Nothing else was found in groups, full screen, a workspace moved to the other screen or a screen removed with its drawer open. A large floating window already in the drawer hides a tiled one put in, as on any workspace.
+
 ## Not verified
 
 - The feature `lunar-azerty` (26 December 2026) with the real Lunar, whose window, tray and restarts the stand-in does not have; X11 programs other than xterm while the fix is loaded; a Belgian AZERTY keyboard, which the script probably accepts. Whether Lunar or a server could take the fix for a cheat is unknown: Hypixel's page on allowed modifications could not be opened that day, only read through a search engine.
