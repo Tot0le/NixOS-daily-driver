@@ -11,8 +11,9 @@ Start here if you are installing this configuration on a machine, or using an ac
 7. [Shortcuts](shortcuts.md) — keyboard shortcuts, and how to change your own.
 8. [Run a Minecraft server](minecraft-server.md) — create a server folder with `setup-minecraft-server`, start it, stop it, add programs such as a bot.
 9. [Control a Minecraft server from Discord](minecraft-bot.md) — add the bot, set it up, back up and restore.
-10. [Updating](updating.md) — pick up a change made in this repository, or a new Serpantinum release.
-11. [Add an account](add-account.md) — add another person to the machine (needs `sudo`).
-12. [Troubleshooting](troubleshooting.md) — rollback ladder and common problems.
+10. [Lunar Client on a French keyboard](lunar-client.md) — make the number keys choose the slots everywhere in Minecraft 1.8.
+11. [Updating](updating.md) — pick up a change made in this repository, or a new Serpantinum release.
+12. [Add an account](add-account.md) — add another person to the machine (needs `sudo`).
+13. [Troubleshooting](troubleshooting.md) — rollback ladder and common problems.
 
 Architecture and administration live under [docs/dev](../dev/concepts.md), for whoever maintains this repository.

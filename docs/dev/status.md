@@ -294,7 +294,24 @@ In a virtual machine, 26 December 2026, with the versions of 25 December, the po
 - What remains, by Hyprland's `follow_mouse`: after a shortcut or a click in the overview, moving the mouse gives the keyboard to the window under the pointer (seen by the review, one try each).
 - The texts of the overview and of the drawers, in English since that day, were read on screenshots, except the title "Named Workspaces", which is the program's own.
 
+On the maintainer's desktop (`hosts/nixos`), 26 December 2026, as reported by the maintainer: with the real Lunar Client, in single player on 1.8.9, the keyboard description of [`lunar_azerty.py`](reference/scripts/lunar_azerty.py.md) works in the inventory, while sneaking, with quick key presses and in the chat. It was loaded by an earlier script, run by hand, which the feature replaces.
+
+On the maintainer's desktop, 26 December 2026, read without changing anything while Lunar ran: Minecraft 1.8.9 in Lunar uses LWJGL 2.9.4 with its X11 library, and the programs are named `lunarclient` and `java`, the latter from `~/.lunarclient/jre`.
+
+In virtual machines made with nixpkgs' `testers.runNixOSTest`, 26 December 2026, the feature `lunar-azerty`, installed by Home Manager. Lunar was a stand-in with the same command and menu entry, whose game is a small program on LWJGL 2.9.4 that prints each key as Minecraft 1.8.9 reads it:
+
+- Without the fix, the problems described on the [user page](../user/lunar-client.md#the-problem) were reproduced. With it, 161 key events (the digit row and a few letters, with `SHIFT`, `AltGr` and Caps Lock) typed the same characters as without.
+- Under Hyprland 0.55.4 with Serpantinum v2.7.4: Lunar opened from Serpantinum's launcher and with `lunarclient`, arguments and exit status kept, with the fix loaded first. It was still there after Serpantinum's lock screen, `hyprctl reload` and `serpantinum reload`, and came back by itself after `wtype`. It stayed while the game ran without its launcher, and the normal keyboard was back a few seconds after both were closed.
+- Quit and opened again within two seconds, opened twice at once, opened again after a start that failed, and after `lunar-azerty restore` while Lunar still ran: the fix was loaded, and one process watched. Its `SIGTERM` put the normal keyboard back; after a `SIGKILL`, the next start took over.
+- `xkbcomp` made to fail, then to hang: Lunar opened, with one notification. With xterm already open, a notification named it, and it typed the same characters before, during, after the fix was loaded again and after the end.
+- Leaving Hyprland with Lunar open, with a new session at once: the new session's keyboard was not touched. The independent review had found that it was, for a moment, because Hyprland leaves its folder behind.
+- Under Hyprland with a `us` keyboard, and under GNOME, where Lunar was opened from the menu: nothing was loaded and no process stayed.
+- A second keyboard plugged in, used and unplugged did not remove the fix, with the earlier script.
+- Built only, on a copy of the maintainer's flake: without the feature's line, the result is the generation in use; with it, only the two commands, `xkbcomp` and `xdotool` are added. The systems of `nixos` and `nixos-victus` are unchanged.
+
 ## Not verified
+
+- The feature `lunar-azerty` (26 December 2026) with the real Lunar, whose window, tray and restarts the stand-in does not have; X11 programs other than xterm while the fix is loaded; a Belgian AZERTY keyboard, which the script probably accepts. Whether Lunar or a server could take the fix for a cheat is unknown: Hypixel's page on allowed modifications could not be opened that day, only read through a search engine.
 
 - The overview in a real session, what the maintainer's report of 26 December 2026 does not detail (see Verified): the memory it takes on a graphics card, and two real screens.
 
@@ -356,6 +373,7 @@ In a virtual machine, 26 December 2026, with the versions of 25 December, the po
 - **Some things are system-wide**, with no per-account opt-out: Steam, Lunar Client, LibreOffice, Flatpak, TCP port 25565, and the `docker` group for every account (equivalent to root). What an account's flake lists, on the other hand, it can drop line by line ([add software](../user/add-software.md)).
 - **A feature added to a layout later does not reach existing accounts** (5 December 2026, by design): the layout is only read when an account is created, so each existing account adds the line to its own flake.
 - **`users/features/curseforge.nix` is in no layout** (5 December 2026): the feature is unfinished. An account can still add its line.
+- **`users/features/lunar-azerty.nix` is in no layout** (26 December 2026, by design): no rule of Lunar or of Hypixel explicitly allows it, so each account chooses it ([Lunar Client on a French keyboard](../user/lunar-client.md)).
 - **Activating from the desktop can freeze it.** On a virtual machine a `switch` from inside the GNOME session ended on a black screen ([troubleshooting](troubleshooting.md#system)). Cause not established. On 7 December 2026 the `switch` of `add_user.sh`, run from inside the GNOME session of a virtual machine, did not freeze it, nor did the maintainer's own `nixos-rebuild switch` of 10 December 2026 (see Verified); two runs without a freeze do not show that the problem is gone.
 - **A virtual machine installed from a NixOS 26.11 installer image did not start** (7 December 2026). After `install.sh` (the configuration is built on 26.05), it hung at boot with `rcu_preempt detected expedited stalls` messages. A 26.05 virtual machine hung the same way on 10 December 2026 with 4 virtual processors and started with 2 (see Verified), so going back from 26.11 to 26.05 is no longer the suspected cause. Whether the 26.11 machine starts with 2 virtual processors was not tried. Since 9 December 2026 `install.sh` stops on an installer newer than the configuration's release unless told to continue, and never records a `system.stateVersion` newer than that release.
 - **Fan control.** Only the laptop, `hosts/nixos-victus`, imports `modules/cooling.nix` (since 10 December 2026); on `hosts/nixos` the fan shortcuts have nothing to call. Two fan shortcuts (`fanMinus10`, `fanPlus10`) are still bound for GNOME for every account by `users/features/base.nix`, the six others for the accounts that have `users/features/fan-shortcuts.nix`, and none under Hyprland; they call `fan_control.sh` from `modules/cooling.nix`, and what that script does at runtime was not checked.

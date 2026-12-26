@@ -9,7 +9,7 @@ There are two kinds of pieces:
 
 ## Features (one account)
 
-All features are described on [one reference page](../dev/reference/users/features/README.md). A new account with the `all-Feature` layout starts with all of them except `curseforge`; one with the `simple` layout starts with `base` only.
+All features are described on [one reference page](../dev/reference/users/features/README.md). A new account with the `all-Feature` layout starts with all of them except `curseforge` and `lunar-azerty`; one with the `simple` layout starts with `base` only.
 
 - **`base`** — required in every account: the shared application shortcuts, the choice of [file manager](customize.md#choose-your-file-manager), and two fan keys (under GNOME, on a machine with fan control). Every feature that adds shortcuts needs it.
 - **`git`** — Git, with the name and e-mail read from `~/.config/git/identity`, and `micro` as the text editor Git opens.
@@ -21,6 +21,7 @@ All features are described on [one reference page](../dev/reference/users/featur
 - **`hyprland-overview`** — every workspace and drawer at a glance under Hyprland, to click or drag windows ([shortcuts](shortcuts.md#overview)). It needs `hyprland-custom`.
 - **`kathara`** — Kathará, a network emulator built on Docker, for networking labs.
 - **`curseforge`** — the CurseForge Minecraft mod manager. Unfinished: no layout lists it.
+- **`lunar-azerty`** — under Hyprland, makes the number keys of a French (AZERTY) keyboard work everywhere in Minecraft 1.8 with Lunar Client ([Lunar Client on a French keyboard](lunar-client.md), to read before adding it). No layout lists it.
 - **`pick-color`** — a shortcut that picks a colour on screen and copies its code ([page](../dev/reference/scripts/pick_color.sh.md)).
 - **`git-token`** — `copyGitToken`, which keeps a GitHub token and copies it to the clipboard after an access code ([page](../dev/reference/scripts/copy_git_token.sh.md)).
 - **`setup-db`, `setup-php`, `setup-java`, `setup-minecraft-server`** — one command each that prepares a work folder for a project (PostgreSQL, PHP, Java, a Minecraft server) in the current directory ([setup-db](../dev/reference/scripts/setup_db.sh.md), [setup-php](../dev/reference/scripts/setup_php.sh.md), [setup-java](../dev/reference/scripts/setup_java.sh.md), [setup-minecraft-server](../dev/reference/scripts/setup_minecraft_server.py.md)). `setup-minecraft-server` also installs the server itself: see [run a Minecraft server](minecraft-server.md).

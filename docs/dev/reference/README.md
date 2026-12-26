@@ -71,6 +71,7 @@ Pages land in batches; unchecked items below don't exist yet.
 ## `scripts/`
 
 - [x] `copy_git_token.sh` → [`scripts/copy_git_token.sh.md`](scripts/copy_git_token.sh.md)
+- [x] `lunar_azerty.py` → [`scripts/lunar_azerty.py.md`](scripts/lunar_azerty.py.md)
 - [x] `pick_color.sh` → [`scripts/pick_color.sh.md`](scripts/pick_color.sh.md)
 - [x] `set_opacity.sh` → [`scripts/set_opacity.sh.md`](scripts/set_opacity.sh.md)
 - [x] `setup_db.sh` → [`scripts/setup_db.sh.md`](scripts/setup_db.sh.md)
@@ -94,6 +95,7 @@ Pages land in batches; unchecked items below don't exist yet.
 
 ## `tests/`
 
+- [x] `lunar-azerty/` → [`tests/lunar-azerty.md`](tests/lunar-azerty.md)
 - [x] `minecraft-bot/` → [`tests/minecraft-bot.md`](tests/minecraft-bot.md)
 - [x] `setup-minecraft-server/` → [`tests/setup-minecraft-server.md`](tests/setup-minecraft-server.md)
 
