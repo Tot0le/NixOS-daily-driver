@@ -215,6 +215,11 @@ in
       -- Machine overrides, placed after the upstream modules so they win.
       -- Upstream defaults to a US keyboard; this machine is AZERTY.
       hl.config({ input = { kb_layout = "fr" } })
+      -- By default Hyprland moves the mouse pointer to the middle of a window or
+      -- screen that a program or a shortcut focuses: each click in the overview
+      -- sent it to the middle of the screen. An account that prefers that sets
+      -- no_warps = false in its local.lua, which is read last.
+      hl.config({ cursor = { no_warps = true } })
 
       -- Shortcuts from the shared catalog
       ${catalogBinds}

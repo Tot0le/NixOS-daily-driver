@@ -1,6 +1,6 @@
 # Status
 
-*Last updated 25 December 2026. Before: [concepts](concepts.md). This page is the only place where doubt is written down: the other pages state what is established. When you check something listed here, update this page in the same commit and date the line.*
+*Last updated 26 December 2026. Before: [concepts](concepts.md). This page is the only place where doubt is written down: the other pages state what is established. When you check something listed here, update this page in the same commit and date the line.*
 
 Written against NixOS 26.05, Home Manager `release-26.05`, Hyprland 0.55 and Serpantinum v2.7.4 (v2.3.0 until 25 December 2026; what is verified before that date was verified with v2.3.0).
 
@@ -284,9 +284,19 @@ In a virtual machine, 25 December 2026, the overview (`users/features/hyprland-o
 - Leaving Hyprland ended it. A version started from another path was replaced at the next `SUPER + TAB`.
 - Built only, on the maintainer's desktop: on a copy of the maintainer's flake, without the feature's line, the generated Hyprland files differ from those in use by the new function of `drawers.lua` alone; with it, by the shortcut and the program's settings. `nix store diff-closures` between `main` and the branch printed nothing for `nixos` and `nixos-victus`.
 
+On the maintainer's desktop (`hosts/nixos`), as reported by the maintainer on 26 December 2026: the overview was activated, and the mouse pointer kept coming back to the middle of the screen while it was used. With `cursor.no_warps = true`, set with `hyprctl eval`, it no longer did.
+
+In a virtual machine, 26 December 2026, with the versions of 25 December, the position of the pointer read before and after each action, 44 measures:
+
+- The cause: when a program or a shortcut gives the focus to a window, or to the other screen, Hyprland moves the pointer to its middle, unless `cursor.no_warps` is set. Without it, the pointer moved 7 times: a click in the overview on a window, on a drawer and on the shared drawer (to the middle of the screen, where the middle of the window was), taking a window out of a drawer, `SUPER + Left` and `SUPER + Right`, and going to a workspace of the other screen. Moving over the overview, dragging, the wheel, the keys and `Escape` did not move it, so a pointer that comes back without any click, if that was seen, was not reproduced.
+- With `cursor.no_warps = true` in `hyprland-custom.nix`: it never moved by itself, in any of the 44, drawers, workspace shortcuts and a second, virtual screen included. The setting was still there after `hyprctl reload`, and `no_warps = false` in `local.lua` undid it.
+- The independent review found what the position alone did not show: with `no_warps`, a click on a window in the overview gave the keyboard to another one, under the pointer, 2 times out of 23. Since the click is sent once the overview has closed, the right window got it 71 times out of 71 in that case, 8 of them with two screens, and 50 out of 50 in five others (drawers included); the 44 measures were repeated, with no movement.
+- What remains, by Hyprland's `follow_mouse`: after a shortcut or a click in the overview, moving the mouse gives the keyboard to the window under the pointer (seen by the review, one try each).
+- The texts of the overview and of the drawers, in English since that day, were read on screenshots, except the title "Named Workspaces", which is the program's own.
+
 ## Not verified
 
-- The overview in a real session (25 December 2026, see Verified): on a graphics card, with the memory it takes there, on the maintainer's keyboards and with two real screens.
+- The overview in a real session, what the maintainer's report of 26 December 2026 does not detail (see Verified): the memory it takes on a graphics card, and two real screens.
 
 - The drawers in a real session, what the maintainer's report of 25 December 2026 does not detail (see Verified): a real three-finger swipe on the laptop, and two real screens.
 - The right-click entries that open kitty (25 December 2026): "Open in terminal" in Ski, whose use of `managed.json` was read in its code, and "Open in Kitty" in Nautilus. The maintainer's report of that day says that kitty works, not which entries were clicked.

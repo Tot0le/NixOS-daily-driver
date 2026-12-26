@@ -12,3 +12,6 @@
 
 -- Change a Hyprland setting for this user only
 -- hl.config({ general = { gaps_in = 2, gaps_out = 4 } })
+
+-- Let shortcuts move the mouse pointer to the window they go to
+-- hl.config({ cursor = { no_warps = false } })

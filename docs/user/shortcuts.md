@@ -97,6 +97,12 @@ pcall(hl.unbind, "SUPER + A")
 
 The `pcall(...)` around an unbind means that freeing a key that has no shortcut does nothing instead of stopping the rest of the file.
 
+One setting you may want to change there: the mouse pointer stays where you leave it, even when a shortcut or the overview takes you to another window. The window under the pointer takes the keyboard as soon as you move the mouse, so move it to the window you went to before typing, or do not touch it. To let Hyprland move it to that window, as it does by default, add this line:
+
+```lua
+hl.config({ cursor = { no_warps = false } })
+```
+
 ## Drawers
 
 *Only under Hyprland, for an account whose flake lists `hyprland-drawers.nix`.*

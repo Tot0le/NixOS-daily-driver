@@ -21,6 +21,7 @@ The program works unmodified, but knows nothing of the [drawers](hypr.md), of an
 - releasing `SUPER` no longer goes back to the workspace chosen earlier with the arrows or the digits, which belongs to upstream's Alt-Tab mode, not used here;
 - names are quoted for Lua, so that a workspace called `l'atelier` works;
 - a floating window dropped on a drawer of the other screen is placed on that screen;
+- a click sends its order to Hyprland once the overview has gone: Hyprland then focuses the window under the pointer, and could undo it;
 - two upstream bugs: a floating window lost that state when dragged, because Hyprland 0.55 takes `action = 'set'` as a toggle; and a refresh asked for during another one was lost on a `TypeError`.
 
 **`Appearance.colors.qml`** is the file the program loads when its `colorSource` is `"matugen"`. It reads `~/.local/state/serpantinum/qs_colors.json`, which Serpantinum rewrites at each change of theme, and watches it. Without that file, it uses Serpantinum's default colours.

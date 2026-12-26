@@ -4,7 +4,7 @@
 
 ## What it is for
 
-The starting point of one account's own Hyprland overrides, `~/.config/hypr/local.lua`. Its header says "Personal Hyprland overrides, loaded last. Apply with: hyprctl reload". All 14 lines are comments or blank: four examples, each commented out, which are to add a shortcut (`hl.bind`), move one (`pcall(hl.unbind, ...)` then a new `hl.bind`), disable one (`pcall(hl.unbind, ...)`), and change a Hyprland setting for this account only (`hl.config`).
+The starting point of one account's own Hyprland overrides, `~/.config/hypr/local.lua`. Its header says "Personal Hyprland overrides, loaded last. Apply with: hyprctl reload". All 17 lines are comments or blank: five examples, each commented out, which are to add a shortcut (`hl.bind`), move one (`pcall(hl.unbind, ...)` then a new `hl.bind`), disable one (`pcall(hl.unbind, ...)`), change a Hyprland setting for this account only (`hl.config`), and let Hyprland move the mouse pointer again (`cursor.no_warps`).
 
 ## Why it exists
 

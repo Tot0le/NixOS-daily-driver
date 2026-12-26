@@ -48,7 +48,7 @@ index f399a3a..e677cca 100644
                          if (position <= workspacesPerGroup) {
                              targetId = minWorkspaceId + position - 1;
 diff --git a/modules/overview/OverviewWidget.qml b/modules/overview/OverviewWidget.qml
-index 0629e78..d4f188c 100644
+index 0629e78..b445f85 100644
 --- a/modules/overview/OverviewWidget.qml
 +++ b/modules/overview/OverviewWidget.qml
 @@ -81,8 +81,6 @@ Item {
@@ -125,7 +125,7 @@ index 0629e78..d4f188c 100644
 +    // drawers.lua knows which workspace a drawer belongs to
 +    function openDrawer(selector, address) {
 +        const args = [selector.slice("special:".length)].concat(address ? [address] : []);
-+        Hyprland.dispatch(`require("drawers").reveal(${args.map(a => JSON.stringify(a)).join(", ")})`);
++        GlobalStates.dispatchOnceClosed(`require("drawers").reveal(${args.map(a => JSON.stringify(a)).join(", ")})`);
 +    }
 +
      function specialWorkspaceLabel(name) {
@@ -167,12 +167,16 @@ index 0629e78..d4f188c 100644
                                  text: workspaceValue
                                  font {
                                      pixelSize: root.workspaceNumberSize * root.scale
-@@ -678,17 +690,17 @@ Item {
-             WorkspaceStrip {
-                 overview: root
-                 visible: root.showNamedWorkspaces && root.visibleNamedWorkspaces.length > 0
--                title: "Named Workspaces"
-+                title: "Named Workspaces"
+@@ -647,7 +659,7 @@ Item {
+                                     if (root.draggingTargetWorkspace === -1) {
+                                         GlobalStates.overviewOpen = false
+                                         if (Hyprland.usingLua) {
+-                                            Hyprland.dispatch(`hl.dsp.focus({workspace = '${workspaceValue}'})`);
++                                            GlobalStates.dispatchOnceClosed(`hl.dsp.focus({workspace = '${workspaceValue}'})`);
+                                         } else {
+                                             Hyprland.dispatch(`workspace ${workspaceValue}`)
+                                         }
+@@ -682,13 +694,13 @@ Item {
                  workspaces: root.visibleNamedWorkspaces
                  columns: Config.options.overview.columns
                  activeWorkspace: root.activeWorkspaceHasNumber ? "" : `name:${root.monitor?.activeWorkspace?.name ?? ""}`
@@ -184,11 +188,11 @@ index 0629e78..d4f188c 100644
                  onTileClicked: workspace => {
                      if (Hyprland.usingLua) {
 -                        Hyprland.dispatch(`hl.dsp.focus({workspace = '${workspace}'})`);
-+                        Hyprland.dispatch(`hl.dsp.focus({workspace = ${JSON.stringify(workspace)}})`);
++                        GlobalStates.dispatchOnceClosed(`hl.dsp.focus({workspace = ${JSON.stringify(workspace)}})`);
                      } else {
                          Hyprland.dispatch(`workspace ${workspace}`);
                      }
-@@ -697,14 +709,19 @@ Item {
+@@ -697,17 +709,22 @@ Item {
  
              WorkspaceStrip {
                  overview: root
@@ -210,7 +214,11 @@ index 0629e78..d4f188c 100644
 +                    }
                      const name = workspace.slice("special:".length);
                      if (Hyprland.usingLua) {
-                         Hyprland.dispatch(`hl.dsp.workspace.toggle_special('${name}')`);
+-                        Hyprland.dispatch(`hl.dsp.workspace.toggle_special('${name}')`);
++                        GlobalStates.dispatchOnceClosed(`hl.dsp.workspace.toggle_special('${name}')`);
+                     } else {
+                         Hyprland.dispatch(`togglespecialworkspace ${name}`);
+                     }
 @@ -849,7 +866,7 @@ Item {
                                  root.captureFloatingForMove(window.windowData, -1, targetSpecialWorkspace)
                                  // Idk
@@ -219,6 +227,15 @@ index 0629e78..d4f188c 100644
 +                                    Hyprland.dispatch(`hl.dsp.window.move({workspace = ${JSON.stringify(targetSpecialWorkspace)}, follow = false, window = 'address:${window.windowData?.address}'})`);
                                  } else {
                                      Hyprland.dispatch(`movetoworkspacesilent ${targetSpecialWorkspace}, address:${window.windowData?.address}`)
+                                 }
+@@ -875,7 +892,7 @@ Item {
+                             if (event.button === Qt.LeftButton) {
+                                 GlobalStates.overviewOpen = false
+                                 if (Hyprland.usingLua) {
+-                                    Hyprland.dispatch(`hl.dsp.focus({ window = 'address:${windowData.address}' })`);
++                                    GlobalStates.dispatchOnceClosed(`hl.dsp.focus({ window = 'address:${windowData.address}' })`);
+                                 } else {
+                                     Hyprland.dispatch(`focuswindow address:${windowData.address}`)
                                  }
 @@ -899,6 +916,22 @@ Item {
                  }
@@ -278,7 +295,7 @@ index 0000000..0e27ab5
 +    }
 +}
 diff --git a/modules/overview/WorkspaceStrip.qml b/modules/overview/WorkspaceStrip.qml
-index a6a07fb..257b823 100644
+index a6a07fb..c9323bf 100644
 --- a/modules/overview/WorkspaceStrip.qml
 +++ b/modules/overview/WorkspaceStrip.qml
 @@ -6,6 +6,7 @@ import "../../common"
@@ -336,17 +353,19 @@ index a6a07fb..257b823 100644
                                                  } else {
                                                      Hyprland.dispatch(`movetoworkspacesilent ${targetSpecialWorkspace}, address:${specialWindow.windowData?.address}`)
                                                  }
-@@ -350,7 +353,9 @@ Item {
+@@ -350,8 +353,10 @@ Item {
                                                  return;
                                              if (event.button === Qt.LeftButton) {
                                                  GlobalStates.overviewOpen = false;
 -                                                if (Hyprland.usingLua) {
+-                                                    Hyprland.dispatch(`hl.dsp.focus({ window = 'address:${windowData.address}' })`);
 +                                                if (overview.isDrawer(specialWorkspaceTile.specialName)) {
 +                                                    overview.openDrawer(specialWorkspaceTile.specialName, windowData.address);
 +                                                } else if (Hyprland.usingLua) {
-                                                     Hyprland.dispatch(`hl.dsp.focus({ window = 'address:${windowData.address}' })`);
++                                                    GlobalStates.dispatchOnceClosed(`hl.dsp.focus({ window = 'address:${windowData.address}' })`);
                                                  } else {
                                                      Hyprland.dispatch(`focuswindow address:${windowData.address}`);
+                                                 }
 @@ -376,6 +381,15 @@ Item {
                              }
                          }
@@ -372,6 +391,52 @@ index f86dc98..b53be12 100644
  WorkspaceStrip 1.0 WorkspaceStrip.qml
  ScrollingOverviewWidget 1.0 ScrollingOverviewWidget.qml
 +TileLabel 1.0 TileLabel.qml
+diff --git a/services/GlobalStates.qml b/services/GlobalStates.qml
+index 961348c..31f1c87 100644
+--- a/services/GlobalStates.qml
++++ b/services/GlobalStates.qml
+@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
+ 
+ import QtQuick
+ import Quickshell
++import Quickshell.Hyprland
+ 
+ Singleton {
+     id: root
+@@ -12,4 +13,33 @@ Singleton {
+     property bool overviewSuperHeld: true
+     // Workspace currently highlighted by keyboard selection (Tab/arrows); -1 = follow active workspace
+     property int overviewSelectedWorkspaceId: -1
++
++    // Hyprland focuses the window under the pointer when the overview goes
++    // away: what a click asked for must come after, or it can be undone
++    property string pendingDispatch: ""
++    property int layersLeft: 0
++    function dispatchOnceClosed(command) {
++        pendingDispatch = command;
++        layersLeft = Quickshell.screens.length;
++        closeTimeout.restart();
++    }
++    function sendPending() {
++        closeTimeout.stop();
++        const command = pendingDispatch;
++        pendingDispatch = "";
++        if (command)
++            Hyprland.dispatch(command);
++    }
++    Connections {
++        target: Hyprland
++        function onRawEvent(event) {
++            if (root.pendingDispatch && event.name === "closelayer" && event.data.startsWith("quickshell:overview") && --root.layersLeft <= 0)
++                root.sendPending();
++        }
++    }
++    Timer { // In case a screen went away meanwhile
++        id: closeTimeout
++        interval: 500
++        onTriggered: root.sendPending()
++    }
+ }
 diff --git a/services/HyprlandData.qml b/services/HyprlandData.qml
 index 86dadc8..d1b8980 100644
 --- a/services/HyprlandData.qml
