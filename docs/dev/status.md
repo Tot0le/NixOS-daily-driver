@@ -1,6 +1,6 @@
 # Status
 
-*Last updated 26 December 2026. Before: [concepts](concepts.md). This page is the only place where doubt is written down: the other pages state what is established. When you check something listed here, update this page in the same commit and date the line.*
+*Last updated 27 December 2026. Before: [concepts](concepts.md). This page is the only place where doubt is written down: the other pages state what is established. When you check something listed here, update this page in the same commit and date the line.*
 
 Written against NixOS 26.05, Home Manager `release-26.05`, Hyprland 0.55 and Serpantinum v2.7.4 (v2.3.0 until 25 December 2026; what is verified before that date was verified with v2.3.0).
 
@@ -333,7 +333,11 @@ In virtual machines, 26 December 2026, the feature `lunar-azerty` extended to GN
 - Under Hyprland 0.55.4 with Serpantinum v2.7.4, with the new code: Serpantinum's launcher, its lock screen, `serpantinum reload`, `hyprctl reload`, `wtype`, `restore` then opening again, quitting and opening again, two starts at once, the game without its launcher, `SIGTERM` and `SIGKILL` of the watching process, `xkbcomp` refused or hanging, and logging out with a new session at once. The results were those above. `fr,us` is now accepted there too, and a `us` or `de` keyboard was unchanged.
 - The independent review found, with XWayland stopped for a few seconds, that a `de` keyboard could be changed for good, and that the fix could stay after Lunar was closed. Both were corrected and tried again the same way. It also logged out of Hyprland with Lunar open and into GNOME: nothing was left.
 
+On the maintainer's desktop (`hosts/nixos`), 27 December 2026: the screen `HDMI-A-1` is fixed at 165 Hz by an `hl.monitor` line (`1920x1080@165`) in the account's `~/.config/hypr/local.lua`, outside this repository. As reported by the maintainer, it applies after `hyprctl reload`; `hyprctl monitors` then read 165.00 Hz.
+
 ## Not verified
+
+- The 165 Hz of `HDMI-A-1` set in `local.lua` (27 December 2026) after a restart of the machine: only seen after `hyprctl reload` (see Verified).
 
 - The feature `lunar-azerty` (26 December 2026) under GNOME with the real Lunar; under either desktop, what the maintainer's report does not detail (its tray and its restarts), and a real suspend, which the virtual machine did not survive; a Belgian AZERTY keyboard, which the script recognises, in a game. Whether Lunar or a server could take the fix for a cheat is unknown: Hypixel's page on allowed modifications could not be opened that day, only read through a search engine.
 
