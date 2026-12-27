@@ -335,7 +335,18 @@ In virtual machines, 26 December 2026, the feature `lunar-azerty` extended to GN
 
 On the maintainer's desktop (`hosts/nixos`), 27 December 2026: the screen `HDMI-A-1` is fixed at 165 Hz by an `hl.monitor` line (`1920x1080@165`) in the account's `~/.config/hypr/local.lua`, outside this repository. As reported by the maintainer, it applies after `hyprctl reload`; `hyprctl monitors` then read 165.00 Hz.
 
+On the maintainer's desktop, 27 December 2026, the script of [`modules/server-backup.nix`](reference/modules/server-backup.nix.md), built from the module and run by hand in a scratch folder. The SSH command was replaced by a local read-only SFTP server, the notification command by a stand-in, and the repositories were small and made for the test. Nothing was activated:
+
+- Two runs in a row copied the three repositories, and exited with 0.
+- On the server's side, files of a repository damaged, its snapshots deleted, or the whole repository gone: the local copy kept its three snapshots, and in the first case passed `restic check --read-data`. The two other repositories were copied. Server unreachable: exit status 1, copies kept, no notification.
+- `SERVER_BACKUP_MAX_GB=0`: exit status 3, one notification, copies kept.
+- `SIGTERM` during a copy left no lock, and the next run finished it. `SIGKILL`, to stand for a power cut, left a lock, and the next two runs failed on that repository.
+- 30 monthly snapshots with dates in the future, added on the server's side: after one run, the three real snapshots were gone from the local copy.
+- By the independent review, the same way: with the limit already exceeded, two runs in a row stopped at the first repository and a new snapshot of the second was not fetched; with the lock that a copy leaves, a new snapshot was copied, then `forget` failed; with 60 daily snapshots on the server's side, 23 were kept, and each run copied the 37 others again. A connection killed during a copy left no lock, and the next run recovered.
+
 ## Not verified
+
+- `modules/server-backup.nix` (27 December 2026): retries that never end when a failing run lasts about 4 minutes or more (calculated, not seen), and how long a run hangs when the server vanishes without closing the connection. In real use: the service and its timer, the copy from the real server and its size, that the server really limits the key to reading, and the notification sent from the service to the desktop.
 
 - The 165 Hz of `HDMI-A-1` set in `local.lua` (27 December 2026) after a restart of the machine: only seen after `hyprctl reload` (see Verified).
 
@@ -398,6 +409,7 @@ On the maintainer's desktop (`hosts/nixos`), 27 December 2026: the screen `HDMI-
 
 ## Known gaps
 
+- **The copy of the server's backups has weak points** (27 December 2026, see Verified): a power cut makes a repository fail until `restic unlock`, a limit once reached stops every copy, a failure other than a limit gives no notification, the retries may never end, `hiy-ca` is partly copied again every day, and a server under someone else's control can push the real snapshots out ([`modules/server-backup.nix`](reference/modules/server-backup.nix.md#known-traps)). To be corrected in host-it-yourself too.
 - **Some things are system-wide**, with no per-account opt-out: Steam, Lunar Client, LibreOffice, Flatpak, TCP port 25565, and the `docker` group for every account (equivalent to root). What an account's flake lists, on the other hand, it can drop line by line ([add software](../user/add-software.md)).
 - **A feature added to a layout later does not reach existing accounts** (5 December 2026, by design): the layout is only read when an account is created, so each existing account adds the line to its own flake.
 - **`users/features/curseforge.nix` is in no layout** (5 December 2026): the feature is unfinished. An account can still add its line.

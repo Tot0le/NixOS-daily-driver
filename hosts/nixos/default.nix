@@ -9,7 +9,11 @@
     ../../modules/syncthing.nix
     ../../modules/avahi.nix
     ../../modules/memory-safety.nix
+    ../../modules/server-backup.nix
   ];
+
+  # The copies, the SSH key and the password file belong to this account
+  systemd.services.server-backup.serviceConfig.User = "anatole";
 
   # Syncthing runs under the maintainer's own account, not a dedicated user,
   # so that synced folders belong to that account

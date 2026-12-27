@@ -42,6 +42,7 @@ On the maintainer's two machines (each machine chooses in its `hosts/<machine>/d
 - **[`avahi`](../dev/reference/modules/avahi.nix.md)** — lets every program reach devices on the local network by their `.local` name.
 - **[`memory-safety`](../dev/reference/modules/memory-safety.nix.md)** — keeps the machine usable when memory runs out: compressed swap, a program that stops the biggest process before a freeze, and the emergency keys ([the machine freezes](troubleshooting.md#the-machine-freezes)).
 - **[`cooling`](../dev/reference/modules/cooling.nix.md)** — fan control, on the laptop only.
+- **[`server-backup`](../dev/reference/modules/server-backup.nix.md)** — a daily copy of the home server's backups, on the desktop only.
 
 Not imported by any machine, for a machine that needs them:
 

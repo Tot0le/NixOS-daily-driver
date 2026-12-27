@@ -38,6 +38,7 @@ Pages land in batches; unchecked items below don't exist yet.
 - [x] `keyd.nix` → [`modules/keyd.nix.md`](modules/keyd.nix.md)
 - [x] `memory-safety.nix` → [`modules/memory-safety.nix.md`](modules/memory-safety.nix.md)
 - [x] `monitoring.nix` → [`modules/monitoring.nix.md`](modules/monitoring.nix.md)
+- [x] `server-backup.nix` → [`modules/server-backup.nix.md`](modules/server-backup.nix.md)
 - [x] `syncthing.nix` → [`modules/syncthing.nix.md`](modules/syncthing.nix.md)
 - [x] `users.nix` → [`modules/users.nix.md`](modules/users.nix.md)
 - [x] `virtualization.nix` → [`modules/virtualization.nix.md`](modules/virtualization.nix.md)
