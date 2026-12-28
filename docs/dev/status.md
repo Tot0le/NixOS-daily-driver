@@ -1,6 +1,6 @@
 # Status
 
-*Last updated 27 December 2026. Before: [concepts](concepts.md). This page is the only place where doubt is written down: the other pages state what is established. When you check something listed here, update this page in the same commit and date the line.*
+*Last updated 28 December 2026. Before: [concepts](concepts.md). This page is the only place where doubt is written down: the other pages state what is established. When you check something listed here, update this page in the same commit and date the line.*
 
 Written against NixOS 26.05, Home Manager `release-26.05`, Hyprland 0.55 and Serpantinum v2.7.4 (v2.3.0 until 25 December 2026; what is verified before that date was verified with v2.3.0).
 
@@ -335,7 +335,7 @@ In virtual machines, 26 December 2026, the feature `lunar-azerty` extended to GN
 
 On the maintainer's desktop (`hosts/nixos`), 27 December 2026: the screen `HDMI-A-1` is fixed at 165 Hz by an `hl.monitor` line (`1920x1080@165`) in the account's `~/.config/hypr/local.lua`, outside this repository. As reported by the maintainer, it applies after `hyprctl reload`; `hyprctl monitors` then read 165.00 Hz.
 
-On the maintainer's desktop, 27 December 2026, the script of [`modules/server-backup.nix`](reference/modules/server-backup.nix.md), built from the module and run by hand in a scratch folder. The SSH command was replaced by a local read-only SFTP server, the notification command by a stand-in, and the repositories were small and made for the test. Nothing was activated:
+On the maintainer's desktop, 27 December 2026, the first version of the script of [`modules/server-backup.nix`](reference/modules/server-backup.nix.md), replaced the next day (below), built from the module and run by hand in a scratch folder. The SSH command was replaced by a local read-only SFTP server, the notification command by a stand-in, and the repositories were small and made for the test. Nothing was activated:
 
 - Two runs in a row copied the three repositories, and exited with 0.
 - On the server's side, files of a repository damaged, its snapshots deleted, or the whole repository gone: the local copy kept its three snapshots, and in the first case passed `restic check --read-data`. The two other repositories were copied. Server unreachable: exit status 1, copies kept, no notification.
@@ -344,9 +344,24 @@ On the maintainer's desktop, 27 December 2026, the script of [`modules/server-ba
 - 30 monthly snapshots with dates in the future, added on the server's side: after one run, the three real snapshots were gone from the local copy.
 - By the independent review, the same way: with the limit already exceeded, two runs in a row stopped at the first repository and a new snapshot of the second was not fetched; with the lock that a copy leaves, a new snapshot was copied, then `forget` failed; with 60 daily snapshots on the server's side, 23 were kept, and each run copied the 37 others again. A connection killed during a copy left no lock, and the next run recovered.
 
+On the maintainer's desktop, 28 December 2026, the new version of [`modules/server-backup.nix`](reference/modules/server-backup.nix.md) and of its script. The built script ran in scratch folders against a local OpenSSH server limited to read-only SFTP, with small repositories made for the test, a stand-in for the notification command, and a shifted clock where days had to pass. The weak points found on 27 December:
+
+- **Power cut: corrected.** `SIGKILL` at ten moments of a run, during `restic check`, and a damaged lock: the next run succeeded each time without help, and `restic check --read-data` passed after the ten cuts. A lock whose process was still alive was left alone. A normal stop (`SIGTERM`) during the check left no lock and suspended nothing.
+- **Limit: corrected in part.** With the limit exceeded, old snapshots were deleted before the copy, and repositories with nothing new passed; the first one with a new snapshot ended the run (exit status 3, one notification). A limit written in the settings file was followed.
+- **Notifications: corrected.** With `tries = 3` and the server stopped, one notification after the third attempt; without a desktop session it was kept, then shown by `--check`. Copies older than `stale_days` and a wrong settings file each gave one too. A copy started by hand does not notify a failure.
+- **Endless retries: corrected.** The script counts its attempts and gives up. With the server frozen without closing the connection, a copy failed after 150 seconds.
+- **Copied again every day: corrected.** Of 60 daily snapshots all kept by the server, 22 stayed here, and the third run did not bring back the 38 others.
+- **False dates: corrected.** 30 snapshots dated in the future, then one with an old date: deletions were suspended, with a notification, and the real snapshots stayed. After `confirm`, 20 days later, the false ones did not push out the real one that the rules keep.
+- **`restic check` without `--read-data`: unchanged.** Four bytes changed in a copy, same size: the run succeeded, and `restic check --read-data` found the damage.
+- Also seen: the server's repository gone or damaged, copies kept; more than 30 days without a copy, deletions suspended; the copy to another folder, as for an external disk; a snapshot restored from a copy, identical to the original file.
+- A new defect, provoked on purpose: a lock left by a cut whose process number belonged to another program of the account. `restic unlock` ended that program, the attempt failed, and deletions were suspended; the next run succeeded, deletions still suspended.
+- `nixos-rebuild build` of `nixos` and `nixos-victus`: both have `D! /tmp` in their `systemd-tmpfiles` rules (`boot.tmp.cleanOnBoot`), and only `nixos` has the backup units. The system built for `nixos` was the one running, with both backup timers active. Without `services.serverBackup.user`, the evaluation stopped.
+- As reported by the maintainer: the copy from the real server works.
+
 ## Not verified
 
-- `modules/server-backup.nix` (27 December 2026): retries that never end when a failing run lasts about 4 minutes or more (calculated, not seen), and how long a run hangs when the server vanishes without closing the connection. In real use: the service and its timer, the copy from the real server and its size, that the server really limits the key to reading, and the notification sent from the service to the desktop.
+- `modules/server-backup.nix` (28 December 2026), in real use: restoring from the real copies, only done with test repositories; the copy to a real external disk; a real power cut; a notification sent by the service to the real desktop; that the real server limits the key to reading.
+- `boot.tmp.cleanOnBoot` (28 December 2026): `/tmp` really emptied by a restart. Only the generated rule was read.
 
 - The 165 Hz of `HDMI-A-1` set in `local.lua` (27 December 2026) after a restart of the machine: only seen after `hyprctl reload` (see Verified).
 
@@ -409,7 +424,7 @@ On the maintainer's desktop, 27 December 2026, the script of [`modules/server-ba
 
 ## Known gaps
 
-- **The copy of the server's backups has weak points** (27 December 2026, see Verified): a power cut makes a repository fail until `restic unlock`, a limit once reached stops every copy, a failure other than a limit gives no notification, the retries may never end, `hiy-ca` is partly copied again every day, and a server under someone else's control can push the real snapshots out ([`modules/server-backup.nix`](reference/modules/server-backup.nix.md#known-traps)). To be corrected in host-it-yourself too.
+- **The copy of the server's backups keeps a few weak points** (28 December 2026, see Verified): `restic check` does not read the whole content, a limit ends the run for the repositories that follow, and in a rare case after a power cut `restic unlock` can end another program of the account ([`modules/server-backup.nix`](reference/modules/server-backup.nix.md#known-traps)). To be corrected in host-it-yourself too.
 - **Some things are system-wide**, with no per-account opt-out: Steam, Lunar Client, LibreOffice, Flatpak, TCP port 25565, and the `docker` group for every account (equivalent to root). What an account's flake lists, on the other hand, it can drop line by line ([add software](../user/add-software.md)).
 - **A feature added to a layout later does not reach existing accounts** (5 December 2026, by design): the layout is only read when an account is created, so each existing account adds the line to its own flake.
 - **`users/features/curseforge.nix` is in no layout** (5 December 2026): the feature is unfinished. An account can still add its line.

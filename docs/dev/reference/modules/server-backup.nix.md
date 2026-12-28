@@ -1,52 +1,92 @@
 # `modules/server-backup.nix`
 
-*Back to the [reference index](../README.md). Written on 27 December 2026 from reading `modules/server-backup.nix`, and from running its script, restic 0.18.1, against a stand-in server in a scratch folder ([status](../../status.md#verified)).*
+*Back to the [reference index](../README.md). Written on 28 December 2026 from reading `modules/server-backup.nix` and the script `modules/server-backup`, and from running that script, restic 0.18.1, against a stand-in server ([status](../../status.md#verified)).*
 
 ## What it is for
 
-Every day at noon, it copies three restic repositories (`hiy-ca`, `mondes`, `hiy-mondes`) from the maintainer's home server into `~/server-backups` of one account.
+Every day at noon, it copies the restic repositories of the maintainer's home server to this machine, and warns when that stops working.
 
 ## Why it exists
 
-The repositories are on the server's own disk. The machine fetches them, with an SSH key meant to be read-only, so that the server has no access to this machine. The module comes from the maintainer's project host-it-yourself (`deploy/pc/server-backup.nix`), which keeps the original: a correction goes in both places.
+The repositories are on the server's own disk. The machine fetches them, with an SSH key meant to be read-only, so the server has no access to this machine and cannot delete the copies. It can still send false snapshots, with any date. The script therefore decides what to delete by the time this machine received each snapshot, and deletes nothing when something looks wrong.
+
+Both files come unchanged from the maintainer's project host-it-yourself (`deploy/pc/`), which keeps the originals: a correction goes in both places. The script also works without NixOS.
 
 ## What it reads and what it produces
 
-It reads, in the home folder of the account that the service runs as, none of which the module creates:
+**Options**, set in a host:
 
-- `~/.ssh/server-backup`, the SSH key;
+- `services.serverBackup.enable`;
+- `services.serverBackup.user`, the account that owns the copies, the key and the settings. It has no default: without it, the build stops.
+
+**Files**, in the home folder of that account. The module creates none of them:
+
+- `~/.config/server-backup/config`, the settings (below);
 - `~/.config/server-backup/password`, the restic password, the same for the server's repositories and the copies;
+- `~/.ssh/server-backup`, the SSH key;
 - `~/.ssh/known_hosts`, which must already hold the server's key: SSH runs without questions (`BatchMode=yes`).
 
-The server is the SSH host `serveur`, or the one in the variable `SERVER_BACKUP_HOST`. The machine must be able to find that name: the module does not define it.
+**Settings**, one `name = value` per line, read and never executed. An unknown name stops the script.
 
-It sets:
+| Name | Default | Meaning |
+|---|---|---|
+| `server` | required | SSH name of the server |
+| `repositories` | required | repositories to copy, in this order |
+| `remote_dir` | `backups` | their folder on the server |
+| `local_dir` | `~/server-backups` | folder of the copies |
+| `ssh_key`, `password_file` | the paths above | |
+| `max_gb` | 30 | limit for all the copies together, in GiB |
+| `min_free_gb` | 20 | space to leave free on the disk, in GiB |
+| `keep`, `keep.<repository>` | `14 8 24` | days, weeks and months to keep |
+| `stale_days` | 3 | age of the last good copy that gives a warning |
+| `tries`, `retry_minutes` | 16, 15 | attempts of the daily run, and minutes between them |
 
-- **The command `server-backup`** and `restic`, for every account. Without an argument, it copies the server's repositories. With a folder (an external disk), it copies `~/server-backups` into `<folder>/server-backups`. For each repository: creation if needed, `restic copy`, `restic forget --prune`, then `restic check`. A repository that fails does not stop the others; a limit reached ends the whole run.
-- **`server-backup.service`**, which runs the command. After a failure it starts again 15 minutes later, up to 16 starts in 5 hours, the first included, except when a limit was reached (exit status 3).
-- **`server-backup.timer`**, at 12:00, `Persistent`: a run missed while the machine was off starts at the next boot.
+`SERVER_BACKUP_MAX_GB` and `SERVER_BACKUP_MIN_FREE_GB` replace the two limits for one run.
 
-What is kept: 14 days, 8 weeks and 24 months; for `hiy-mondes`, 7 days, 4 weeks and 3 months.
+**The module sets:**
 
-Two limits are checked before and during each copy: 30 GiB for all the copies together (`SERVER_BACKUP_MAX_GB`), and 20 GiB left free on the disk (`SERVER_BACKUP_MIN_FREE_GB`). When one is reached, the copy stops, the earlier copies stay, and a desktop notification says so.
+- the commands `server-backup` and `restic`, installed for every account;
+- `server-backup.service` and its timer, at 12:00, `Persistent` (a run missed while the machine was off starts at the next boot). It runs `server-backup --retry`, which tries again by itself, then notifies;
+- `server-backup-check.service` and its timer, 10 minutes after boot, then every hour. It runs `server-backup --check`, which warns about copies that are too old and shows the notifications that no desktop session could show before.
+
+A new configuration does not interrupt a copy in progress (`restartIfChanged = false`).
+
+**Commands:**
+
+| Command | What it does |
+|---|---|
+| `server-backup` | copies from the server, once; a failure is only shown in the terminal |
+| `server-backup <disk>` | copies `local_dir` into `<disk>/server-backups` |
+| `server-backup status [<disk>]` | lists what is kept, and why deletions are suspended |
+| `server-backup confirm <repository> [<disk>]` | resumes deletions, after a question |
+| `server-backup drop-anchor <repository> <id> [<disk>]` | gives up an anchor, after a question |
+
+Exit status: 0 copied, 1 failed, 2 wrong settings or command, 3 stopped by a limit.
+
+**One repository, step by step:** remove a lock left by a power cut; note what is there; delete what is too old; copy the snapshots that never came here; run `restic check`. A repository that fails does not stop the others. A limit ends the run.
+
+**What is kept.** In a day, a week or a month, the first snapshot received wins, so a later one cannot replace it. A snapshot starts to age when a newer one arrives. The latest one is always kept, and so is one per quarter, the *anchor*, until `drop-anchor`.
+
+**When deletions are suspended**, with a notification: copies disappeared, a snapshot is dated in the future, an old date appears after the fact, a snapshot comes from another machine or folder, `restic check` failed, the clock went back, or the last copy is more than 30 days old. Copies go on. Look at `server-backup status`, and use `confirm` only once the reason is understood.
+
+The script keeps its notes in `<local_dir>/.server-backup`, and the notifications not shown yet in `~/.local/state/server-backup`.
 
 ## Who depends on it
 
-[`hosts/nixos/default.nix`](../hosts/nixos/default.nix.md) imports it and sets the account.
+[`hosts/nixos/default.nix`](../hosts/nixos/default.nix.md) imports it and sets the two options.
 
 ## How to change it safely
 
-- Import it from a host with `../../modules/server-backup.nix`, and set `systemd.services.server-backup.serviceConfig.User` there. Without it, the service runs as root, systemd gives it no `HOME`, and the script, which stops on an undefined variable, should fail at once.
-- To change a limit for one machine, set `systemd.services.server-backup.environment.SERVER_BACKUP_MAX_GB` in the host. A `server-backup` typed by hand does not see it.
-- Never keep less here than the server keeps: what is forgotten here but still there would be copied again every day. `hiy-ca` already breaks this rule (below).
-- Build first: `nixos-rebuild build --flake ".#<host>"`.
+- For the limits, the folder or what is kept, edit `~/.config/server-backup/config`: nothing to rebuild. After a change of `local_dir`, move the old folder there, `.server-backup` included; otherwise everything is copied again and the notes start from zero.
+- Put the biggest repository last in `repositories`: if it reaches a limit, the others are already done.
+- Never delete `.server-backup`: it holds the times of arrival and the anchors.
+- Build first: `nixos-rebuild build --flake ".#<host>"`. The build also runs ShellCheck on the script.
 
 ## Known traps
 
-- **A power cut during a run makes that repository fail until `restic unlock` is run by hand.** restic leaves a lock. If the cut came during the copy, the later runs still copy new snapshots, but no longer remove old ones nor check, so the repository grows. If it came during the clean-up or the check, nothing is copied any more. A normal shutdown leaves no lock.
-- **Once a limit is reached, nothing is copied any more, the two small repositories included.** The limit is checked before each copy, and old snapshots are only removed after a successful one. It stays so until space is freed or the limit raised.
-- **Only a limit gives a notification.** Any other failure, the server being unreachable included, shows in the journal, and in `systemctl --failed` once the retries are over.
-- **The retries may never end** when each failing run lasts about 4 minutes or more: 16 starts then no longer fit in the 5 hours, so the unit never becomes failed.
-- **`hiy-ca` is copied again in part every day**, once the server holds more snapshots than are kept here: according to host-it-yourself, the server keeps them all. The repository is tiny.
-- **A server under someone else's control can push the real copies out.** The comment at the top of the module says that it cannot delete them. It cannot do so directly, but it can add snapshots with dates in the future: they are copied, and `forget` then removes the real ones as the oldest.
-- **`restic check` runs without `--read-data`**: it checks the structure of the copies, not the content of every file.
+- **`restic check` does not read everything.** It checks the structure of the copies, not the content of every file: damage that leaves a file's size unchanged goes unseen. `restic -r <local_dir>/<repository> --password-file ~/.config/server-backup/password check --read-data` reads it all.
+- **A limit still ends the whole run.** Old snapshots are now deleted first, which can free space, and a repository with nothing new passes. But the first one with something to copy stops the run, and those after it wait until space is freed or the limit raised.
+- **After more than 30 days without a copy, deletions wait for `confirm`**, even if the machine was only off.
+- **A failed `restic check` suspends deletions until `confirm`**, even if the next check passes.
+- **After a power cut, a lock can name a process number that another program of the same account has taken since.** During the first 30 minutes of the lock, `restic unlock` can end that program, and leaves the lock; that attempt fails, and the check it fails suspends deletions. This needs an unlucky number.
+- **`config.example`, which the message about missing settings names, is not in this repository** but in host-it-yourself (`deploy/pc/`).
