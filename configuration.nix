@@ -417,6 +417,9 @@ in
     options = "--delete-older-than 14d";
   };
 
+  # Delete /tmp file when boot
+  boot.tmp.cleanOnBoot = true;
+
   # Optimize storage by hardlinking identical files in the Nix store
   nix.settings.auto-optimise-store = true;
   
