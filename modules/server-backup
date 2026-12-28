@@ -1,0 +1,638 @@
+#!/usr/bin/env bash
+# Copies the restic repositories of a server to this machine, over SSH.
+#
+#   server-backup                       copy: server -> local_dir
+#   server-backup /some/disk            copy: local_dir -> /some/disk/server-backups
+#   server-backup status                what is kept, and what needs attention
+#   server-backup confirm REPO          resume deletions after a doubt
+#   server-backup drop-anchor REPO ID   delete an anchor (asks first)
+#       for an external disk, add its folder at the end of these three
+#   server-backup --retry               for the timer: tries again, then notifies
+#   server-backup --check               for the timer: warns when copies are too old
+#
+# Settings: ~/.config/server-backup/config (see config.example).
+#
+# This machine pulls, so the server cannot delete anything here. It can still ADD
+# snapshots carrying any date it likes. That is why "restic forget --keep-*" is not
+# used: it trusts those dates, and false ones push the real copies out. Here:
+# - each snapshot is noted with the time THIS machine received it;
+# - in a day, week or month, the first one received wins, so that a new snapshot
+#   can never replace one that is already here;
+# - a snapshot starts to age when a newer one is received, by this machine's clock;
+# - one per quarter is an anchor, never deleted automatically;
+# - when something looks wrong, nothing is deleted and a notification says so.
+#
+# Exit status: 0 copied, 1 failed (worth trying again), 3 stopped by a size limit.
+set -euo pipefail
+umask 077
+
+# Started by a timer: nobody reads the terminal, so everything ends in a notification
+unattended=false
+case "${1:-}" in --retry | --check) unattended=true ;; esac
+
+die() {
+  echo "server-backup: $*" >&2
+  # The check runs every hour: one notification a day is enough
+  if $unattended && [ -z "$(find "$state/settings-told" -mmin -1380 2> /dev/null)" ]; then
+    alert settings "Not working: $*"
+    touch "$state/settings-told" 2> /dev/null || true
+  fi
+  exit 2
+}
+
+# ---------------------------------------------------------------- settings
+
+config=${SERVER_BACKUP_CONFIG:-$HOME/.config/server-backup/config}
+state=${XDG_STATE_HOME:-$HOME/.local/state}/server-backup
+# "~" is replaced once the file is read
+# shellcheck disable=SC2088
+declare -A set=(
+  [remote_dir]=backups
+  [local_dir]="~/server-backups"
+  [ssh_key]="~/.ssh/server-backup"
+  [password_file]="~/.config/server-backup/password"
+  [max_gb]=30 [min_free_gb]=20
+  [stale_days]=3 [tries]=16 [retry_minutes]=15
+  [keep]="14 8 24"
+)
+repositories=()
+
+# Read line by line, never executed
+load_config() {
+  local line key value name n=0
+  [ -r "$config" ] || die "no settings file: $config (copy config.example there)"
+  while IFS= read -r line || [ -n "$line" ]; do
+    n=$((n + 1))
+    [[ $line =~ ^[[:space:]]*(#|$) ]] && continue
+    [[ $line =~ ^[[:space:]]*([A-Za-z0-9_.-]+)[[:space:]]*=[[:space:]]*(.*)$ ]] || die "$config, line $n: expected name = value"
+    key=${BASH_REMATCH[1]} value=${BASH_REMATCH[2]}
+    value=${value%"${value##*[![:space:]]}"}
+    case "$key" in
+      server | repositories | remote_dir | local_dir | ssh_key | password_file | \
+        max_gb | min_free_gb | stale_days | tries | retry_minutes | keep | keep.*) set[$key]=$value ;;
+      *) die "$config, line $n: unknown setting $key" ;;
+    esac
+  done < "$config"
+
+  # For a single run, for instance to a small external disk
+  set[max_gb]=${SERVER_BACKUP_MAX_GB:-${set[max_gb]}}
+  set[min_free_gb]=${SERVER_BACKUP_MIN_FREE_GB:-${set[min_free_gb]}}
+
+  [[ ${set[server]:-} =~ ^[A-Za-z0-9_][A-Za-z0-9_.@:-]*$ ]] || die "$config: server is missing or invalid"
+  read -ra repositories <<< "${set[repositories]:-}"
+  [ ${#repositories[@]} -gt 0 ] || die "$config: repositories is missing"
+  for name in "${repositories[@]}"; do
+    [[ $name =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]*$ ]] || die "$config: invalid repository name $name"
+  done
+  for key in max_gb min_free_gb stale_days tries retry_minutes; do
+    [[ ${set[$key]} =~ ^[0-9]{1,6}$ ]] || die "$config: $key must be a whole number"
+    set[$key]=$((10#${set[$key]}))
+  done
+  [ "${set[tries]}" -ge 1 ] || die "$config: tries must be at least 1"
+  for key in "${!set[@]}"; do
+    case "$key" in
+      keep | keep.*) [[ ${set[$key]} =~ ^[0-9]{1,4}\ +[0-9]{1,4}\ +[0-9]{1,4}$ ]] || die "$config: $key must be three numbers: days weeks months" ;;
+      local_dir | ssh_key | password_file)
+        value=${set[$key]}
+        # shellcheck disable=SC2088
+        [[ $value == "~/"* ]] && value=$HOME/${value#"~/"}
+        [[ $value == /* && $value != *[\'\"\\]* ]] || die "$config: $key must be a full path, without quotes"
+        set[$key]=$value
+        ;;
+    esac
+  done
+  export RESTIC_PASSWORD_FILE=${set[password_file]} RESTIC_FROM_PASSWORD_FILE=${set[password_file]}
+}
+
+# ---------------------------------------------------------------- notifications
+
+# An alert is a file until the desktop has shown it: a notification sent while no
+# session is open would be lost. The hourly check shows what is waiting.
+alert() {
+  local kind=$1 message=$2
+  echo "server-backup: $message" >&2
+  if ! { mkdir -p "$state/alerts" && printf '%s\n' "$message" > "$state/alerts/$kind"; } 2> /dev/null; then
+    # Disk full, for instance: at least try to show it now
+    show "$message" || echo "server-backup: this notification could not be shown nor kept" >&2
+    return 0
+  fi
+  show_alerts
+}
+
+show() {
+  export DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=/run/user/$(id -u)/bus}"
+  timeout 20 notify-send -u critical -a server-backup "Server backup" "$1" 2> /dev/null
+}
+
+show_alerts() {
+  local file
+  for file in "$state"/alerts/*; do
+    [ -f "$file" ] || continue
+    if show "$(cat "$file")"; then
+      rm -f "$file"
+    else
+      echo "server-backup: no desktop session yet, the notification will be shown later" >&2
+      return 0
+    fi
+  done
+}
+
+# ---------------------------------------------------------------- journal
+#
+# In <target>/.server-backup, for each repository:
+#   REPO.journal    id, id on the server, time received, date used, host and folders
+#   REPO.anchors    quarter, id ("-" once dropped)
+#   REPO.forgotten  ids on the server of what was deleted here: not copied again
+#   REPO.deleting   ids this script is deleting; any other that disappears is a doubt
+#   REPO.hold       why deletions are suspended
+#   REPO.seen       time of the last complete copy
+#   REPO.clock      last time this machine's clock was known to be right
+#   REPO.ok         time of the last complete copy whose check passed
+#   REPO.partial    a copy was interrupted, its leftovers have to be cleaned
+
+# shellcheck disable=SC2016
+readonly JQ_LIB='
+  def rows($text): $text | split("\n") | map(select(length > 0) | split("\t"));
+  def journal($text): rows($text) | map({id: .[0], key: .[1], received: (.[2] | tonumber), date: (.[3] | tonumber), from: .[4]});
+  def epoch: (try (
+      capture("^(?<d>[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})([.][0-9]+)?(?<z>Z|[+-][0-9]{2}:[0-9]{2})$") as $c
+      | ($c.d + "Z" | fromdateiso8601)
+        - (if $c.z == "Z" then 0 else ($c.z[1:3] | tonumber) * 3600 + ($c.z[4:6] | tonumber) * 60 | if $c.z[0:1] == "-" then -. else . end end)
+    ) catch 0) // 0;
+  def quarter: (strflocaltime("%m") | tonumber - 1) as $m | strflocaltime("%Y") + "-Q" + ($m / 3 | floor + 1 | tostring);
+  # Order of precedence in a period: received first; in one delivery, the latest date
+  def first_by(f): group_by(f) | map(sort_by(.received, -.date)[0].id);
+'
+
+now() { date +%s; }
+read_time() { if [ -s "$1" ]; then cat "$1"; else echo 0; fi; }
+
+# Written aside then renamed: a power cut leaves the old or the new file
+save() {
+  cat > "$1.new" && sync "$1.new" && mv -f "$1.new" "$1"
+}
+
+hold() {
+  local name=$1 why=$2
+  touch "$notes/$name.hold" || return 1
+  grep -qxF -- "$why" "$notes/$name.hold" || { cat "$notes/$name.hold" && printf '%s\n' "$why"; } | save "$notes/$name.hold"
+}
+
+declare -A warned=()
+warn_hold() {
+  [ -s "$notes/$1.hold" ] && [ -z "${warned[$1]:-}" ] || return 0
+  warned[$1]=yes
+  alert "hold-$1" "$1$([ "$notes" = "$main_notes" ] || echo " on $target"): nothing is deleted any more, because $(paste -sd ';' "$notes/$1.hold"). See: server-backup status$([ "$notes" = "$main_notes" ] || echo " <disk>")"
+}
+
+list() { restic -r "$1" --no-lock "${@:2}" snapshots --json < /dev/null | jq -c '. // []'; }
+
+# From here on, functions are called where their result is tested, and "set -e" does
+# not apply there: every step that matters says "|| return 1" itself.
+
+reset_notes() { rm -f "$notes/$1".{journal,anchors,forgotten,deleting,seen,clock}; }
+
+# Notes the snapshots that have just arrived, and looks for anything abnormal
+record() {
+  local name=$1 repo=$2 time=$3 first=false known=/dev/null doubt
+  list "$repo" > "$tmp/here" || return 1
+  # Emptied or created again: nothing noted before applies
+  if [ "$(jq length "$tmp/here")" -eq 0 ]; then
+    reset_notes "$name"
+  fi
+  [ -s "$notes/$name.journal" ] || first=true
+  touch "$notes/$name".{journal,anchors,forgotten,deleting} || return 1
+  # To a disk: the times noted here are the good ones
+  [ "$notes" = "$main_notes" ] || [ ! -f "$main_notes/$name.journal" ] || known=$main_notes/$name.journal
+
+  jq -n "$JQ_LIB"'
+    ($snaps[0] | map(.id)) as $ids
+    | journal($old) as $old
+    | (journal($known) | map({key, value: .}) | from_entries) as $known
+    | ($old | map({key: .id, value: 1}) | from_entries) as $noted
+    | [$snaps[0][] | select($noted[.id] | not)
+        | {id, key: (.original // .id), received: $now, date: (.time | epoch), from: ([.hostname, .paths] | tojson | @base64)}
+        | if $known[.key] then .received = $known[.key].received | .date = $known[.key].date | .trusted = true else . end] as $new
+    | ($new | map(select(.trusted | not))) as $unknown
+    | ($old | map(select(.id | IN($ids[])))) as $kept
+    | ($kept + ($new | map(.date = ([.date, .received] | min)))) as $all
+    | ($deleting | split("\n")) as $asked
+    | ($old | map(select(.id | IN($ids[]) | not))) as $gone
+    # An anchor that vanished no longer holds its quarter
+    | (rows($anchors) | map(select(.[1] | IN($gone[] | .id | select(IN($asked[]) | not)) | not))) as $anchors
+    | ($anchors | map(.[0])) as $done
+    | {
+        journal: ($all | map([.id, .key, .received, .date, .from] | @tsv)),
+        gone: ($gone | map(select(.id | IN($asked[])) | .key)),
+        anchors: (($anchors | map(@tsv)) + ($all | map(.quarter = (.received | quarter) | select(.quarter | IN($done[]) | not))
+          | group_by(.quarter) | map(sort_by(.received, -.date)[0] | [.quarter, .id] | @tsv))),
+        doubts: [
+          (if any($gone[]; .id | IN($asked[]) | not) then "copies disappeared from this machine or are damaged" else empty end),
+          (if any($unknown[]; .date > $now + 86400) then "snapshots dated in the future arrived" else empty end),
+          (if ($first | not) and any($unknown[]; .date < $seen - 2 * 86400) then "snapshots with an old date appeared after the fact" else empty end),
+          (if ($kept + $unknown | map(.from) | unique | length) > ($kept | map(.from) | unique | length | if . == 0 then 1 else . end)
+            then "snapshots of another machine or folder arrived" else empty end)
+        ]
+      }' \
+    --slurpfile snaps "$tmp/here" --rawfile old "$notes/$name.journal" --rawfile known "$known" \
+    --rawfile anchors "$notes/$name.anchors" --rawfile deleting "$notes/$name.deleting" --argjson now "$time" --argjson first "$first" \
+    --argjson seen "$(read_time "$notes/$name.seen")" > "$tmp/record" || return 1
+
+  # Doubts first: a power cut here must not lose them
+  jq -r '.doubts[]' "$tmp/record" > "$tmp/doubts" || return 1
+  while IFS= read -r doubt; do hold "$name" "$doubt" || return 1; done < "$tmp/doubts"
+  jq -r '.gone[]' "$tmp/record" >> "$notes/$name.forgotten" || return 1
+  jq -r '.anchors[]' "$tmp/record" > "$tmp/anchors" &&
+    save "$notes/$name.anchors" < "$tmp/anchors" &&
+    jq -r '.journal[]' "$tmp/record" > "$tmp/journal" &&
+    save "$notes/$name.journal" < "$tmp/journal" &&
+    rm -f "$notes/$name.deleting" || return 1
+  # Copies made before this journal existed: what comes from now on is newer
+  if $first && [ -s "$notes/$name.journal" ] && [ ! -s "$notes/$name.seen" ]; then
+    echo "$time" | save "$notes/$name.seen"
+  fi
+}
+
+# Prints the ids to delete
+expired() {
+  local name=$1 time=$2 days weeks months
+  read -r days weeks months <<< "${set[keep.$name]:-${set[keep]}}"
+  jq -nr "$JQ_LIB"'
+    (journal($journal) | sort_by(.received, .date)) as $all
+    | ([range($all | length) as $i | $all[$i]
+        # When the next one took over. The latest is still current: it does not age.
+        | .until = (if $i + 1 == ($all | length) then $now
+            elif $all[$i + 1].received == .received then $all[$i + 1].date
+            else $all[$i + 1].received end)
+        | .current = ($i + 1 == ($all | length))]) as $all
+    | ($all | first_by(.date | strflocaltime("%Y-%m-%d"))) as $day
+    | ($all | first_by(.date | strflocaltime("%G-%V"))) as $week
+    | ($all | first_by(.date | strflocaltime("%Y-%m"))) as $month
+    | (rows($anchors) | map(.[1])) as $anchor
+    | $all[] | ($now - .until) as $age
+    | select((.current
+        or (.id | IN($anchor[]))
+        or ($age < $days * 86400 and (.id | IN($day[])))
+        or ($age < $weeks * 7 * 86400 and (.id | IN($week[])))
+        or ($age < $months * 31 * 86400 and (.id | IN($month[])))) | not)
+    | .id' \
+    --rawfile journal "$notes/$name.journal" --rawfile anchors "$notes/$name.anchors" \
+    --argjson now "$time" --argjson days "$((10#$days))" --argjson weeks "$((10#$weeks))" --argjson months "$((10#$months))"
+}
+
+expire() {
+  local name=$1 repo=$2 time=$3 last why='' ids
+  # Everything rests on this machine's clock: check it against the last copy
+  last=$(read_time "$main_notes/$name.clock")
+  [ "$last" -gt 0 ] || last=$(read_time "$main_notes/$name.seen")
+  if [ "$last" -gt 0 ]; then
+    if [ "$time" -lt $((last - 86400)) ]; then
+      why="the clock of this machine went back"
+    elif [ "$time" -gt $((last + 30 * 86400)) ]; then
+      why="the last copy is more than 30 days old, or the clock of this machine jumped"
+    fi
+  fi
+  if [ -n "$why" ]; then
+    # To a disk: only wait, the question is asked for the copies on this machine
+    [ "$notes" != "$main_notes" ] || hold "$name" "$why"
+    return
+  fi
+  [ ! -s "$notes/$name.hold" ] && [ ! -s "$main_notes/$name.hold" ] || return 0
+  expired "$name" "$time" > "$tmp/expired" || return 1
+  mapfile -t ids < "$tmp/expired"
+  [ ${#ids[@]} -gt 0 ] || return 0
+  save "$notes/$name.deleting" < "$tmp/expired" &&
+    touch "$notes/$name.partial" &&
+    restic -r "$repo" --quiet forget "${ids[@]}" &&
+    record "$name" "$repo" "$time"
+}
+
+# ---------------------------------------------------------------- copy
+
+reason=
+limit_reached() {
+  local used free
+  # restic renames files meanwhile: du may complain about one that is gone
+  used=$({ du -s --block-size=1M "$target" 2> /dev/null || true; } | cut -f1)
+  free=$(df --output=avail --block-size=1M "$target" | tail -n 1)
+  if [ "$used" -ge $((set[max_gb] * 1024)) ]; then
+    reason="the copies take $((used / 1024)) GB, the limit is ${set[max_gb]} GB"
+  elif [ "$free" -lt $((set[min_free_gb] * 1024)) ]; then
+    reason="only $((free / 1024)) GB free on the disk, the minimum is ${set[min_free_gb]} GB"
+  else
+    return 1
+  fi
+}
+
+child=
+# Runs a command, and interrupts it as soon as a limit is reached
+guarded() {
+  limit_reached && return 1
+  "$@" &
+  child=$!
+  while kill -0 "$child" 2> /dev/null; do
+    if limit_reached; then
+      kill -TERM "$child" 2> /dev/null || true
+      wait "$child" || true
+      child=
+      return 1
+    fi
+    sleep 2
+  done
+  local result=0
+  wait "$child" || result=$?
+  child=
+  return "$result"
+}
+
+# A power cut leaves a restic lock that blocks the repository. "restic unlock" alone
+# is not safe: after 30 minutes it also removes the lock of a live process, for
+# instance one that slept with the machine. So look for the owner first.
+unlock() {
+  local repo=$1 id lock pid
+  restic -r "$repo" --no-lock --quiet list locks < /dev/null > "$tmp/locks" || return 1
+  while IFS= read -r id; do
+    [ -n "$id" ] || continue
+    if ! lock=$(restic -r "$repo" --no-lock --quiet cat lock "$id" < /dev/null 2> /dev/null) || [ -z "$lock" ]; then
+      [ -e "$repo/locks/$id" ] || continue
+      # Damaged by the power cut: "restic unlock" leaves it, and it names no owner
+      if grep -qs restic /proc/[0-9]*/comm; then
+        echo "$repo: damaged lock, and a restic is running: not removed" >&2
+        return 1
+      fi
+      rm -f "$repo/locks/$id"
+      continue
+    fi
+    [ "$(jq -r .hostname <<< "$lock")" = "$(uname -n)" ] || continue
+    pid=$(jq -r '.pid | tonumber' <<< "$lock")
+    if [[ $(cat "/proc/$pid/comm" 2> /dev/null) == *restic* ]]; then
+      echo "$repo: in use by another restic (process $pid)" >&2
+      return 1
+    fi
+  done < "$tmp/locks"
+  restic -r "$repo" --quiet unlock
+}
+
+# "set -e" does not apply inside a function whose result is tested, hence the "&&"
+copy_one() {
+  local name=$1 repo=$target/$1 from time arrival ids
+  from=$(source_of "$name")
+  time=$(now)
+  if [ -e "$repo/config" ]; then
+    unlock "$repo" &&
+      record "$name" "$repo" "$time" &&
+      # Before the copy: when a limit is reached, this is what can free some space
+      expire "$name" "$repo" "$time" || return 1
+    if [ -e "$notes/$name.partial" ]; then
+      restic -r "$repo" --quiet prune && rm -f "$notes/$name.partial" || return 1
+    fi
+  else
+    # Aside then renamed: a power cut must not leave half a repository
+    if [ -e "$repo" ]; then
+      echo "$name: not a usable repository, moved to $repo.incomplete-$time" >&2
+      mv -T "$repo" "$repo.incomplete-$time" || return 1
+    fi
+    reset_notes "$name" &&
+      rm -rf "$repo.new" "$notes/$name.partial" &&
+      restic -r "$repo.new" "${options[@]}" init --from-repo "$from" --copy-chunker-params &&
+      mv -T "$repo.new" "$repo" || return 1
+  fi
+  touch "$notes/$name.forgotten"
+
+  # Only what never came here: not what was already deleted here
+  list "$from" "${options[@]}" > "$tmp/there" &&
+    list "$repo" > "$tmp/here" &&
+    jq -nr '
+      (($here[0] | map(.original // .id)) + ($forgotten | split("\n")) | map({key: ., value: 1}) | from_entries) as $known
+      | $there[0][] | select($known[.original // .id] | not) | .id' \
+      --slurpfile there "$tmp/there" --slurpfile here "$tmp/here" --rawfile forgotten "$notes/$name.forgotten" > "$tmp/new" || return 1
+  mapfile -t ids < "$tmp/new"
+  if [ ${#ids[@]} -gt 500 ]; then
+    echo "$name: ${#ids[@]} new snapshots at once is not normal, not copied" >&2
+    return 1
+  fi
+  if [ ${#ids[@]} -gt 0 ]; then
+    touch "$notes/$name.partial" || return 1
+    guarded restic -r "$repo" "${options[@]}" copy --from-repo "$from" "${ids[@]}" || return 1
+    rm -f "$notes/$name.partial"
+  fi
+  # Always later than what was already here, which must keep precedence
+  arrival=$(now)
+  [ "$arrival" -gt "$time" ] || arrival=$((time + 1))
+  record "$name" "$repo" "$arrival" &&
+    echo "$arrival" | save "$notes/$name.seen" &&
+    echo "$arrival" | save "$notes/$name.clock" || return 1
+  if ! restic -r "$repo" --quiet check; then
+    hold "$name" "the check of these copies failed"
+    return 1
+  fi
+  echo "$arrival" | save "$notes/$name.ok" || return 1
+  echo "$name: up to date in $target ($(du -sh "$repo" | cut -f1))"
+}
+
+lock() {
+  if ! { mkdir -p "$notes" "$main_notes" && touch "$notes/lock"; }; then
+    echo "cannot write in $target" >&2
+    return 1
+  fi
+  exec 9>> "$notes/lock"
+  # restic inherits it: held as long as a copy really runs
+  flock -n 9 || { echo "another copy is running" >&2; return 1; }
+  touch "$notes/lock"
+}
+
+# Copies what is still pending; what fails stays pending
+pending=()
+attempt() {
+  local name left=()
+  lock || return 1
+  # One broken repository must not prevent copying the others
+  for name in "${pending[@]}"; do
+    if copy_one "$name"; then
+      warn_hold "$name"
+    elif [ -n "$reason" ]; then
+      # Removes what the interrupted copy left, not the previous copies
+      if [ -e "$notes/$name.partial" ] && restic -r "$target/$name" --quiet prune; then
+        rm -f "$notes/$name.partial"
+      fi
+      warn_hold "$name"
+      alert limit "STOPPED: $name not copied: $reason. Previous copies are kept."
+      exit 3
+    else
+      echo "$name: FAILED" >&2
+      warn_hold "$name"
+      left+=("$name")
+    fi
+  done
+  pending=("${left[@]}")
+  exec 9>&-
+  [ ${#pending[@]} -eq 0 ]
+}
+
+copy_all() {
+  local tries=1 try
+  ! $unattended || tries=${set[tries]}
+  pending=("${repositories[@]}")
+  for ((try = 1; try <= tries; try++)); do
+    if attempt; then
+      # Failed then succeeded: nothing to report any more
+      [ "$notes" != "$main_notes" ] || rm -f "$state"/alerts/{failed,stale,limit,settings}
+      return 0
+    fi
+    [ "$try" -lt "$tries" ] || break
+    echo "attempt $try of $tries failed, next one in ${set[retry_minutes]} minutes" >&2
+    sleep $((set[retry_minutes] * 60))
+  done
+  ! $unattended || alert failed "Copy failed after $tries attempts: ${pending[*]}. Details: systemctl status server-backup"
+  return 1
+}
+
+# ---------------------------------------------------------------- other commands
+
+check_age() {
+  local name time last oldest=
+  mkdir -p "$state"
+  time=$(now)
+  show_alerts
+  # A copy in progress says itself whether it fails. But not for ever.
+  if [ -e "$notes/lock" ] && ! flock -n "$notes/lock" true && [ "$(stat -c %Y "$notes/lock")" -gt $((time - 12 * 3600)) ]; then
+    return 0
+  fi
+  for name in "${repositories[@]}"; do
+    last=$(read_time "$notes/$name.ok")
+    # Never copied yet: count from the first check
+    if [ "$last" -eq 0 ]; then
+      [ -s "$state/since-$name" ] || echo "$time" > "$state/since-$name"
+      last=$(read_time "$state/since-$name")
+    fi
+    # A date in the future proves nothing
+    if [ $((time - last)) -gt $((set[stale_days] * 86400)) ] || [ "$last" -gt $((time + 86400)) ]; then
+      oldest="$oldest $name"
+    fi
+  done
+  if [ -z "$oldest" ]; then
+    rm -f "$state/stale-told"
+  elif [ $((time - $(read_time "$state/stale-told"))) -gt 86400 ] || [ "$(read_time "$state/stale-told")" -gt "$time" ]; then
+    alert stale "No successful copy for more than ${set[stale_days]} days:$oldest. Details: systemctl status server-backup"
+    echo "$time" > "$state/stale-told"
+  fi
+}
+
+show_status() {
+  local name
+  for name in "${repositories[@]}"; do show_one "$name"; done
+}
+
+show_one() {
+  local name=$1
+  echo "$name"
+  [ -s "$notes/$name.journal" ] || { echo "  never copied"; return 0; }
+  if [ -s "$notes/$name.ok" ]; then echo "  last successful copy: $(date -d "@$(cat "$notes/$name.ok")" '+%F %H:%M')"; else echo "  no successful copy yet"; fi
+  echo "  size: $(du -sh "$target/$name" | cut -f1)"
+  jq -nr "$JQ_LIB"'
+    (rows($anchors) | map({key: .[1], value: .[0]}) | from_entries) as $anchor
+    | "  received          date              id",
+      (journal($journal) | sort_by(.received, .date)[]
+        | "  \(.received | strflocaltime("%Y-%m-%d %H:%M"))  \(.date | strflocaltime("%Y-%m-%d %H:%M"))  \(.id[0:8])\(if $anchor[.id] then "  anchor " + $anchor[.id] else "" end)")' \
+    --rawfile journal "$notes/$name.journal" --rawfile anchors "$notes/$name.anchors"
+  [ ! -s "$notes/$name.hold" ] || sed 's/^/  DELETIONS SUSPENDED: /' "$notes/$name.hold"
+}
+
+ask() {
+  local answer
+  read -r -p "$1 Type yes to go on: " answer || true
+  [ "$answer" = yes ] || die "nothing changed"
+}
+
+is_configured() {
+  local name
+  for name in "${repositories[@]}"; do [ "$name" != "$1" ] || return 0; done
+  die "unknown repository: $1 (known: ${repositories[*]})"
+}
+
+# The lock is only taken after the answer: a question left open must not block copies
+confirm() {
+  local name=$1 before
+  is_configured "$name"
+  [ -s "$notes/$name.hold" ] || { echo "$name: deletions are not suspended"; return 0; }
+  before=$(cat "$notes/$name.hold")
+  show_one "$name"
+  ask "If you do not know why this happened, stop here: nothing is lost by waiting. Resume deletions for $name?"
+  lock || exit 1
+  [ "$(cat "$notes/$name.hold")" = "$before" ] || die "something new happened meanwhile, start again"
+  # The clock has been looked at: nothing can have arrived later than now
+  jq -nr "$JQ_LIB"'journal($journal)[] | [.id, .key, ([.received, $now] | min), ([.date, $now] | min), .from] | @tsv' \
+    --rawfile journal "$notes/$name.journal" --argjson now "$(now)" > "$tmp/journal"
+  save "$notes/$name.journal" < "$tmp/journal"
+  if [ "$(read_time "$notes/$name.seen")" -gt "$(now)" ]; then now | save "$notes/$name.seen"; fi
+  now | save "$notes/$name.clock"
+  rm -f "$notes/$name.hold" "$state/alerts/hold-$name"
+}
+
+drop_anchor() {
+  local name=$1 id=$2 found
+  is_configured "$name"
+  [[ $id =~ ^[0-9a-f]{8,64}$ ]] || die "give the id of the anchor, as shown by: server-backup status"
+  found=$(cut -f2 "$notes/$name.anchors" 2> /dev/null | grep "^$id") || die "$name has no anchor $id"
+  ask "Anchor $id of $name will be deleted by the next copy, unless a day, week or month still needs it. This cannot be undone."
+  lock || exit 1
+  sed "s/\t$found\$/\t-/" "$notes/$name.anchors" > "$tmp/anchors"
+  save "$notes/$name.anchors" < "$tmp/anchors"
+}
+
+# ---------------------------------------------------------------- main
+
+case "${1:-}" in -h | --help) sed -n '/^# Copies the/,/^# Exit status/{ s/^# \{0,1\}//; p }' "$0"; exit 0 ;; esac
+load_config
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+trap '[ -z "$child" ] || kill -TERM "$child" 2> /dev/null; exit 143' TERM INT HUP
+options=(--quiet)
+target=${set[local_dir]}
+notes=$target/.server-backup
+main_notes=$notes
+
+use_disk() {
+  [ -d "$1" ] || die "$1: no such directory (is the disk plugged in?)"
+  target=$(realpath "$1")/server-backups
+  notes=$target/.server-backup
+  [ "$(realpath -m "$target")" != "$(realpath -m "${set[local_dir]}")" ] || die "$1 already holds the copies of this machine"
+}
+
+# On a terminal, removes control characters: part of the text comes from the server
+clean_messages() { [ ! -t 2 ] || exec 2> >(exec tr -d '\000-\010\013-\037\177' >&2); }
+
+case "${1:-}" in
+  "" | --retry)
+    [ $# -le 1 ] || die "--retry takes nothing else"
+    clean_messages
+    # The server gives this key read-only access: it cannot take a lock there.
+    # ServerAlive: a connection cut by a sleep must fail, not hang.
+    options+=(--no-lock -o "sftp.command=ssh -i '${set[ssh_key]}' -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=30 -o ServerAliveCountMax=4 ${set[server]} -s sftp")
+    source_of() { echo "sftp:server:${set[remote_dir]}/$1"; }
+    copy_all
+    ;;
+  --check) check_age ;;
+  status)
+    [ $# -le 2 ] || die "usage: server-backup status [DISK]"
+    [ $# -eq 1 ] || use_disk "$2"
+    show_status
+    ;;
+  confirm)
+    [ $# -eq 2 ] || [ $# -eq 3 ] || die "usage: server-backup confirm REPO [DISK]"
+    [ $# -eq 2 ] || use_disk "$3"
+    confirm "$2"
+    ;;
+  drop-anchor)
+    [ $# -eq 3 ] || [ $# -eq 4 ] || die "usage: server-backup drop-anchor REPO ID [DISK]"
+    [ $# -eq 3 ] || use_disk "$4"
+    drop_anchor "$2" "$3"
+    ;;
+  -*) die "unknown option $1" ;;
+  *)
+    [ $# -eq 1 ] || die "one folder at a time"
+    use_disk "$1"
+    source_of() { echo "${set[local_dir]}/$1"; }
+    copy_all
+    ;;
+esac

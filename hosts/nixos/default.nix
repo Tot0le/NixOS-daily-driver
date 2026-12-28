@@ -1,7 +1,11 @@
 # Main desktop. Anything specific to this machine lives here; what every
 # machine shares is in configuration.nix and modules/.
 { ... }:
+let
+  # the account this machine belongs to
+  owner = "anatole";
 
+in
 {
   imports = [
     ./hardware-configuration.nix
@@ -13,15 +17,15 @@
   ];
 
   # The copies, the SSH key and the password file belong to this account
-  systemd.services.server-backup.serviceConfig.User = "anatole";
+  services.serverBackup = { enable = true; user = owner; };
 
   # Syncthing runs under the maintainer's own account, not a dedicated user,
   # so that synced folders belong to that account
   services.syncthing = {
-    user = "anatole";
+    user = owner;
     # Without it the module creates a "syncthing" group and runs under it
     group = "users";
-    dataDir = "/home/anatole";
+    dataDir = "/home/${owner}";
   };
 
   # GRUB on UEFI, with os-prober so that the Windows entry shows up (dual boot)
