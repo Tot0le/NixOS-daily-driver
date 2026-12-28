@@ -54,6 +54,12 @@
     '';
   };
 
+  # On trial since 28 December 2026, not a confirmed fix: the RX 6600 hangs after
+  # a page fault raised by Firefox, kitty or Hyprland, and the reset that follows
+  # ends the Hyprland session. This turns off Mesa's color compression (DCC), a
+  # suspect. Remove it if a "[gfxhub] page fault" comes back in the kernel log.
+  environment.sessionVariables.AMD_DEBUG = "nodcc";
+
   # Time zone, locale and keyboard
   time.timeZone = "Europe/Paris";
   i18n.defaultLocale = "en_US.UTF-8";

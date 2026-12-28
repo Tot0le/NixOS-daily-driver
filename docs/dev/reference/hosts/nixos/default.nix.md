@@ -20,6 +20,7 @@ It reads nothing; it declares settings and imports two siblings, [`hardware-conf
 - **`.local` names** resolved through NSS, through the import of `modules/avahi.nix`.
 - **Memory exhaustion**, through the import of `modules/memory-safety.nix`: a zram swap of a quarter of the RAM, `earlyoom`, and `kernel.sysrq = 244`. This machine froze on 12 December 2026 with 28 of its 31 GiB in use, as reported, and no swap.
 - **Copy of the server's backups**, through the import of `modules/server-backup.nix`, run under the maintainer's account (`systemd.services.server-backup.serviceConfig.User = "anatole"`), into `/home/anatole/server-backups`.
+- **`AMD_DEBUG=nodcc`**, set for every session through `environment.sessionVariables`: it turns off a color compression of Mesa, the graphics driver. On trial since 28 December 2026 against hangs of the graphics card that end the Hyprland session; whether it prevents them is not known.
 - **Time zone, locale and keyboard.** A French time zone, `en_US.UTF-8` as the language, `fr_FR.UTF-8` for the regional formats (address, measurement, money, names, numbers, paper, telephone, time), and a French layout for both the graphical keyboard and the console.
 - **`system.stateVersion = "25.11"`**, with the comment "never change it": the comment in the file says it is the release this machine was first installed with.
 
