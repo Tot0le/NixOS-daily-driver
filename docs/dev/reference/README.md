@@ -37,6 +37,7 @@ Pages land in batches; unchecked items below don't exist yet.
 - [x] `docker.nix` → [`modules/docker.nix.md`](modules/docker.nix.md)
 - [x] `keyd.nix` → [`modules/keyd.nix.md`](modules/keyd.nix.md)
 - [x] `memory-safety.nix` → [`modules/memory-safety.nix.md`](modules/memory-safety.nix.md)
+- [x] `minecraft-backup.nix` → [`modules/minecraft-backup.nix.md`](modules/minecraft-backup.nix.md)
 - [x] `monitoring.nix` → [`modules/monitoring.nix.md`](modules/monitoring.nix.md)
 - [x] `server-backup.nix` and its script `server-backup` → [`modules/server-backup.nix.md`](modules/server-backup.nix.md)
 - [x] `syncthing.nix` → [`modules/syncthing.nix.md`](modules/syncthing.nix.md)

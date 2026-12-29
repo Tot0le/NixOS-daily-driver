@@ -25,7 +25,7 @@ The maintainer uses this setup day to day, but it has not yet been installed on 
 flake.nix, flake.lock    system flake (input: nixpkgs 26.05); discovers one host per hosts/<name>/
 configuration.nix        services, GNOME, the Hyprland session entry, shared by every host
 hosts/<host>/            one machine: hardware, accounts (the my.users option), boot loader, locale
-modules/                 system modules (avahi, cooling, corsair, docker, keyd, memory-safety, monitoring, server-backup, syncthing, users, virtualization)
+modules/                 system modules (avahi, cooling, corsair, docker, keyd, memory-safety, minecraft-backup, monitoring, server-backup, syncthing, users, virtualization)
 users/layouts/           what a new account starts with
 users/features/          building blocks an account's flake lists
 users/templates/         files copied once into a new user's home

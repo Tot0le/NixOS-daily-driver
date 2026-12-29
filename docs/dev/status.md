@@ -365,8 +365,8 @@ On the maintainer's desktop (`hosts/nixos`), 29 December 2026:
 - As reported by the maintainer, the copy of a Minecraft server to the home server ([`hosts/nixos/default.nix`](reference/hosts/nixos-desktop/default.nix.md)): the first copy, 6.7 GB, took 5 min 36 s, and a copy was skipped while the server was running.
 - `/tmp` was emptied by the restart of 12:27, the first with `boot.tmp.cleanOnBoot`: files left there the day before were gone.
 - With small repositories in a scratch folder: with a full path, `--skip-if-unchanged` made a new copy when only a file next to the parent folders had changed; from inside the folder, with `.`, it skipped, and still copied a changed world.
-- The [recipe of the user page](../user/minecraft-server.md#send-a-copy-to-another-computer-every-day), built with the real module; its generated commands were run one after the other, without systemd, against a local OpenSSH server. The key opened no terminal; the copy worked, was skipped when unchanged and when the port was open, and 7 copies were kept out of 10. The restored folder was identical except for the excluded `logs`, also with a new key and only the password, as after the loss of the PC. A wrong password was refused.
-- In the same place, a lock left by a killed restic, like the one of a cut during `forget --prune`: without `unlock` before the copy, as in `hosts/nixos`, every later run failed until `unlock` was run by hand; with it, as in the recipe, the next run succeeded.
+- The [recipe of the user page](../user/minecraft-server.md#send-a-copy-to-another-computer-every-day) as it was then, with a `services.restic.backups` block written by hand (`d62a01f`), built with nixpkgs' module; its generated commands were run one after the other, without systemd, against a local OpenSSH server. The key opened no terminal; the copy worked, was skipped when unchanged and when the port was open, and 7 copies were kept out of 10. The restored folder was identical except for the excluded `logs`, also with a new key and only the password, as after the loss of the PC. A wrong password was refused.
+- In the same place, a lock left by a killed restic, like the one of a cut during `forget --prune`: without `unlock` before the copy, as in `hosts/nixos` then, every later run failed until `unlock` was run by hand; with it, as in the recipe, the next run succeeded.
 - The same key could write `.ssh/authorized_keys` in the account.
 
 On the same machine, 29 December 2026, after its directory was renamed to `hosts/nixos-desktop`:
@@ -378,12 +378,17 @@ On the same machine, 29 December 2026, the script of [`modules/server-backup.nix
 - **Limit.** Three repositories, the second too big: its copy was interrupted and removed, the first and the third were copied, exit status 3, one `LIMIT REACHED` notification naming the second. With the limit already exceeded, the two repositories with a new snapshot were both refused and the one with nothing new passed. A copy of 1.3 GB that ended before the script looked again was kept over a limit of 1 GB, and the next repository was refused.
 - **Lock.** Left by a killed restic: removed, and the copy succeeded without help. Held by a running restic: left alone, that repository failed. Left less than 30 minutes before under another host name: left alone, that repository failed.
 
+On the same machine, 29 December 2026, [`modules/minecraft-backup.nix`](reference/modules/minecraft-backup.nix.md), which replaced the block written by hand:
+
+- As reported by the maintainer, with `restic-backups-minecraft.service` and the real home server: the run was skipped while the Minecraft server was running, a copy was made once it was stopped, and a second run made no new copy since nothing had changed.
+- With a small repository in a scratch folder, and the same restic commands: after a change of host name, `forget --keep-last 2` kept 2 copies of each name; after `rewrite --new-host <name> --forget`, all the copies had the new name and their original dates, and the next `forget` kept 2 in all. After a change of folder, the copies of the older folder also stayed.
+
 ## Not verified
 
 - `modules/server-backup.nix` (28 December 2026), in real use: restoring from the real copies, only done with test repositories; the copy to a real external disk; a real power cut; a notification sent by the service to the real desktop; that the real server limits the key to reading.
 - The script as updated on 29 December 2026: a lock of another host name removed after 30 minutes, a damaged lock, and deletions that resume by themselves after a failed check. Only read in the script.
-- The copy of the Minecraft server in `hosts/nixos` (29 December 2026): the daily run by its timer, the catch-up at boot, the removal beyond 2 copies, and restoring from the real copy. Also whether the account its key opens on the home server is the one that holds the other backups.
-- The recipe of the user page (29 December 2026) run by systemd, and with another computer.
+- `modules/minecraft-backup.nix` (29 December 2026), in real use: the automatic run at 12:30, the catch-up at boot, the removal of the oldest copy when the third one arrives, restoring from the real copy, and `rewrite` on the real copies after the machine was renamed. Also whether the account its key opens on the home server is the one that holds the other backups.
+- The recipe of the user page (29 December 2026), as rewritten for that module, followed from beginning to end, and its restoration on another computer.
 
 - The 165 Hz of `HDMI-A-1` set in `local.lua` (27 December 2026) after a restart of the machine: only seen after `hyprctl reload` (see Verified).
 
@@ -447,7 +452,7 @@ On the same machine, 29 December 2026, the script of [`modules/server-backup.nix
 ## Known gaps
 
 - **The copy of the server's backups keeps a few weak points** (28 December 2026, updated on 29 December, see Verified): `restic check` does not read the whole content, and once the copies already made reach the limit, no repository with something new is copied ([`modules/server-backup.nix`](reference/modules/server-backup.nix.md#known-traps)). Corrected on 29 December 2026: one repository reaching the limit no longer ends the run, and the script no longer calls `restic unlock`, which could end another program.
-- **The copy of the Minecraft server has weak points** (29 December 2026, see Verified): a power cut at the wrong moment blocks it until `unlock`, its 2 copies soon become identical when the server does not change, and nothing warns when it fails or is skipped for days ([`hosts/nixos/default.nix`](reference/hosts/nixos-desktop/default.nix.md#known-traps)).
+- **The copy of the Minecraft server has weak points** (29 December 2026): nothing warns when it fails or is skipped for days, only 2 copies are kept on the desktop, copies made under an older machine name or folder are never deleted by themselves, and in a rare case `restic unlock` can end another program of the account ([`modules/minecraft-backup.nix`](reference/modules/minecraft-backup.nix.md#known-traps)). Corrected on 29 December 2026 by the module: a power cut no longer blocks the next copies, and an unchanged server no longer gets a new one.
 - **Some things are system-wide**, with no per-account opt-out: Steam, Lunar Client, LibreOffice, Flatpak, TCP port 25565, and the `docker` group for every account (equivalent to root). What an account's flake lists, on the other hand, it can drop line by line ([add software](../user/add-software.md)).
 - **A feature added to a layout later does not reach existing accounts** (5 December 2026, by design): the layout is only read when an account is created, so each existing account adds the line to its own flake.
 - **`users/features/curseforge.nix` is in no layout** (5 December 2026): the feature is unfinished. An account can still add its line.

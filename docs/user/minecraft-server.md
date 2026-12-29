@@ -149,7 +149,7 @@ Stop the server, then copy its folder (or at least `world/`) elsewhere. A copy m
 
 ### Send a copy to another computer every day
 
-A copy on the same disk does not survive that disk. This recipe sends one every day, encrypted, with [restic](https://restic.net), to a Linux computer you can reach over SSH. You need to be an administrator of this machine. Replace `alice` and `my-server` with your own names.
+A copy on the same disk does not survive that disk. This recipe sends one every day, encrypted, with [restic](https://restic.net), to a Linux computer you can reach over SSH. You need to be an administrator of this machine. What has been tried, and what has not, is in [status](../dev/status.md#not-verified). Replace `alice` and `my-server` with your own names.
 
 **1. An account that holds nothing else, on the other computer.** Whoever has the key can write and delete everything in that account, so do not reuse one that matters.
 
@@ -188,52 +188,54 @@ cat ~/.config/restic/my-server
 
 **Save this password now somewhere other than this PC**: a password manager, or on paper. The copies cannot be read without it, by anyone. If its only copy is on the PC, it is lost with the PC, and the backups with it. Keep the address and the account name next to it.
 
-**5. The daily copy.** In `hosts/<machine>/default.nix`, whose first line of code must be `{ pkgs, ... }:`:
+**5. The daily copy.** This configuration has a module for it, [`minecraft-backup`](../dev/reference/modules/minecraft-backup.nix.md): you only say what to copy, and where. In `hosts/<machine>/default.nix`, add it to the `imports` list:
 
 ```nix
-  services.restic.backups.my-server = {
+    ../../modules/minecraft-backup.nix
+```
+
+and below, next to the other settings:
+
+```nix
+  services.minecraftBackup = {
+    enable = true;
     user = "alice";
-    # The folder itself: see WorkingDirectory below
-    paths = [ "." ];
-    exclude = [ "/home/alice/servers/my-server/logs" ];
-    repository = "sftp:minecraft-backup:backups/my-server";
+    folder = "/home/alice/servers/my-server";
+    # The name chosen in step 3
+    host = "minecraft-backup";
+    remoteFolder = "backups/my-server";
+    sshKey = "/home/alice/.ssh/minecraft-backup";
     passwordFile = "/home/alice/.config/restic/my-server";
-    initialize = true;
-    # A power cut can leave a lock, which would block every later copy
-    backupPrepareCommand = "${pkgs.restic}/bin/restic unlock || true";
-    extraBackupArgs = [ "--skip-if-unchanged" ];
-    pruneOpts = [ "--keep-last 7" ];
-    timerConfig = { OnCalendar = "12:30"; Persistent = true; };
-  };
-  systemd.services.restic-backups-my-server.serviceConfig = {
-    WorkingDirectory = "/home/alice/servers/my-server";
-    # Not while the server runs: its files change during the copy
-    ExecCondition = pkgs.writeShellScript "minecraft-stopped"
-      "! (exec 3<>/dev/tcp/127.0.0.1/25565) 2>/dev/null";
+    # Without this line, only the last 2 copies are kept
+    keep = 7;
   };
 ```
 
-`25565` is the `server-port` of your `server.properties`. The copy of the day is skipped, not postponed, when the server runs at that time: choose an hour when nobody plays, and do not start the server during a copy.
+If the `server-port` of your `server.properties` is not `25565`, add `port = <your port>;`: this is how the copy knows that the server is running. A single server per machine can be copied this way.
+
+The copy starts every day at 12:30, or at the next start of the PC if it was off. It leaves out `logs` and `crash-reports`, and does nothing when the server has not changed. When the server runs at that time, the copy of the day is skipped, not postponed: do not leave the server running every day at 12:30, and do not start it during a copy.
 
 Build, then activate (`nixos-rebuild build`, then `sudo nixos-rebuild switch`, both with `--flake /etc/nixos#<machine>`). Stop the server and start the first copy by hand:
 
 ```bash
-sudo systemctl start restic-backups-my-server
-systemctl status restic-backups-my-server
-restic-my-server snapshots
+sudo systemctl start restic-backups-minecraft
+systemctl status restic-backups-minecraft
+restic-minecraft snapshots
 ```
 
 Nothing warns you when a copy fails: run the last command from time to time, and look at the date.
+
+If you rename the machine later, run `restic-minecraft rewrite --new-host <new name> --forget` once: otherwise the copies made under the old name are never deleted ([why](../dev/reference/modules/minecraft-backup.nix.md#known-traps)).
 
 ### Restore from the other computer
 
 **On this machine**, into a new folder, so that nothing is overwritten:
 
 ```bash
-restic-my-server restore latest --target ~/servers/my-server-restored
+restic-minecraft restore latest --target ~/servers/my-server-restored
 ```
 
-To take an older copy, replace `latest` with an identifier listed by `restic-my-server snapshots`. Try it once before you need it.
+To take an older copy, replace `latest` with an identifier listed by `restic-minecraft snapshots`. Try it once before you need it.
 
 **If the PC is dead**, its key and its password file are gone too. On any computer with restic:
 
