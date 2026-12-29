@@ -173,7 +173,7 @@ in
     # once, and the shell owns the file afterwards
     settings = {
       # Upstream suspends after ten minutes by default, and suspend hard-locks
-      # the desktop hosts/nixos (docs/dev/maintainer-notes.md)
+      # the desktop hosts/nixos-desktop (docs/dev/maintainer-notes.md)
       idle.actions.suspend.enabled = lib.mkDefault false;
       # Upstream counts its users with a daily request to its author's server;
       # opting in is left to each account
