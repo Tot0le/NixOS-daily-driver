@@ -1,10 +1,9 @@
 # Main desktop. Anything specific to this machine lives here; what every
 # machine shares is in configuration.nix and modules/.
-{ pkgs, ... }:
+{ ... }:
 let
   # the account this machine belongs to
   owner = "anatole";
-
 in
 {
   imports = [
@@ -14,28 +13,22 @@ in
     ../../modules/avahi.nix
     ../../modules/memory-safety.nix
     ../../modules/server-backup.nix
+    ../../modules/minecraft-backup.nix
   ];
 
   # The copies, the SSH key and the password file belong to this account
   services.serverBackup = { enable = true; user = owner; };
 
   # The Minecraft server, copied once a day to the home server
-  services.restic.backups.embrouilleTown2 = {
+  services.minecraftBackup = {
+    enable = true;
     user = owner;
-    paths = [ "/home/${owner}/serveurs/embrouilleTown2" ];
-    exclude = [ "logs" "crash-reports" ];
-    repository = "sftp:serveur:backups/embrouilleTown2";
-    # A key of its own, limited to file transfers on the server
-    extraOptions = [ "sftp.command='ssh serveur -i /home/${owner}/.ssh/minecraft-backup -o IdentitiesOnly=yes -o BatchMode=yes -s sftp'" ];
+    folder = "/home/${owner}/serveurs/embrouilleTown2";
+    host = "serveur";
+    remoteFolder = "backups/embrouilleTown2";
+    sshKey = "/home/${owner}/.ssh/minecraft-backup";
     passwordFile = "/home/${owner}/.config/restic/embrouilleTown2";
-    initialize = true;
-    extraBackupArgs = [ "--skip-if-unchanged" ];
-    pruneOpts = [ "--keep-last 2" ];
-    timerConfig = { OnCalendar = "12:30"; Persistent = true; };
   };
-  # Not while the server runs: its files change during the copy
-  systemd.services.restic-backups-embrouilleTown2.serviceConfig.ExecCondition =
-    pkgs.writeShellScript "minecraft-stopped" "! (exec 3<>/dev/tcp/127.0.0.1/25565) 2>/dev/null";
   
   # Syncthing runs under the maintainer's own account, not a dedicated user,
   # so that synced folders belong to that account
