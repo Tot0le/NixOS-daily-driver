@@ -10,7 +10,10 @@
 #   server-backup --retry               for the timer: tries again, then notifies
 #   server-backup --check               for the timer: warns when copies are too old
 #
-# Settings: ~/.config/server-backup/config (see config.example).
+# Settings: ~/.config/server-backup/config, with at least these two lines:
+#   server = NAME-OR-ADDRESS-OF-THE-SERVER
+#   repositories = FIRST-REPOSITORY SECOND-REPOSITORY
+# The order gives the priority when a size limit is reached.
 #
 # This machine pulls, so the server cannot delete anything here. It can still ADD
 # snapshots carrying any date it likes. That is why "restic forget --keep-*" is not
@@ -22,7 +25,8 @@
 # - one per quarter is an anchor, never deleted automatically;
 # - when something looks wrong, nothing is deleted and a notification says so.
 #
-# Exit status: 0 copied, 1 failed (worth trying again), 3 stopped by a size limit.
+# Exit status: 0 copied, 1 failed (worth trying again), 2 wrong settings or command,
+# 3 everything copied except what reached a size limit.
 set -euo pipefail
 umask 077
 
@@ -60,7 +64,9 @@ repositories=()
 # Read line by line, never executed
 load_config() {
   local line key value name n=0
-  [ -r "$config" ] || die "no settings file: $config (copy config.example there)"
+  [ -r "$config" ] || die "no settings. Write at least these two lines in $config:
+  server = NAME-OR-ADDRESS-OF-THE-SERVER
+  repositories = FIRST-REPOSITORY SECOND-REPOSITORY"
   while IFS= read -r line || [ -n "$line" ]; do
     n=$((n + 1))
     [[ $line =~ ^[[:space:]]*(#|$) ]] && continue
@@ -177,6 +183,10 @@ hold() {
   touch "$notes/$name.hold" || return 1
   grep -qxF -- "$why" "$notes/$name.hold" || { cat "$notes/$name.hold" && printf '%s\n' "$why"; } | save "$notes/$name.hold"
 }
+
+# This doubt goes away by itself, see check_copies
+readonly CHECK_FAILED="the check of these copies failed"
+only_check_failed() { ! grep -qvxF -- "$CHECK_FAILED" "$notes/$1.hold" 2> /dev/null; }
 
 declare -A warned=()
 warn_hold() {
@@ -325,14 +335,26 @@ limit_reached() {
 }
 
 child=
+# Bash forgets a process as soon as it ends, and its number can then be given to any
+# other program: never wait for, or stop, one that was not started by this script.
+child_runs() {
+  local key value
+  [ -n "$child" ] || return 1
+  while read -r key value; do
+    [ "$key" != PPid: ] || { [ "$value" = $$ ]; return; }
+  done 2> /dev/null < "/proc/$child/status"
+  return 1
+}
+stop_child() { ! child_runs || kill -TERM "$child" 2> /dev/null || true; }
+
 # Runs a command, and interrupts it as soon as a limit is reached
 guarded() {
   limit_reached && return 1
   "$@" &
   child=$!
-  while kill -0 "$child" 2> /dev/null; do
+  while child_runs; do
     if limit_reached; then
-      kill -TERM "$child" 2> /dev/null || true
+      stop_child
       wait "$child" || true
       child=
       return 1
@@ -345,32 +367,59 @@ guarded() {
   return "$result"
 }
 
-# A power cut leaves a restic lock that blocks the repository. "restic unlock" alone
-# is not safe: after 30 minutes it also removes the lock of a live process, for
-# instance one that slept with the machine. So look for the owner first.
+# A power cut leaves a restic lock that blocks the repository. "restic unlock" is not
+# used: to know whether the owner is alive, it sends SIGHUP to the number noted in the
+# lock, which closes any other program that has this number now. And after 30 minutes
+# it removes the lock of a live restic, for instance one that slept with the machine.
 unlock() {
-  local repo=$1 id lock pid
+  local repo=$1 id lock pid age
   restic -r "$repo" --no-lock --quiet list locks < /dev/null > "$tmp/locks" || return 1
   while IFS= read -r id; do
-    [ -n "$id" ] || continue
+    [[ $id =~ ^[0-9a-f]{64}$ ]] || continue
     if ! lock=$(restic -r "$repo" --no-lock --quiet cat lock "$id" < /dev/null 2> /dev/null) || [ -z "$lock" ]; then
       [ -e "$repo/locks/$id" ] || continue
-      # Damaged by the power cut: "restic unlock" leaves it, and it names no owner
+      # Damaged by the power cut: it names no owner
       if grep -qs restic /proc/[0-9]*/comm; then
         echo "$repo: damaged lock, and a restic is running: not removed" >&2
         return 1
       fi
-      rm -f "$repo/locks/$id"
-      continue
+    elif [ "$(jq -r .hostname <<< "$lock")" = "$(uname -n)" ]; then
+      pid=$(jq -r '.pid | tonumber' <<< "$lock") || return 1
+      if [[ $(cat "/proc/$pid/comm" 2> /dev/null) == *restic* ]]; then
+        echo "$repo: in use by another restic (process $pid)" >&2
+        return 1
+      fi
+    else
+      # Another machine, or this one under its old name. Same rule as restic, which
+      # renews its lock every 5 minutes.
+      age=$(jq -r "$JQ_LIB"'(now | floor) - (.time | epoch)' <<< "$lock") || return 1
+      if [ "$age" -lt 1800 ]; then
+        echo "$repo: in use by a restic on another machine" >&2
+        return 1
+      fi
     fi
-    [ "$(jq -r .hostname <<< "$lock")" = "$(uname -n)" ] || continue
-    pid=$(jq -r '.pid | tonumber' <<< "$lock")
-    if [[ $(cat "/proc/$pid/comm" 2> /dev/null) == *restic* ]]; then
-      echo "$repo: in use by another restic (process $pid)" >&2
-      return 1
-    fi
+    rm -f "$repo/locks/$id" || return 1
   done < "$tmp/locks"
-  restic -r "$repo" --quiet unlock
+}
+
+# A failed check suspends deletions. When it passes again, all the data is read once:
+# if that passes too, the copies are sound and nobody has to confirm. The other doubts
+# are about what the server sent: only a person can answer.
+check_copies() {
+  local name=$1 repo=$2 result=0
+  restic -r "$repo" --quiet check || result=$?
+  if [ "$result" -ne 0 ]; then
+    # 11: the repository was in use. 128 and more: interrupted. Neither says it is damaged.
+    [ "$result" -eq 11 ] || [ "$result" -ge 128 ] || hold "$name" "$CHECK_FAILED"
+    return 1
+  fi
+  grep -qsxF -- "$CHECK_FAILED" "$notes/$name.hold" || return 0
+  echo "$name: the check passes again, reading all the data to be sure" >&2
+  # Still doubtful: deletions stay suspended, but the new snapshots are there
+  restic -r "$repo" --quiet check --read-data || return 0
+  { grep -vxF -- "$CHECK_FAILED" "$notes/$name.hold" || true; } | save "$notes/$name.hold" || return 1
+  [ -s "$notes/$name.hold" ] || rm -f "$notes/$name.hold" "$state/alerts/hold-$name"
+  echo "$name: these copies are sound" >&2
 }
 
 # "set -e" does not apply inside a function whose result is tested, hence the "&&"
@@ -422,10 +471,7 @@ copy_one() {
   record "$name" "$repo" "$arrival" &&
     echo "$arrival" | save "$notes/$name.seen" &&
     echo "$arrival" | save "$notes/$name.clock" || return 1
-  if ! restic -r "$repo" --quiet check; then
-    hold "$name" "the check of these copies failed"
-    return 1
-  fi
+  check_copies "$name" "$repo" || return 1
   echo "$arrival" | save "$notes/$name.ok" || return 1
   echo "$name: up to date in $target ($(du -sh "$repo" | cut -f1))"
 }
@@ -442,12 +488,13 @@ lock() {
 }
 
 # Copies what is still pending; what fails stays pending
-pending=()
+pending=() limited=()
 attempt() {
-  local name left=()
+  local name left=() stopped=
   lock || return 1
   # One broken repository must not prevent copying the others
   for name in "${pending[@]}"; do
+    reason=
     if copy_one "$name"; then
       warn_hold "$name"
     elif [ -n "$reason" ]; then
@@ -456,25 +503,30 @@ attempt() {
         rm -f "$notes/$name.partial"
       fi
       warn_hold "$name"
-      alert limit "STOPPED: $name not copied: $reason. Previous copies are kept."
-      exit 3
+      echo "$name: LIMIT REACHED, going on with the next ones" >&2
+      # Not tried again today: room does not appear by itself
+      limited+=("$name")
+      stopped="$stopped$name not copied: $reason. "
     else
       echo "$name: FAILED" >&2
-      warn_hold "$name"
+      # A failed check may pass at the next attempt: told at the end if it does not
+      only_check_failed "$name" || warn_hold "$name"
       left+=("$name")
     fi
   done
   pending=("${left[@]}")
+  [ -z "$stopped" ] || alert limit "LIMIT REACHED: ${stopped}Previous copies are kept."
   exec 9>&-
   [ ${#pending[@]} -eq 0 ]
 }
 
 copy_all() {
-  local tries=1 try
+  local tries=1 try name
   ! $unattended || tries=${set[tries]}
   pending=("${repositories[@]}")
   for ((try = 1; try <= tries; try++)); do
     if attempt; then
+      [ ${#limited[@]} -eq 0 ] || return 3
       # Failed then succeeded: nothing to report any more
       [ "$notes" != "$main_notes" ] || rm -f "$state"/alerts/{failed,stale,limit,settings}
       return 0
@@ -483,6 +535,7 @@ copy_all() {
     echo "attempt $try of $tries failed, next one in ${set[retry_minutes]} minutes" >&2
     sleep $((set[retry_minutes] * 60))
   done
+  for name in "${pending[@]}"; do warn_hold "$name"; done
   ! $unattended || alert failed "Copy failed after $tries attempts: ${pending[*]}. Details: systemctl status server-backup"
   return 1
 }
@@ -582,11 +635,11 @@ drop_anchor() {
 
 # ---------------------------------------------------------------- main
 
-case "${1:-}" in -h | --help) sed -n '/^# Copies the/,/^# Exit status/{ s/^# \{0,1\}//; p }' "$0"; exit 0 ;; esac
+case "${1:-}" in -h | --help) sed -n '/^# Copies the/,/^# 3 everything/{ s/^# \{0,1\}//; p }' "$0"; exit 0 ;; esac
 load_config
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-trap '[ -z "$child" ] || kill -TERM "$child" 2> /dev/null; exit 143' TERM INT HUP
+trap 'stop_child; exit 143' TERM INT HUP
 options=(--quiet)
 target=${set[local_dir]}
 notes=$target/.server-backup
