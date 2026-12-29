@@ -21,7 +21,7 @@ The firewall already opens UDP 5353: nixpkgs' `services.avahi.openFirewall` defa
 
 ## Who depends on it
 
-[`hosts/nixos/default.nix`](../hosts/nixos/default.nix.md) and [`hosts/nixos-victus/default.nix`](../hosts/nixos-victus/default.nix.md) import it. Printing (`services.printing` in [`configuration.nix`](../configuration.nix.md)) uses Avahi through nixpkgs' CUPS module, which follows `services.avahi.enable` but does not set it.
+[`hosts/nixos-desktop/default.nix`](../hosts/nixos-desktop/default.nix.md) and [`hosts/nixos-victus/default.nix`](../hosts/nixos-victus/default.nix.md) import it. Printing (`services.printing` in [`configuration.nix`](../configuration.nix.md)) uses Avahi through nixpkgs' CUPS module, which follows `services.avahi.enable` but does not set it.
 
 ## How to change it safely
 

@@ -13,12 +13,12 @@
    - whether Serpantinum's colour generation should drive kitty and fastfetch;
    - what the fan shortcuts should call on the desktop, which does not import `modules/cooling.nix` (the laptop does since 10 December 2026).
 5. **Choose a license for this repository.** The root has no `LICENSE` file. Serpantinum is inconsistent on its side: its `LICENSE.md` is the AGPL-3.0, while its Nix package metadata says MIT.
-6. **`hosts/nixos/hardware-configuration.nix` and `hosts/nixos-victus/hardware-configuration.nix` are public**, UUIDs included. Decide whether that is acceptable.
+6. **`hosts/nixos-desktop/hardware-configuration.nix` and `hosts/nixos-victus/hardware-configuration.nix` are public**, UUIDs included. Decide whether that is acceptable.
 7. **Work through the "Not verified" list** in [status](status.md#not-verified), and move each line you check to "Verified" with its date.
 
 ## Your machines
 
-The desktop is `hosts/nixos`, the laptop `hosts/nixos-victus`; both are versioned, unlike any other machine's folder.
+The desktop is `hosts/nixos-desktop`, the laptop `hosts/nixos-victus`; both are versioned, unlike any other machine's folder.
 
 - **`/boot` (desktop).** Fixed and applied on 29 November 2026 ([status](status.md#verified)): `/boot` now lives on the root partition and the EFI partition is mounted at `/boot/efi`, so the small-ESP failure described in [troubleshooting](troubleshooting.md#system) no longer applies. What is left: delete the old GRUB installation kept on the EFI partition (`EFI/NixOS-boot`, `kernels/`, `grub/`), left there for now as a fallback.
 - **Suspend (desktop).** Automatic suspend hard-locks the machine until it is powered off, because of the AMD A520 XHCI controller. Serpantinum suspends after ten minutes by default; `users/features/hyprland-custom.nix` turns that action off in the settings a new account starts with, and nothing prevents an account from turning it on again: in Serpantinum's idle tab, keep the suspend action off. An account whose `~/.config/serpantinum/settings.json` was written before 25 December 2026 may still have it on: check it there.

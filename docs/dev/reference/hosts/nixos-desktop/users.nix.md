@@ -1,4 +1,4 @@
-# `hosts/nixos/users.nix`
+# `hosts/nixos-desktop/users.nix`
 
 *Back to the [reference index](../../README.md). Written from reading the file, `modules/users.nix` and `configuration.nix`. The accounts are described, not named: this repository is public.*
 

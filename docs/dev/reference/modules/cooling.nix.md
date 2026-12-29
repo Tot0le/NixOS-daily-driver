@@ -29,7 +29,7 @@ Importing it means adding `../../modules/cooling.nix` to the `imports` of a `hos
 
 ## Known traps
 
-- The custom curve is gated on the exact host name `nixos-victus`, the laptop's. Imported by another host, such as `nixos`, the module installs the stock package without the curve; renaming the laptop's directory would drop the curve silently. The comment above the gate speaks of a `local.nix`, which belonged to the older configuration and no longer exists ([status](../../status.md#known-gaps)).
+- The custom curve is gated on the exact host name `nixos-victus`, the laptop's. Imported by another host, such as `nixos-desktop`, the module installs the stock package without the curve; renaming the laptop's directory would drop the curve silently. The comment above the gate speaks of a `local.nix`, which belonged to the older configuration and no longer exists ([status](../../status.md#known-gaps)).
 - [`configuration.nix`](../configuration.nix.md) already installs `nbfc-linux` for everyone; this module adds its own package to the system profile too.
 - The rule for `nbfc` names the binary path alone, with `NOPASSWD`, for every account of `userList` ([status](../../status.md#not-verified)).
 - Two `fan*` entries of the catalog (`fanMinus10`, `fanPlus10`) are bound for GNOME for every account, and the six others for the accounts that have the feature `fan-shortcuts.nix`, whether or not this module is imported ([status](../../status.md#known-gaps)).

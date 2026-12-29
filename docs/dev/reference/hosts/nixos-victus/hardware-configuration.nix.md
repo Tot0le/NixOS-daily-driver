@@ -30,4 +30,4 @@ Regenerate rather than edit: on the laptop, `nixos-generate-config --show-hardwa
 
 ## Known traps
 
-- **Identifiers in a public repository**, as for [`hosts/nixos`](../nixos/hardware-configuration.nix.md): the file contains the UUIDs of two partitions, an open question in the [maintainer notes](../../../maintainer-notes.md). Do not copy the values into documentation.
+- **Identifiers in a public repository**, as for [`hosts/nixos-desktop`](../nixos-desktop/hardware-configuration.nix.md): the file contains the UUIDs of two partitions, an open question in the [maintainer notes](../../../maintainer-notes.md). Do not copy the values into documentation.

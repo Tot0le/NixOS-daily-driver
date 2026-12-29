@@ -17,11 +17,11 @@ Pages land in batches; unchecked items below don't exist yet.
 - [x] `install.sh` → [`install.sh.md`](install.sh.md)
 - [x] `add_user.sh` → [`add_user.sh.md`](add_user.sh.md)
 
-## `hosts/nixos/`
+## `hosts/nixos-desktop/`
 
-- [x] `default.nix` → [`hosts/nixos/default.nix.md`](hosts/nixos/default.nix.md)
-- [x] `hardware-configuration.nix` → [`hosts/nixos/hardware-configuration.nix.md`](hosts/nixos/hardware-configuration.nix.md) (no UUIDs or partition identifiers quoted — this file is public)
-- [x] `users.nix` → [`hosts/nixos/users.nix.md`](hosts/nixos/users.nix.md)
+- [x] `default.nix` → [`hosts/nixos-desktop/default.nix.md`](hosts/nixos-desktop/default.nix.md)
+- [x] `hardware-configuration.nix` → [`hosts/nixos-desktop/hardware-configuration.nix.md`](hosts/nixos-desktop/hardware-configuration.nix.md) (no UUIDs or partition identifiers quoted — this file is public)
+- [x] `users.nix` → [`hosts/nixos-desktop/users.nix.md`](hosts/nixos-desktop/users.nix.md)
 
 ## `hosts/nixos-victus/`
 

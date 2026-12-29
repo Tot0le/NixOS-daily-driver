@@ -20,7 +20,7 @@ It reads nothing and produces that service configuration. Enabling `services.key
 
 ## How to change it safely
 
-The mapping is the `settings` set of the file. Build with `nixos-rebuild build --flake ".#nixos"` from `/etc/nixos` before applying.
+The mapping is the `settings` set of the file. Build with `nixos-rebuild build --flake ".#nixos-desktop"` from `/etc/nixos` before applying.
 
 ## Known traps
 

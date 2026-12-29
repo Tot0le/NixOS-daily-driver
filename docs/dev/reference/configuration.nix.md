@@ -4,7 +4,7 @@
 
 ## What it is for
 
-Everything that is true of **every** machine built from this repository: desktop environments, sound, networking basics, system-wide applications, the creation of accounts from the machine's own list, and the seeding of each account's Home Manager flake. What differs from one machine to another lives in `hosts/<name>/` ([`default.nix`](hosts/nixos/default.nix.md)).
+Everything that is true of **every** machine built from this repository: desktop environments, sound, networking basics, system-wide applications, the creation of accounts from the machine's own list, and the seeding of each account's Home Manager flake. What differs from one machine to another lives in `hosts/<name>/` ([`default.nix`](hosts/nixos-desktop/default.nix.md)).
 
 ## Why it exists
 
@@ -50,7 +50,7 @@ Every machine, through `flake.nix`. [`install.sh`](install.sh.md) and [`add_user
 ## How to change it safely
 
 - Put something here only if every machine should have it; otherwise put it in `hosts/<name>/default.nix`.
-- Build before anything else: `nixos-rebuild build --flake ".#nixos"` from `/etc/nixos`, then `rm -f result` (the `.gitignore` of the repository lists `result` for this reason, and `.claude/settings.local.json`, which is not tracked).
+- Build before anything else: `nixos-rebuild build --flake ".#nixos-desktop"` from `/etc/nixos`, then `rm -f result` (the `.gitignore` of the repository lists `result` for this reason, and `.claude/settings.local.json`, which is not tracked).
 - A change under `users/`, `conf/` or `scripts/` reaches the accounts only once it is committed and each runs `nix flake update etc-nixos` ([maintenance](../maintenance.md#deliver-a-change-to-the-accounts)). Accounts still on the older `daily-driver` input fail with `NAR hash mismatch` after any change to `/etc/nixos`, committed or not, until they update ([troubleshooting](../../user/troubleshooting.md#flakes-and-git)).
 - A change that affects the running desktop session is safer applied with `nixos-rebuild boot` and a reboot than with `switch` ([troubleshooting](../troubleshooting.md#system)).
 

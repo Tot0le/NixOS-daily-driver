@@ -50,15 +50,15 @@ These three outcomes (a clean pull with `hosts/<machine>/` staged, and both ways
 
 ```bash
 cd /etc/nixos
-nixos-rebuild build --flake .#nixos
+nixos-rebuild build --flake .#nixos-desktop
 nix store diff-closures /run/current-system ./result
-sudo nixos-rebuild switch --flake .#nixos
+sudo nixos-rebuild switch --flake .#nixos-desktop
 rm -f result
 ```
 
 - `build` changes nothing.
-- `switch` makes the result the default generation; the previous one stays available for a rollback (see the [rollback ladder](../user/troubleshooting.md#rollback-ladder)). For a change that moves to a different NixOS release, use `sudo nixos-rebuild boot --flake .#nixos` followed by a reboot instead of `switch` from a graphical session: switching under a desktop session during a release change has frozen it before, see [troubleshooting](troubleshooting.md#system).
-- `test` (`sudo nixos-rebuild test --flake .#nixos`) activates the result only until the next reboot, without making it the default: useful to try something riskier first. After a reboot from a `test` activation, the system returns to the previous default generation, whatever that is — see [troubleshooting](../user/troubleshooting.md#flakes-and-git) if that generation predates the flake setup.
+- `switch` makes the result the default generation; the previous one stays available for a rollback (see the [rollback ladder](../user/troubleshooting.md#rollback-ladder)). For a change that moves to a different NixOS release, use `sudo nixos-rebuild boot --flake .#nixos-desktop` followed by a reboot instead of `switch` from a graphical session: switching under a desktop session during a release change has frozen it before, see [troubleshooting](troubleshooting.md#system).
+- `test` (`sudo nixos-rebuild test --flake .#nixos-desktop`) activates the result only until the next reboot, without making it the default: useful to try something riskier first. After a reboot from a `test` activation, the system returns to the previous default generation, whatever that is — see [troubleshooting](../user/troubleshooting.md#flakes-and-git) if that generation predates the flake setup.
 
 Do not use `git commit -a`.
 

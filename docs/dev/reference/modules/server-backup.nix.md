@@ -73,7 +73,7 @@ The script keeps its notes in `<local_dir>/.server-backup`, and the notification
 
 ## Who depends on it
 
-[`hosts/nixos/default.nix`](../hosts/nixos/default.nix.md) imports it and sets the two options.
+[`hosts/nixos-desktop/default.nix`](../hosts/nixos-desktop/default.nix.md) imports it and sets the two options.
 
 ## How to change it safely
 

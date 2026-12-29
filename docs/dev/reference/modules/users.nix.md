@@ -1,6 +1,6 @@
 # `modules/users.nix`
 
-*Back to the [reference index](../README.md). Written from reading `modules/users.nix`, `configuration.nix` and `hosts/nixos/users.nix`.*
+*Back to the [reference index](../README.md). Written from reading `modules/users.nix`, `configuration.nix` and `hosts/nixos-desktop/users.nix`.*
 
 ## What it is for
 
@@ -20,7 +20,7 @@ It reads nothing. It produces `options.my.users`, typed as a set of accounts (`a
 
 ## Who depends on it
 
-[`configuration.nix`](../configuration.nix.md) imports it and reads `config.my.users`. [`hosts/nixos/users.nix`](../hosts/nixos/users.nix.md) sets it. [`add_user.sh`](../add_user.sh.md) and [`install.sh`](../install.sh.md) write lines of that shape.
+[`configuration.nix`](../configuration.nix.md) imports it and reads `config.my.users`. [`hosts/nixos-desktop/users.nix`](../hosts/nixos-desktop/users.nix.md) sets it. [`add_user.sh`](../add_user.sh.md) and [`install.sh`](../install.sh.md) write lines of that shape.
 
 ## How to change it safely
 

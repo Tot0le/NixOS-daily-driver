@@ -1,6 +1,6 @@
 # `modules/memory-safety.nix`
 
-*Back to the [reference index](../README.md). Written from reading `modules/memory-safety.nix`, nixpkgs' `nixos/modules/config/zram.nix`, `nixos/modules/services/system/earlyoom.nix` and `nixos/modules/system/boot/systemd/oomd.nix` at the pinned revision, systemd 260.4's `50-default.conf`, and from building `hosts/nixos-victus` and evaluating `hosts/nixos` on 16 December 2026.*
+*Back to the [reference index](../README.md). Written from reading `modules/memory-safety.nix`, nixpkgs' `nixos/modules/config/zram.nix`, `nixos/modules/services/system/earlyoom.nix` and `nixos/modules/system/boot/systemd/oomd.nix` at the pinned revision, systemd 260.4's `50-default.conf`, and from building `hosts/nixos-victus` and evaluating the desktop, then `hosts/nixos`, on 16 December 2026.*
 
 ## What it is for
 
@@ -8,7 +8,7 @@ It keeps a machine usable when its memory runs out: a compressed swap in RAM giv
 
 ## Why it exists
 
-On 12 December 2026 the desktop, `hosts/nixos`, froze completely with 28 of its 31 GiB of RAM in use (as reported), no swap, and only the kernel's OOM killer, which acts too late, while a Minecraft server and client ran together ([status](../../status.md#not-verified)). Neither host has a swap device (`swapDevices = [ ]` in both `hardware-configuration.nix`). The module is shared by both hosts but imported by each `default.nix`, not by `configuration.nix`.
+On 12 December 2026 the desktop (now `hosts/nixos-desktop`) froze completely with 28 of its 31 GiB of RAM in use (as reported), no swap, and only the kernel's OOM killer, which acts too late, while a Minecraft server and client ran together ([status](../../status.md#not-verified)). Neither host has a swap device (`swapDevices = [ ]` in both `hardware-configuration.nix`). The module is shared by both hosts but imported by each `default.nix`, not by `configuration.nix`.
 
 ## What it reads and what it produces
 
@@ -29,7 +29,7 @@ Building `hosts/nixos-victus` against the running system added `earlyoom` 1.9.0,
 
 ## Who depends on it
 
-[`hosts/nixos/default.nix`](../hosts/nixos/default.nix.md) and [`hosts/nixos-victus/default.nix`](../hosts/nixos-victus/default.nix.md) import it.
+[`hosts/nixos-desktop/default.nix`](../hosts/nixos-desktop/default.nix.md) and [`hosts/nixos-victus/default.nix`](../hosts/nixos-victus/default.nix.md) import it.
 
 ## How to change it safely
 

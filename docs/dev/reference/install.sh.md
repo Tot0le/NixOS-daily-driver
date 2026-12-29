@@ -27,20 +27,20 @@ Before the questions, it compares the running release (the leading `<digits>.<di
 - `hosts/<machine>/hardware-configuration.nix`, filtered by an `awk` program: each `fileSystems."<mount point>" = { … };` block whose type is `overlay`, or whose mount point is `/var/lib/docker`, `/var/lib/containers` or below them, is removed, and its mount point printed. A block that does not end with a line `    };` is kept as it came.
 - `hosts/<machine>/users.nix` (the first account, as administrator) and `default.nix` (the boot loader lines, the time zone, locale and keyboard lines, and `system.stateVersion`). The directory is written under `hosts/.new.XXXXXX` first, every generated `.nix` is checked with `nix-instantiate --parse`, and only then it is renamed. An exit trap removes the temporary directory.
 - The system account (`useradd -m` and `passwd`) if it does not exist.
-- `git config --global --add safe.directory /etc/nixos` for root, then `git add hosts/<machine>`, so the flake sees the new directory. It does not commit: on any machine but the maintainer's two (`nixos` and `nixos-victus`, committed by hand), that directory stays local.
+- `git config --global --add safe.directory /etc/nixos` for root, then `git add hosts/<machine>`, so the flake sees the new directory. It does not commit: on any machine but the maintainer's two (`nixos-desktop` and `nixos-victus`, committed by hand), that directory stays local.
 - `chown -R <username>:users /etc/nixos`, before the build: the clone made with `sudo` belongs to root, and Nix refuses a repository owned by someone else (`repository path '/etc/nixos' is not owned by current user`), so the administrator could not run `nixos-rebuild build` or Git without `sudo`. The price: anything running as that account can change what root builds next, which the account, an administrator, could already do with `sudo`.
 - `nixos-rebuild boot --flake /etc/nixos#<machine>`, then a message saying that the personal environment is set up from the first terminal, which shows where `~/.config/home-manager/flake.nix` is, so that items can be deleted from it, and installs on Enter or after editing, with the download size for `all-Feature` and a reminder that nothing installs the environment before a terminal is opened after logging in; then an offer to reboot.
 
 ## Who depends on it
 
-[`docs/user/install.md`](../../user/install.md) tells people to run it, and the script's own messages point back to that page. It relies on [`flake.nix`](flake.nix.md) (the release pattern, the `hosts/` directory). The `default.nix` it generates has the same shape as [`hosts/nixos/default.nix`](hosts/nixos/default.nix.md), without the machine-specific parts of that one.
+[`docs/user/install.md`](../../user/install.md) tells people to run it, and the script's own messages point back to that page. It relies on [`flake.nix`](flake.nix.md) (the release pattern, the `hosts/` directory). The `default.nix` it generates has the same shape as [`hosts/nixos-desktop/default.nix`](hosts/nixos-desktop/default.nix.md), without the machine-specific parts of that one.
 
 ## How to change it safely
 
 - It must be run with `sudo`, from the clone in `/etc/nixos`; it refuses otherwise.
 - Test changes on a virtual machine, not on a machine you depend on: it builds and activates a new system for the next boot. The current version, with `boot`, was run that way on 7 December 2026 ([status](../status.md#verified)).
 - Whatever goes into the generated files comes from the running system or from your answers and ends up inside Nix strings. Keep the checks: the username and machine name patterns, the refusal of `"`, `\`, `$` and backticks in the full name, and the `nix-instantiate --parse` pass.
-- If you change what the generated `default.nix` contains, update [`hosts/nixos/default.nix.md`](hosts/nixos/default.nix.md) and [concepts](../concepts.md#machines).
+- If you change what the generated `default.nix` contains, update [`hosts/nixos-desktop/default.nix.md`](hosts/nixos-desktop/default.nix.md) and [concepts](../concepts.md#machines).
 
 ## Known traps
 

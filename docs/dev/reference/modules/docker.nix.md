@@ -20,7 +20,7 @@ It reads the module argument `userList` (the names of the accounts, defined in [
 
 ## How to change it safely
 
-The group is given to every name in `userList`, with no distinction between administrators and others; the known gap on per-user opt-out is in [status](../../status.md#known-gaps). Check with `nixos-rebuild build --flake ".#nixos"` from `/etc/nixos`.
+The group is given to every name in `userList`, with no distinction between administrators and others; the known gap on per-user opt-out is in [status](../../status.md#known-gaps). Check with `nixos-rebuild build --flake ".#nixos-desktop"` from `/etc/nixos`.
 
 ## Known traps
 

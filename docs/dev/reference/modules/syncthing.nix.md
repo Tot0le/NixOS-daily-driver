@@ -25,7 +25,7 @@ At the pinned nixpkgs revision the package is Syncthing 2.1.3.
 
 ## Who depends on it
 
-[`hosts/nixos/default.nix`](../hosts/nixos/default.nix.md) and [`hosts/nixos-victus/default.nix`](../hosts/nixos-victus/default.nix.md) import it, and each sets the account.
+[`hosts/nixos-desktop/default.nix`](../hosts/nixos-desktop/default.nix.md) and [`hosts/nixos-victus/default.nix`](../hosts/nixos-victus/default.nix.md) import it, and each sets the account.
 
 ## How to change it safely
 

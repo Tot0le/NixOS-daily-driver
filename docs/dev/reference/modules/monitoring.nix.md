@@ -26,7 +26,7 @@ The unit `init-gnome-monitoring` is a **user** service, `wantedBy` and `partOf` 
 
 ## How to change it safely
 
-Keep the state file path in step with `cooling.nix`. Build with `nixos-rebuild build --flake ".#nixos"`.
+Keep the state file path in step with `cooling.nix`. Build with `nixos-rebuild build --flake ".#nixos-desktop"`.
 
 ## Known traps
 

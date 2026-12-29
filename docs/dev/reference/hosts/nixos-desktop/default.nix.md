@@ -1,6 +1,6 @@
-# `hosts/nixos/default.nix`
+# `hosts/nixos-desktop/default.nix`
 
-*Back to the [reference index](../../README.md). Written from reading `hosts/nixos/default.nix`, `hosts/nixos/hardware-configuration.nix`, `install.sh`, `modules/syncthing.nix`, `modules/avahi.nix`, `modules/memory-safety.nix` and `modules/server-backup.nix`, and from `nix eval` of the host on 11 and 16 December 2026. This is the maintainer's desktop; the maintainer's laptop, [`hosts/nixos-victus`](../nixos-victus/default.nix.md), is the other versioned host.*
+*Back to the [reference index](../../README.md). Written from reading `hosts/nixos-desktop/default.nix`, `hosts/nixos-desktop/hardware-configuration.nix`, `install.sh`, `modules/syncthing.nix`, `modules/avahi.nix`, `modules/memory-safety.nix` and `modules/server-backup.nix`, and from `nix eval` of the host on 11 and 16 December 2026. This is the maintainer's desktop; the maintainer's laptop, [`hosts/nixos-victus`](../nixos-victus/default.nix.md), is the other versioned host.*
 
 ## What it is for
 
@@ -8,7 +8,7 @@ Everything that is specific to this machine and not shared: the boot loader and 
 
 ## Why it exists
 
-[`flake.nix`](../../flake.nix.md) builds one system per directory of `hosts/`, from `configuration.nix` plus that directory's `default.nix`. This file is the host's side of it. The directory name, `nixos`, is also the host name ([machines](../../../concepts.md#machines)).
+[`flake.nix`](../../flake.nix.md) builds one system per directory of `hosts/`, from `configuration.nix` plus that directory's `default.nix`. This file is the host's side of it. The directory name, `nixos-desktop`, is also the host name; it was `nixos` until 29 December 2026 ([why it changed](../../../concepts.md#machines)).
 
 ## What it reads and what it produces
 
@@ -32,7 +32,7 @@ It reads nothing; it names the account the machine belongs to (`owner`, used bel
 ## How to change it safely
 
 - Anything here is for this machine only. If it would suit every machine, move it to `configuration.nix`.
-- Build first: `nixos-rebuild build --flake ".#nixos"` from `/etc/nixos`, then `rm -f result`. A change to the boot loader or to `/boot` is the kind that can leave a machine that does not start: apply it with `nixos-rebuild boot` and keep the previous generation reachable from the boot menu, and read [troubleshooting](../../../troubleshooting.md#system) first.
+- Build first: `nixos-rebuild build --flake ".#nixos-desktop"` from `/etc/nixos`, then `rm -f result`. A change to the boot loader or to `/boot` is the kind that can leave a machine that does not start: apply it with `nixos-rebuild boot` and keep the previous generation reachable from the boot menu, and read [troubleshooting](../../../troubleshooting.md#system) first.
 - Never change `system.stateVersion` after installation. The same rule holds on other machines: `install.sh` copies the value from the installer's configuration in `/etc/nixos.orig`.
 - Do not enable automatic suspend: the maintainer notes say it hard-locks the machine ([maintainer notes](../../../maintainer-notes.md)).
 
