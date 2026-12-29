@@ -29,7 +29,7 @@ in
     sshKey = "/home/${owner}/.ssh/minecraft-backup";
     passwordFile = "/home/${owner}/.config/restic/embrouilleTown2";
   };
-  
+
   # Syncthing runs under the maintainer's own account, not a dedicated user,
   # so that synced folders belong to that account
   services.syncthing = {
