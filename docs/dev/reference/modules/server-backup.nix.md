@@ -1,6 +1,6 @@
 # `modules/server-backup.nix`
 
-*Back to the [reference index](../README.md). Written on 28 December 2026 from reading `modules/server-backup.nix` and the script `modules/server-backup`, and from running that script, restic 0.18.1, against a stand-in server ([status](../../status.md#verified)).*
+*Back to the [reference index](../README.md). Written on 28 December 2026, updated on 29 December, from reading `modules/server-backup.nix` and the script `modules/server-backup`, and from running that script, restic 0.18.1, against a stand-in server ([status](../../status.md#verified)).*
 
 ## What it is for
 
@@ -31,7 +31,7 @@ Both files come unchanged from the maintainer's project host-it-yourself (`deplo
 | Name | Default | Meaning |
 |---|---|---|
 | `server` | required | SSH name of the server |
-| `repositories` | required | repositories to copy, in this order |
+| `repositories` | required | repositories to copy, in this order: the first ones have priority when a limit is reached |
 | `remote_dir` | `backups` | their folder on the server |
 | `local_dir` | `~/server-backups` | folder of the copies |
 | `ssh_key`, `password_file` | the paths above | |
@@ -61,13 +61,25 @@ A new configuration does not interrupt a copy in progress (`restartIfChanged = f
 | `server-backup confirm <repository> [<disk>]` | resumes deletions, after a question |
 | `server-backup drop-anchor <repository> <id> [<disk>]` | gives up an anchor, after a question |
 
-Exit status: 0 copied, 1 failed, 2 wrong settings or command, 3 stopped by a limit.
+Exit status: 0 copied, 1 failed, 2 wrong settings or command, 3 everything copied except what reached a limit.
 
-**One repository, step by step:** remove a lock left by a power cut; note what is there; delete what is too old; copy the snapshots that never came here; run `restic check`. A repository that fails does not stop the others. A limit ends the run.
+**One repository, step by step:** remove a lock left by a power cut; note what is there; delete what is too old; copy the snapshots that never came here; run `restic check`. A repository that fails does not stop the others.
+
+**A lock left by a power cut** needs no `restic unlock` by hand: the script removes it at the start of the next copy, once it has checked that no restic uses it.
+
+- Lock of this machine: it looks at the process named in the lock. If that is a running restic, the lock stays and the repository fails for this attempt; otherwise the lock is removed.
+- Lock of another machine, or of this one under an older name: it cannot look at the process, so it waits until the lock is 30 minutes old. A running restic renews its lock every 5 minutes.
+- Damaged lock, which names nobody: it is removed only if no restic at all runs on this machine.
+
+It does not call `restic unlock`, which sends a signal to the process number noted in the lock, and so can end another program that has this number now.
+
+**When a limit is reached**, the repository being copied is given up for this run: the copy is interrupted, what it left is removed, and the copies made before are kept. The script goes on with the next ones, in the order of `repositories`. At the end, one notification starting with `LIMIT REACHED` names every repository that was not copied, and why. They are tried again the next day, not in the same run.
 
 **What is kept.** In a day, a week or a month, the first snapshot received wins, so a later one cannot replace it. A snapshot starts to age when a newer one arrives. The latest one is always kept, and so is one per quarter, the *anchor*, until `drop-anchor`.
 
 **When deletions are suspended**, with a notification: copies disappeared, a snapshot is dated in the future, an old date appears after the fact, a snapshot comes from another machine or folder, `restic check` failed, the clock went back, or the last copy is more than 30 days old. Copies go on. Look at `server-backup status`, and use `confirm` only once the reason is understood.
+
+A failed `restic check` is the one doubt that can go away by itself: when a later check passes, the script reads all the data of that repository once (`check --read-data`), and deletions resume if that passes too. The notification only comes if the check still fails at the last attempt of the run.
 
 The script keeps its notes in `<local_dir>/.server-backup`, and the notifications not shown yet in `~/.local/state/server-backup`.
 
@@ -85,8 +97,7 @@ The script keeps its notes in `<local_dir>/.server-backup`, and the notification
 ## Known traps
 
 - **`restic check` does not read everything.** It checks the structure of the copies, not the content of every file: damage that leaves a file's size unchanged goes unseen. `restic -r <local_dir>/<repository> --password-file ~/.config/server-backup/password check --read-data` reads it all.
-- **A limit still ends the whole run.** Old snapshots are now deleted first, which can free space, and a repository with nothing new passes. But the first one with something to copy stops the run, and those after it wait until space is freed or the limit raised.
+- **The limits are shared by all the repositories.** Giving one up only lets the next ones through if removing its unfinished copy brings the total back under the limit. If the copies already made reach the limit, every repository with something new is refused, whatever its place, until space is freed or the limit raised. Those with nothing new pass.
+- **A copy can go a little over a limit.** The script looks every 2 seconds: a copy that ends between two looks is kept, and it is the next repository that is refused.
 - **After more than 30 days without a copy, deletions wait for `confirm`**, even if the machine was only off.
-- **A failed `restic check` suspends deletions until `confirm`**, even if the next check passes.
-- **After a power cut, a lock can name a process number that another program of the same account has taken since.** During the first 30 minutes of the lock, `restic unlock` can end that program, and leaves the lock; that attempt fails, and the check it fails suspends deletions. This needs an unlucky number.
-- **`config.example`, which the message about missing settings names, is not in this repository** but in host-it-yourself (`deploy/pc/`).
+- **After this machine is renamed, a lock left just before under the old name blocks its repository for up to 30 minutes.** The daily run tries again by itself for longer than that.
