@@ -1,6 +1,6 @@
 # Status
 
-*Last updated 28 December 2026. Before: [concepts](concepts.md). This page is the only place where doubt is written down: the other pages state what is established. When you check something listed here, update this page in the same commit and date the line.*
+*Last updated 29 December 2026. Before: [concepts](concepts.md). This page is the only place where doubt is written down: the other pages state what is established. When you check something listed here, update this page in the same commit and date the line.*
 
 Written against NixOS 26.05, Home Manager `release-26.05`, Hyprland 0.55 and Serpantinum v2.7.4 (v2.3.0 until 25 December 2026; what is verified before that date was verified with v2.3.0).
 
@@ -358,10 +358,20 @@ On the maintainer's desktop, 28 December 2026, the new version of [`modules/serv
 - `nixos-rebuild build` of `nixos` and `nixos-victus`: both have `D! /tmp` in their `systemd-tmpfiles` rules (`boot.tmp.cleanOnBoot`), and only `nixos` has the backup units. The system built for `nixos` was the one running, with both backup timers active. Without `services.serverBackup.user`, the evaluation stopped.
 - As reported by the maintainer: the copy from the real server works.
 
+On the maintainer's desktop (`hosts/nixos`), 29 December 2026:
+
+- As reported by the maintainer, the copy of a Minecraft server to the home server ([`hosts/nixos/default.nix`](reference/hosts/nixos/default.nix.md)): the first copy, 6.7 GB, took 5 min 36 s, and a copy was skipped while the server was running.
+- `/tmp` was emptied by the restart of 12:27, the first with `boot.tmp.cleanOnBoot`: files left there the day before were gone.
+- With small repositories in a scratch folder: with a full path, `--skip-if-unchanged` made a new copy when only a file next to the parent folders had changed; from inside the folder, with `.`, it skipped, and still copied a changed world.
+- The [recipe of the user page](../user/minecraft-server.md#send-a-copy-to-another-computer-every-day), built with the real module; its generated commands were run one after the other, without systemd, against a local OpenSSH server. The key opened no terminal; the copy worked, was skipped when unchanged and when the port was open, and 7 copies were kept out of 10. The restored folder was identical except for the excluded `logs`, also with a new key and only the password, as after the loss of the PC. A wrong password was refused.
+- In the same place, a lock left by a killed restic, like the one of a cut during `forget --prune`: without `unlock` before the copy, as in `hosts/nixos`, every later run failed until `unlock` was run by hand; with it, as in the recipe, the next run succeeded.
+- The same key could write `.ssh/authorized_keys` in the account.
+
 ## Not verified
 
 - `modules/server-backup.nix` (28 December 2026), in real use: restoring from the real copies, only done with test repositories; the copy to a real external disk; a real power cut; a notification sent by the service to the real desktop; that the real server limits the key to reading.
-- `boot.tmp.cleanOnBoot` (28 December 2026): `/tmp` really emptied by a restart. Only the generated rule was read.
+- The copy of the Minecraft server in `hosts/nixos` (29 December 2026): the daily run by its timer, the catch-up at boot, the removal beyond 2 copies, and restoring from the real copy. Also whether the account its key opens on the home server is the one that holds the other backups.
+- The recipe of the user page (29 December 2026) run by systemd, and with another computer.
 
 - The 165 Hz of `HDMI-A-1` set in `local.lua` (27 December 2026) after a restart of the machine: only seen after `hyprctl reload` (see Verified).
 
@@ -425,6 +435,7 @@ On the maintainer's desktop, 28 December 2026, the new version of [`modules/serv
 ## Known gaps
 
 - **The copy of the server's backups keeps a few weak points** (28 December 2026, see Verified): `restic check` does not read the whole content, a limit ends the run for the repositories that follow, and in a rare case after a power cut `restic unlock` can end another program of the account ([`modules/server-backup.nix`](reference/modules/server-backup.nix.md#known-traps)). To be corrected in host-it-yourself too.
+- **The copy of the Minecraft server has weak points** (29 December 2026, see Verified): a power cut at the wrong moment blocks it until `unlock`, its 2 copies soon become identical when the server does not change, and nothing warns when it fails or is skipped for days ([`hosts/nixos/default.nix`](reference/hosts/nixos/default.nix.md#known-traps)).
 - **Some things are system-wide**, with no per-account opt-out: Steam, Lunar Client, LibreOffice, Flatpak, TCP port 25565, and the `docker` group for every account (equivalent to root). What an account's flake lists, on the other hand, it can drop line by line ([add software](../user/add-software.md)).
 - **A feature added to a layout later does not reach existing accounts** (5 December 2026, by design): the layout is only read when an account is created, so each existing account adds the line to its own flake.
 - **`users/features/curseforge.nix` is in no layout** (5 December 2026): the feature is unfinished. An account can still add its line.

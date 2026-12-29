@@ -147,6 +147,105 @@ Without `nix-shell`, the answer is `tmux: command not found`.
 
 Stop the server, then copy its folder (or at least `world/`) elsewhere. A copy made while the server runs can be incomplete. With the Discord bot, `!backup` does it for you, also while the server runs ([back up](minecraft-bot.md#back-up)).
 
+### Send a copy to another computer every day
+
+A copy on the same disk does not survive that disk. This recipe sends one every day, encrypted, with [restic](https://restic.net), to a Linux computer you can reach over SSH. You need to be an administrator of this machine. Replace `alice` and `my-server` with your own names.
+
+**1. An account that holds nothing else, on the other computer.** Whoever has the key can write and delete everything in that account, so do not reuse one that matters.
+
+**2. A key for this use only.** On this machine:
+
+```bash
+ssh-keygen -t ed25519 -N '' -f ~/.ssh/minecraft-backup
+cat ~/.ssh/minecraft-backup.pub
+```
+
+On the other computer, add one line to `~/.ssh/authorized_keys` of that account, with the text that `cat` printed at the end. The start of the line limits the key to file transfers: it opens no terminal there.
+
+```text
+restrict,command="internal-sftp" ssh-ed25519 AAAA...
+```
+
+**3. Its address.** In `~/.ssh/config` on this machine, and not in this repository, which is public:
+
+```text
+Host minecraft-backup
+  HostName <address of the other computer>
+  User <the account>
+  IdentityFile ~/.ssh/minecraft-backup
+  IdentitiesOnly yes
+```
+
+Run `sftp minecraft-backup` once, accept the computer's key after checking it, then type `exit`. The daily copy cannot answer that question for you.
+
+**4. The password that encrypts the copies.**
+
+```bash
+mkdir -p -m 700 ~/.config/restic
+(umask 077; head -c 32 /dev/urandom | base64 > ~/.config/restic/my-server)
+cat ~/.config/restic/my-server
+```
+
+**Save this password now somewhere other than this PC**: a password manager, or on paper. The copies cannot be read without it, by anyone. If its only copy is on the PC, it is lost with the PC, and the backups with it. Keep the address and the account name next to it.
+
+**5. The daily copy.** In `hosts/<machine>/default.nix`, whose first line of code must be `{ pkgs, ... }:`:
+
+```nix
+  services.restic.backups.my-server = {
+    user = "alice";
+    # The folder itself: see WorkingDirectory below
+    paths = [ "." ];
+    exclude = [ "/home/alice/servers/my-server/logs" ];
+    repository = "sftp:minecraft-backup:backups/my-server";
+    passwordFile = "/home/alice/.config/restic/my-server";
+    initialize = true;
+    # A power cut can leave a lock, which would block every later copy
+    backupPrepareCommand = "${pkgs.restic}/bin/restic unlock || true";
+    extraBackupArgs = [ "--skip-if-unchanged" ];
+    pruneOpts = [ "--keep-last 7" ];
+    timerConfig = { OnCalendar = "12:30"; Persistent = true; };
+  };
+  systemd.services.restic-backups-my-server.serviceConfig = {
+    WorkingDirectory = "/home/alice/servers/my-server";
+    # Not while the server runs: its files change during the copy
+    ExecCondition = pkgs.writeShellScript "minecraft-stopped"
+      "! (exec 3<>/dev/tcp/127.0.0.1/25565) 2>/dev/null";
+  };
+```
+
+`25565` is the `server-port` of your `server.properties`. The copy of the day is skipped, not postponed, when the server runs at that time: choose an hour when nobody plays, and do not start the server during a copy.
+
+Build, then activate (`nixos-rebuild build`, then `sudo nixos-rebuild switch`, both with `--flake /etc/nixos#<machine>`). Stop the server and start the first copy by hand:
+
+```bash
+sudo systemctl start restic-backups-my-server
+systemctl status restic-backups-my-server
+restic-my-server snapshots
+```
+
+Nothing warns you when a copy fails: run the last command from time to time, and look at the date.
+
+### Restore from the other computer
+
+**On this machine**, into a new folder, so that nothing is overwritten:
+
+```bash
+restic-my-server restore latest --target ~/servers/my-server-restored
+```
+
+To take an older copy, replace `latest` with an identifier listed by `restic-my-server snapshots`. Try it once before you need it.
+
+**If the PC is dead**, its key and its password file are gone too. On any computer with restic:
+
+1. Make a new key and allow it on the other computer, as in step 2, then describe it as in step 3.
+2. Restore. restic asks for the password you saved elsewhere:
+
+```bash
+restic -r sftp:minecraft-backup:backups/my-server restore latest --target my-server
+```
+
+The folder contains the world, the settings and the server itself. On a machine with this configuration, `./start.sh` starts it.
+
 ## Official documentation
 
 | Server type | Documentation |
