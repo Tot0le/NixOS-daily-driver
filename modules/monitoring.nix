@@ -36,10 +36,22 @@ let
         echo "Fan: Auto"
     fi
   '';
+
+  # The release in nixpkgs stops at GNOME 50, and GNOME 51 refuses to load it.
+  # Go back to gnomeExtensions.argos once nixpkgs has one for GNOME 51.
+  argos = pkgs.gnomeExtensions.argos.overrideAttrs {
+    version = "50-unstable-ec08065";
+    src = pkgs.fetchFromGitHub {
+      owner = "p-e-w";
+      repo = "argos";
+      rev = "ec080653a928434135c68fe6a9501f88085c8345";
+      hash = "sha256-X8wv/xYATp8PhcnyD+bgI+5uaAkzWIU6IIFMG4513M4=";
+    };
+  };
 in
 {
   environment.systemPackages = with pkgs; [
-    gnomeExtensions.argos
+    argos
     sysMonitoringScript
   ];
 
