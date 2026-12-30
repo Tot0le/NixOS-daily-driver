@@ -7,11 +7,16 @@ local M = {}
 local PREFIX = "special:"
 local COMMON = { name = "drawer-common", label = "Shared drawer" }
 
+-- A named workspace has no number since Hyprland 0.57, and a negative one before
+local function is_numbered(workspace)
+  return workspace.id ~= nil and workspace.id > 0
+end
+
 -- The drawer of a workspace, named after its number. Not for a workspace that
 -- has a name instead: Hyprland gives its (negative) number to another one once
 -- it is gone, and its windows would end up behind the wrong key.
 local function drawer_of(workspace)
-  if workspace.id <= 0 then
+  if not is_numbered(workspace) then
     return { name = "drawer-name-" .. workspace.name, label = "Drawer " .. workspace.name }
   end
   local id = string.format("%d", workspace.id)
@@ -75,8 +80,8 @@ local function move_active_window(drawer)
     return
   end
   if window.workspace and window.workspace.name == PREFIX .. drawer.name then
-    -- Named workspaces have a negative number, which Hyprland reads as relative
-    local target = workspace.id > 0 and string.format("%d", workspace.id) or "name:" .. workspace.name
+    -- Named workspaces go by name: Hyprland reads a negative number as relative
+    local target = is_numbered(workspace) and string.format("%d", workspace.id) or "name:" .. workspace.name
     hl.dispatch(hl.dsp.window.move({ workspace = target }))
   else
     local monitor = hl.get_active_monitor()
