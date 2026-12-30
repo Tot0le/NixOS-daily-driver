@@ -14,12 +14,12 @@ in
     libGL
     gtk3
     glib
-    xorg.libX11
-    xorg.libXtst
-    xorg.libXxf86vm
-    xorg.libXi
-    xorg.libXext
-    xorg.libXrender
+    libx11
+    libxtst
+    libxxf86vm
+    libxi
+    libxext
+    libxrender
     fontconfig
     freetype
     alsa-lib
