@@ -10,7 +10,7 @@
     # newer revision cannot break a package the system builds fine
     nixpkgs.url = "github:nixos/nixpkgs/@NIXPKGS_REV@";
     home-manager = {
-      url = "github:nix-community/home-manager/release-26.05";
+      url = "github:nix-community/home-manager/release-26.11";
       # Same nixpkgs everywhere, to avoid downloading a second copy
       inputs.nixpkgs.follows = "nixpkgs";
     };

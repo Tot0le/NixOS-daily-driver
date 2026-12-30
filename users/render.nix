@@ -17,9 +17,9 @@ rec {
     ++ [
       "${indent}# Applications: delete a name to drop one, or add any nixpkgs name"
       # The website rather than `nix search nixpkgs`, which evaluates the whole
-      # of nixpkgs and is slow. 26.05 is the system's release: see the list in
+      # of nixpkgs and is slow. 26.11 is the system's release: see the list in
       # docs/dev/reference/configuration.nix.md.
-      "${indent}# (find names on https://search.nixos.org/packages?channel=26.05)"
+      "${indent}# (find names on https://search.nixos.org/packages?channel=26.11)"
       "${indent}({ pkgs, ... }: {"
       "${indent}  home.packages = with pkgs; ["
     ]
