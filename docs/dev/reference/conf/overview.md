@@ -1,6 +1,6 @@
 # `conf/overview/`
 
-*Back to the [reference index](../README.md). Folder page for `overview.patch`, `Appearance.colors.qml` and `toggle.sh`. Written from reading them, `users/features/hyprland-overview.nix` and the source of quickshell-overview at `4fc131d`.*
+*Back to the [reference index](../README.md). Folder page for `overview.patch`, `Appearance.colors.qml` and `toggle.sh`. Written from reading them, `users/features/hyprland-overview.nix` and the source of quickshell-overview at `ae9670b`.*
 
 ## What it is for
 
@@ -18,11 +18,10 @@ The program works unmodified, but knows nothing of the [drawers](hypr.md), of an
 - the number of a workspace that holds windows, which they hid, is shown on a small label like the drawers' names;
 - a click on a drawer calls `reveal` of [`drawers.lua`](hypr.md) instead of opening it over the current workspace;
 - the digit row is read by position;
-- releasing `SUPER` no longer goes back to the workspace chosen earlier with the arrows or the digits, which belongs to upstream's Alt-Tab mode, not used here;
-- names are quoted for Lua, so that a workspace called `l'atelier` works;
 - a floating window dropped on a drawer of the other screen is placed on that screen;
-- a click sends its order to Hyprland once the overview has gone: Hyprland then focuses the window under the pointer, and could undo it;
-- two upstream bugs: a floating window lost that state when dragged, because Hyprland 0.55 takes `action = 'set'` as a toggle; and a refresh asked for during another one was lost on a `TypeError`.
+- a click sends its order to Hyprland once the overview has gone: Hyprland then focuses the window under the pointer, and could undo it.
+
+Four corrections it used to hold are upstream since `ae9670b` ([pull request 59](https://github.com/Shanu-Kumawat/quickshell-overview/pull/59)): a floating window keeps that state when dragged, a refresh asked for during another one is no longer lost, names are quoted for Lua, and releasing `SUPER` no longer goes back to the workspace chosen earlier with the arrows or the digits.
 
 **`Appearance.colors.qml`** is the file the program loads when its `colorSource` is `"matugen"`. It reads `~/.local/state/serpantinum/qs_colors.json`, which Serpantinum rewrites at each change of theme, and watches it. Without that file, it uses Serpantinum's default colours.
 
@@ -40,6 +39,7 @@ The program works unmodified, but knows nothing of the [drawers](hypr.md), of an
 
 ## Known traps
 
+- A click on a drawer leaves `hl.dispatch: expected a dispatcher` in `hyprctl configerrors`: `reveal` does its work and returns nothing, while Hyprland expects an action. Nothing is shown on screen, and the next command clears it.
 - After an update of the feature, the overview already running stays the old one until `hyprctl reload`; the next `SUPER + TAB` then replaces it.
 - A change of resolution or scale while it runs leaves its tiles at the old size, until it is started again. A screen plugged in later is shown right.
 - It takes the keyboard while it is open. Hyprland's shortcuts go on working, which is what lets `SUPER + TAB` replace a frozen one.

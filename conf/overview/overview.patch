@@ -1,30 +1,8 @@
 diff --git a/modules/overview/Overview.qml b/modules/overview/Overview.qml
-index f399a3a..e677cca 100644
+index 6806b96..0a60dfd 100644
 --- a/modules/overview/Overview.qml
 +++ b/modules/overview/Overview.qml
-@@ -157,14 +157,19 @@ Scope {
-                     // Alt-Tab style: jumping to the selection happens on Super release
-                     if (event.key === Qt.Key_Meta || event.key === Qt.Key_Super_L || event.key === Qt.Key_Super_R) {
-                         keyHandler.superHeld = false;
--                        keyHandler.commitKeyboardSelection();
-+                        // Opened by toggle, a selection has already been followed
-+                        if (GlobalStates.overviewSuperHeld)
-+                            keyHandler.commitKeyboardSelection();
-                         event.accepted = true;
-                     }
-                 }
- 
-                 Keys.onPressed: event => {
-                     if (event.key === Qt.Key_Meta || event.key === Qt.Key_Super_L || event.key === Qt.Key_Super_R) {
--                        keyHandler.superHeld = true;
-+                        if (GlobalStates.overviewSuperHeld)
-+                            keyHandler.superHeld = true;
-+                        else
-+                            GlobalStates.overviewSelectedWorkspaceId = -1;
-                         event.accepted = true;
-                         return;
-                     }
-@@ -231,6 +236,10 @@ Scope {
+@@ -235,6 +235,10 @@ Scope {
  
                      let targetId = null;
  
@@ -35,7 +13,7 @@ index f399a3a..e677cca 100644
                      // Tab and Backtab cycling (e.g. when opened without compositor bind consuming Tab)
                      const isTab = event.key === Qt.Key_Tab;
                      const isBacktab = event.key === Qt.Key_Backtab || (isTab && (event.modifiers & Qt.ShiftModifier));
-@@ -257,7 +266,10 @@ Scope {
+@@ -261,7 +265,10 @@ Scope {
  
                      // Number keys: jump to workspace within the current group
                      // 1-9 map to positions 1-9, 0 maps to position 10
@@ -48,7 +26,7 @@ index f399a3a..e677cca 100644
                          if (position <= workspacesPerGroup) {
                              targetId = minWorkspaceId + position - 1;
 diff --git a/modules/overview/OverviewWidget.qml b/modules/overview/OverviewWidget.qml
-index 0629e78..b445f85 100644
+index 111b46c..4a9f2c5 100644
 --- a/modules/overview/OverviewWidget.qml
 +++ b/modules/overview/OverviewWidget.qml
 @@ -81,8 +81,6 @@ Item {
@@ -82,19 +60,7 @@ index 0629e78..b445f85 100644
      }
  
      readonly property var visibleNamedWorkspaces: {
-@@ -222,8 +222,9 @@ Item {
-                     return;
-                 }
-             }
--            // Stale data or float not accepted yet: try again
--            Hyprland.dispatch(`hl.dsp.window.float({ action = 'set', window = 'address:${restore.address}' })`);
-+            // Stale data or float not accepted yet: try again. Not 'set',
-+            // which Hyprland 0.55 takes as a toggle
-+            Hyprland.dispatch(`hl.dsp.window.float({ action = 'on', window = 'address:${restore.address}' })`);
-             attempts += 1;
-         }
-     }
-@@ -235,15 +236,15 @@ Item {
+@@ -236,15 +236,15 @@ Item {
          const relX = (windowData.at[0] ?? 0) - (sourceMonitor?.x ?? 0) - (sourceMonitor?.reserved?.[0] ?? 0);
          const relY = (windowData.at[1] ?? 0) - (sourceMonitor?.y ?? 0) - (sourceMonitor?.reserved?.[1] ?? 0);
          // Keep the window's position relative to the workspace it lands on;
@@ -114,7 +80,7 @@ index 0629e78..b445f85 100644
              const found = HyprlandData.monitors.find(m => m.activeWorkspace?.id === targetWorkspaceId);
              if (found)
                  targetMonitor = found;
-@@ -302,8 +303,22 @@ Item {
+@@ -303,8 +303,22 @@ Item {
          return root.isNamedWorkspace(windowData?.workspace?.id, wsName) ? `name:${wsName}` : "";
      }
  
@@ -138,7 +104,7 @@ index 0629e78..b445f85 100644
          if (raw.length === 0)
              return "Special";
          return raw.replace(/[-_]+/g, " ");
-@@ -357,9 +372,8 @@ Item {
+@@ -358,9 +372,8 @@ Item {
          return pinned + floating + focus;
      }
  
@@ -149,7 +115,7 @@ index 0629e78..b445f85 100644
          let minX = null;
          let minY = null;
          let maxX = null;
-@@ -367,8 +381,6 @@ Item {
+@@ -368,8 +381,6 @@ Item {
  
          for (const addr in windowByAddress) {
              const win = windowByAddress[addr];
@@ -158,7 +124,7 @@ index 0629e78..b445f85 100644
              if (root.stripWorkspaceSelector(win) !== trimmedSelector)
                  continue;
  
-@@ -627,7 +639,7 @@ Item {
+@@ -628,7 +639,7 @@ Item {
  
                              StyledText {
                                  anchors.centerIn: parent
@@ -167,7 +133,7 @@ index 0629e78..b445f85 100644
                                  text: workspaceValue
                                  font {
                                      pixelSize: root.workspaceNumberSize * root.scale
-@@ -647,7 +659,7 @@ Item {
+@@ -648,7 +659,7 @@ Item {
                                      if (root.draggingTargetWorkspace === -1) {
                                          GlobalStates.overviewOpen = false
                                          if (Hyprland.usingLua) {
@@ -176,7 +142,7 @@ index 0629e78..b445f85 100644
                                          } else {
                                              Hyprland.dispatch(`workspace ${workspaceValue}`)
                                          }
-@@ -682,13 +694,13 @@ Item {
+@@ -683,13 +694,13 @@ Item {
                  workspaces: root.visibleNamedWorkspaces
                  columns: Config.options.overview.columns
                  activeWorkspace: root.activeWorkspaceHasNumber ? "" : `name:${root.monitor?.activeWorkspace?.name ?? ""}`
@@ -187,12 +153,12 @@ index 0629e78..b445f85 100644
                  emptyWallpaperPath: root.emptyWorkspaceWallpaperPath
                  onTileClicked: workspace => {
                      if (Hyprland.usingLua) {
--                        Hyprland.dispatch(`hl.dsp.focus({workspace = '${workspace}'})`);
+-                        Hyprland.dispatch(`hl.dsp.focus({workspace = ${JSON.stringify(workspace)}})`);
 +                        GlobalStates.dispatchOnceClosed(`hl.dsp.focus({workspace = ${JSON.stringify(workspace)}})`);
                      } else {
                          Hyprland.dispatch(`workspace ${workspace}`);
                      }
-@@ -697,17 +709,22 @@ Item {
+@@ -698,17 +709,22 @@ Item {
  
              WorkspaceStrip {
                  overview: root
@@ -214,21 +180,12 @@ index 0629e78..b445f85 100644
 +                    }
                      const name = workspace.slice("special:".length);
                      if (Hyprland.usingLua) {
--                        Hyprland.dispatch(`hl.dsp.workspace.toggle_special('${name}')`);
-+                        GlobalStates.dispatchOnceClosed(`hl.dsp.workspace.toggle_special('${name}')`);
+-                        Hyprland.dispatch(`hl.dsp.workspace.toggle_special(${JSON.stringify(name)})`);
++                        GlobalStates.dispatchOnceClosed(`hl.dsp.workspace.toggle_special(${JSON.stringify(name)})`);
                      } else {
                          Hyprland.dispatch(`togglespecialworkspace ${name}`);
                      }
-@@ -849,7 +866,7 @@ Item {
-                                 root.captureFloatingForMove(window.windowData, -1, targetSpecialWorkspace)
-                                 // Idk
-                                 if (Hyprland.usingLua) {
--                                    Hyprland.dispatch(`hl.dsp.window.move({workspace = '${targetSpecialWorkspace}', follow = false, window = 'address:${window.windowData?.address}'})`);
-+                                    Hyprland.dispatch(`hl.dsp.window.move({workspace = ${JSON.stringify(targetSpecialWorkspace)}, follow = false, window = 'address:${window.windowData?.address}'})`);
-                                 } else {
-                                     Hyprland.dispatch(`movetoworkspacesilent ${targetSpecialWorkspace}, address:${window.windowData?.address}`)
-                                 }
-@@ -875,7 +892,7 @@ Item {
+@@ -876,7 +892,7 @@ Item {
                              if (event.button === Qt.LeftButton) {
                                  GlobalStates.overviewOpen = false
                                  if (Hyprland.usingLua) {
@@ -237,7 +194,7 @@ index 0629e78..b445f85 100644
                                  } else {
                                      Hyprland.dispatch(`focuswindow address:${windowData.address}`)
                                  }
-@@ -899,6 +916,22 @@ Item {
+@@ -900,6 +916,22 @@ Item {
                  }
              }
  
@@ -295,7 +252,7 @@ index 0000000..0e27ab5
 +    }
 +}
 diff --git a/modules/overview/WorkspaceStrip.qml b/modules/overview/WorkspaceStrip.qml
-index a6a07fb..c9323bf 100644
+index 9ceb300..c9323bf 100644
 --- a/modules/overview/WorkspaceStrip.qml
 +++ b/modules/overview/WorkspaceStrip.qml
 @@ -6,6 +6,7 @@ import "../../common"
@@ -344,15 +301,6 @@ index a6a07fb..c9323bf 100644
                                      xOffset: 0
                                      yOffset: 0
                                      widgetMonitorId: overview.monitor?.id ?? -1
-@@ -322,7 +325,7 @@ Item {
-                                                 overview.captureFloatingForMove(specialWindow.windowData, -1, targetSpecialWorkspace)
-                                                 // Idk
-                                                 if (Hyprland.usingLua) {
--                                                    Hyprland.dispatch(`hl.dsp.window.move({workspace = '${targetSpecialWorkspace}', follow = false, window = 'address:${specialWindow.windowData?.address}'})`);
-+                                                    Hyprland.dispatch(`hl.dsp.window.move({workspace = ${JSON.stringify(targetSpecialWorkspace)}, follow = false, window = 'address:${specialWindow.windowData?.address}'})`);
-                                                 } else {
-                                                     Hyprland.dispatch(`movetoworkspacesilent ${targetSpecialWorkspace}, address:${specialWindow.windowData?.address}`)
-                                                 }
 @@ -350,8 +353,10 @@ Item {
                                                  return;
                                              if (event.button === Qt.LeftButton) {
@@ -437,25 +385,3 @@ index 961348c..31f1c87 100644
 +        onTriggered: root.sendPending()
 +    }
  }
-diff --git a/services/HyprlandData.qml b/services/HyprlandData.qml
-index 86dadc8..d1b8980 100644
---- a/services/HyprlandData.qml
-+++ b/services/HyprlandData.qml
-@@ -284,7 +284,7 @@ Singleton {
- 
-                 if (root.pendingWorkspacesUpdate) {
-                     root.pendingWorkspacesUpdate = false;
--                    root.getWorkspaces.running = true;
-+                    getWorkspaces.running = true;
-                 }
-             }
-         }
-@@ -304,7 +304,7 @@ Singleton {
- 
-                 if (root.pendingActiveWorkspaceUpdate) {
-                     root.pendingActiveWorkspaceUpdate = false;
--                    root.getActiveWorkspace.running = true;
-+                    getActiveWorkspace.running = true;
-                 }
-             }
-         }
