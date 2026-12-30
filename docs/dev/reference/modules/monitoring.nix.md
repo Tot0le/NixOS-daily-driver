@@ -4,7 +4,7 @@
 
 ## What it is for
 
-It installs a script, `sysmon.r.2s.sh`, and the package `gnomeExtensions.argos`, and declares a user service that enables the extension and links the script into `~/.config/argos`. The comment in the file says that `.r.` in the script name places it "on the right side, near system tray".
+It installs a script, `sysmon.r.2s.sh`, and the GNOME extension Argos, and declares a user service that enables the extension and links the script into `~/.config/argos`. The comment in the file says that `.r.` in the script name places it "on the right side, near system tray".
 
 ## Why it exists
 
@@ -20,11 +20,15 @@ The script:
 
 The unit `init-gnome-monitoring` is a **user** service, `wantedBy` and `partOf` `graphical-session.target`. Its start script runs `gnome-extensions enable argos@pew.worldwidemann.com`, creates `~/.config/argos`, runs `rm -f "$argosDir"/*` on it, then links the script into it.
 
+**Argos** is nixpkgs' `gnomeExtensions.argos` with its source replaced by a fixed revision of the project's `GNOME_51` branch: GNOME only loads an extension whose `metadata.json` names its version, and the one in nixpkgs 26.11 stops at 50. That branch differs from the 50 release by this one line.
+
 ## Who depends on it
 
 [`configuration.nix`](../configuration.nix.md) imports it. It depends on the path `/tmp/fan_speed_memory_<user>`, which `cooling.nix` writes; the path is repeated in both files and must stay identical. Only `cooling.nix` writes that file in the repository, and only `hosts/nixos-victus` imports it.
 
 ## How to change it safely
+
+Go back to `gnomeExtensions.argos` once nixpkgs has a version for GNOME 51. At each new GNOME, read the `shell-version` list of the extension: the build does not check it, and the indicator would only be missing from the bar.
 
 Keep the state file path in step with `cooling.nix`. Build with `nixos-rebuild build --flake ".#nixos-desktop"`.
 

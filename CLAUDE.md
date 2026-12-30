@@ -11,7 +11,7 @@ Primary branch: `main`.
 ## Architecture
 
 **Two levels of flakes.**
-- System: `/etc/nixos/flake.nix`. Its only input is `nixpkgs` (pinned to `nixos-26.05`). Built with `nixos-rebuild` (needs `sudo`).
+- System: `/etc/nixos/flake.nix`. Its only input is `nixpkgs` (pinned to `nixos-26.11`). Built with `nixos-rebuild` (needs `sudo`).
 - User: `~/.config/home-manager/flake.nix`, one per account. Inputs: `nixpkgs`, `home-manager`, `serpantinum`, and `etc-nixos`. Built with `home-manager` (no `sudo`).
 
 **Host discovery.** `flake.nix` reads the directory names under `hosts/` at eval time (`builtins.readDir ./hosts`) and builds one `nixosConfigurations.<name>` per directory automatically. Adding a machine means adding `hosts/<name>/` (at least `default.nix` and `users.nix`); `flake.nix` itself does not need editing. The directory name must equal `networking.hostName`.

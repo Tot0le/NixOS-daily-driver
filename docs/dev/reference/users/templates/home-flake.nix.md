@@ -17,7 +17,7 @@ Three placeholders are replaced by [`users/render.nix`](../render.nix.md), calle
 Inputs of the resulting flake:
 
 - `nixpkgs` at `github:nixos/nixpkgs/@NIXPKGS_REV@`. The comment says this is the same revision as the system when the account was created, "so that a newer revision cannot break a package the system builds fine".
-- `home-manager` at `github:nix-community/home-manager/release-26.05`, with `inputs.nixpkgs.follows = "nixpkgs"`.
+- `home-manager` at `github:nix-community/home-manager/release-26.11`, with `inputs.nixpkgs.follows = "nixpkgs"`.
 - `etc-nixos` at `git+file:///etc/nixos?ref=HEAD` with `flake = false`: this repository at the last commit of the branch checked out in `/etc/nixos`, used as a plain source tree. The comment says that uncommitted changes are not seen, gives the update command, `nix flake update etc-nixos`, says that the lock records a commit rather than a hash of the whole folder so that the administrator's work does not break the flake, and that reading another account's repository relies on the system's `safe.directory` setting in [`configuration.nix`](../../configuration.nix.md).
 - `serpantinum` at `github:ilyamiro/serpantinum/1ef8f80b86c7c11413aaea291e3cceaefe6d51bf`, the revision of v2.7.4 that this configuration was built with. The comment says why (without a revision, a new account would get upstream's revision of that day), that `nix flake update serpantinum` does not move it, and points to [updating](../../../../user/updating.md#update-serpantinum) to change it. Accounts created before 9 December 2026 have the address without a revision.
 
@@ -34,7 +34,7 @@ A change here reaches only accounts created afterwards: an existing `flake.nix` 
 ## Known traps
 
 - Accounts created before 9 December 2026 list `serpantinum.homeManagerModules.default` themselves and do not set `extraSpecialArgs`; `hyprland-custom.nix` then loads nothing. Adding `extraSpecialArgs` to such a flake without deleting that line loads the module twice, and the evaluation fails with ``The option `…' … is already declared``.
-- `release-26.05` is written here and in the first-terminal hook of `configuration.nix`, and `channel=26.05` in the package-search comment of `users/render.nix` and in [add software](../../../../user/add-software.md#a-package-from-nixpkgs); all change together.
+- `release-26.11` is written here and in the first-terminal hook of `configuration.nix`, and `channel=26.11` in the package-search comment of `users/render.nix` and in [add software](../../../../user/add-software.md#a-package-from-nixpkgs); all change together.
 - Moving the Serpantinum revision here only changes accounts created afterwards; build it first with an existing account (see [updating](../../../../user/updating.md#update-serpantinum)), since the keys of `my.serpantinum.shortcuts` (the defaults in `conf/hyprland-shortcuts.nix` and each account's own) are checked against that revision's shortcuts.
 - Accounts seeded by a system activated before this template changed have the older input, `daily-driver` at `path:/etc/nixos`; [`tools/migrate-home-flake.sh`](../../tools/migrate-home-flake.sh.md) renames it.
 - A change to `/etc/nixos` reaches an account only once it is committed and the account runs `nix flake update etc-nixos` ([updating](../../../../user/updating.md#apply-a-change-made-in-this-repository)).

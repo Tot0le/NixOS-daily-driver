@@ -23,7 +23,7 @@ home-manager switch --flake . -b bak
 
 ## A package from nixpkgs
 
-nixpkgs is the big collection of software that NixOS draws from, and the usual place to get an application. Find the package's exact name on <https://search.nixos.org/packages?channel=26.05>: the address asks for the 26.05 channel, the one this machine uses; check that 26.05 is the channel selected on the page, and pick it if not.
+nixpkgs is the big collection of software that NixOS draws from, and the usual place to get an application. Find the package's exact name on <https://search.nixos.org/packages?channel=26.11>: the address asks for the 26.11 channel, the one this machine uses; check that 26.11 is the channel selected on the page, and pick it if not.
 
 Then open `~/.config/home-manager/flake.nix` and add the name to the list of applications, one name per line, before the `];` that closes it:
 
@@ -45,7 +45,7 @@ To remove it later, delete its line and apply again.
 
 ### One package in a newer version
 
-The 26.05 channel mostly brings fixes: a program that changes every week can be too old there. You can take that one package from `nixos-unstable`, the channel that receives new versions first, and leave everything else as it is. For example, for `claude-code`, in `~/.config/home-manager/flake.nix`:
+The 26.11 channel mostly brings fixes: a program that changes every week can be too old there. You can take that one package from `nixos-unstable`, the channel that receives new versions first, and leave everything else as it is. For example, for `claude-code`, in `~/.config/home-manager/flake.nix`:
 
 1. Next to the other `inputs`, add a second nixpkgs:
 
@@ -74,7 +74,7 @@ The 26.05 channel mostly brings fixes: a program that changes every week can be 
              { home.packages = [ pkgsUnstable.claude-code ]; }
    ```
 
-Then apply the change as above. The package comes with its own libraries, so it takes more disk space than the same one from 26.05, and nothing else on your account uses them. To update it later without touching the rest: [updating](updating.md#update-one-package-taken-from-unstable).
+Then apply the change as above. The package comes with its own libraries, so it takes more disk space than the same one from 26.11, and nothing else on your account uses them. To update it later without touching the rest: [updating](updating.md#update-one-package-taken-from-unstable).
 
 ## An application that only exists as a flake
 

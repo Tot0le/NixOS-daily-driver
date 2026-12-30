@@ -15,7 +15,7 @@ The maintainer reaches an always-on server of the local network by its `.local` 
 It reads nothing. It sets:
 
 - `services.avahi.enable = true`. GNOME's module in nixpkgs already sets it with `mkDefault`, so it was on before. Declaring it here at normal priority keeps the resolution working if GNOME is removed, and does not conflict with GNOME's value.
-- `services.avahi.nssmdns4 = true`. nixpkgs adds the `nssmdns` NSS module, and the `hosts` line becomes `mymachines mdns4_minimal [NOTFOUND=return] files myhostname dns mdns4` (checked with `nix eval` on both hosts). It covers IPv4 only. nixpkgs' description of `nssmdns6` warns that most mDNS responders only announce IPv4 addresses and that IPv6 lookups add timeouts.
+- `services.avahi.nssmdns4 = true`. nixpkgs adds the `nssmdns` NSS module, and the `hosts` line becomes `mymachines mdns4_minimal [NOTFOUND=return] files myhostname dns` (read in the build of `nixos-desktop` on 26.11; 26.05 also had `mdns4` at the end). `mdns4_minimal` only answers for names in `.local`. It covers IPv4 only. nixpkgs' description of `nssmdns6` warns that most mDNS responders only announce IPv4 addresses and that IPv6 lookups add timeouts.
 
 The firewall already opens UDP 5353: nixpkgs' `services.avahi.openFirewall` defaults to `true`, and this module leaves it there.
 

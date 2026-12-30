@@ -1,6 +1,6 @@
 # `conf/hypr/`
 
-*Back to the [reference index](../README.md). Folder page for `drawers.lua`. Written from reading it, `users/features/hyprland-drawers.nix`, `users/features/hyprland-custom.nix` and the source of Hyprland 0.55.4.*
+*Back to the [reference index](../README.md). Folder page for `drawers.lua`. Written from reading it, `users/features/hyprland-drawers.nix`, `users/features/hyprland-custom.nix` and the sources of Hyprland 0.55.4 and 0.57.2.*
 
 ## What it is for
 
@@ -12,7 +12,7 @@ A drawer is one of Hyprland's *special workspaces*, which it can show over the c
 
 ## What it reads and what it produces
 
-The drawer of workspace 4 is `special:drawer-4`, the one of a workspace named `web` `special:drawer-name-web`, the shared one `special:drawer-common`. The file returns five functions. Four are bound to keys, all acting on the monitor that has the focus:
+The drawer of workspace 4 is `special:drawer-4`, the one of a workspace named `web` `special:drawer-name-web`, the shared one `special:drawer-common`. A workspace counts as numbered when it has a number above zero: a named one has a negative number in Hyprland 0.55, and none at all in 0.57. The file returns five functions. Four are bound to keys, all acting on the monitor that has the focus:
 
 - `toggle` and `toggle_common` show or hide a drawer; an empty one is not opened, a message says so instead;
 - `move` and `move_common` send the active window to a drawer, open that drawer on the screen of that window and give the window the keyboard; or, when it is already in that drawer, send it back to the workspace, which closes the drawer. A window of the other drawer changes drawer, and the new one takes the place of the other. No message is shown, since the drawer is.
@@ -31,7 +31,7 @@ Loading it also:
 ## How to change it safely
 
 - `Hyprland --verify-config --config <file>` reads a configuration without starting anything and names the line of an error. It does not show an error inside a function, nor one in a feature's binding, which is caught and shown on screen.
-- The functions only run in a real Hyprland. Nested in `weston` or in `sway`, 0.55.4 did not start; in a virtual machine made with nixpkgs' `testers.runNixOSTest`, with `-vga none -device virtio-gpu-pci` as in Hyprland's own tests, it did, and real key presses can be sent (25 December 2026).
+- The functions only run in a real Hyprland. Nested in `weston` or in `sway`, 0.55.4 did not start; in a virtual machine made with nixpkgs' `testers.runNixOSTest`, with `-vga none -device virtio-gpu-pci` as in Hyprland's own tests, it did, and real key presses can be sent (25 December 2026, and 0.57.2 on 30 December).
 
 ## Known traps
 

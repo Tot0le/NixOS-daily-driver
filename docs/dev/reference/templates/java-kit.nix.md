@@ -12,7 +12,7 @@ The file does not state a reason. Its banner says the environment is "a simulate
 
 ## What it reads and what it produces
 
-It takes `pkgs` (default `import <nixpkgs> {}`). It sets the JDK to `pkgs.jdk21`, and the environment contains that JDK, `maven`, `libGL`, `gtk3`, `glib`, the X libraries `libX11`, `libXtst`, `libXxf86vm`, `libXi`, `libXext` and `libXrender`, `fontconfig`, `freetype`, `alsa-lib`, `libpulseaudio`, `ffmpeg_4`, and the GStreamer core with the `base`, `good`, `bad` and `ugly` plug-in sets. On entering, it exports `JAVA_HOME` to the JDK's home, prints the JDK version, then a line `Maven: $(mvn -v | head -n 1)` in which the `$` is escaped in the template (`\$(`), and runs `bash`.
+It takes `pkgs` (default `import <nixpkgs> {}`). It sets the JDK to `pkgs.jdk21`, and the environment contains that JDK, `maven`, `libGL`, `gtk3`, `glib`, the X libraries `libx11`, `libxtst`, `libxxf86vm`, `libxi`, `libxext` and `libxrender` (names that nixpkgs 26.05 has too; the older `xorg.libX11` form prints a warning), `fontconfig`, `freetype`, `alsa-lib`, `libpulseaudio`, `ffmpeg_4`, and the GStreamer core with the `base`, `good`, `bad` and `ugly` plug-in sets. On entering, it exports `JAVA_HOME` to the JDK's home, prints the JDK version, then a line `Maven: $(mvn -v | head -n 1)` in which the `$` is escaped in the template (`\$(`), so that this text is shown instead of the version, and runs `bash`.
 
 ## Who depends on it
 
@@ -25,4 +25,4 @@ Edit the list in `targetPkgs` or the JDK in the `let` block. The copy in a proje
 ## Known traps
 
 - The JDK is fixed at 21 here, unlike the Minecraft template, which reads it from a `minecraft-kit.json` written by its script.
-- What this environment does when entered is in [status](../../status.md#not-verified).
+- What was tried of this environment is in [status](../../status.md#verified).

@@ -48,7 +48,7 @@ A setting people are expected to change has a default in this repository and an 
 | System | `/etc/nixos/flake.nix` | Kernel, services, GNOME, the Hyprland session entry, system users. One `nixosConfigurations.<host>` | `nixos-rebuild` (needs `sudo`) |
 | User | `~/.config/home-manager/flake.nix` | One account's packages, dotfiles and shell, through Home Manager | `home-manager` (no `sudo`) |
 
-**System flake.** Its only input is `nixpkgs` (`nixos-26.05`). It produces one configuration per machine, named after the machine's directory under `hosts/` (see [machines](#machines)). Serpantinum is not an input of the system flake: only users need it. Flakes are enabled system-wide with `nix.settings.experimental-features`; that setting only exists in a system generation that has been activated.
+**System flake.** Its only input is `nixpkgs` (`nixos-26.11`). It produces one configuration per machine, named after the machine's directory under `hosts/` (see [machines](#machines)). Serpantinum is not an input of the system flake: only users need it. Flakes are enabled system-wide with `nix.settings.experimental-features`; that setting only exists in a system generation that has been activated.
 
 **User flake.** Home Manager is *not* a NixOS module here, on purpose: with that design a user could edit their configuration but could not apply it without `sudo`. Instead each user owns a small flake:
 
@@ -126,7 +126,7 @@ The system and each user have their own `flake.lock`. Nothing changes until one 
 
 The locks can drift apart: a user flake that locks a newer nixpkgs than the system may fail to build something the system builds. The procedure that keeps them aligned is in [maintenance](maintenance.md#move-to-a-newer-nixpkgs).
 
-Home Manager's `home.stateVersion` is kept at `25.11` on purpose: it records the release the user's data was created with, and Home Manager warns about the defaults that change with 26.05 instead of applying them silently.
+Home Manager's `home.stateVersion` is kept at `25.11` on purpose: it records the release the user's data was created with, so that defaults changed by a later release do not apply silently to data that already exists.
 
 ## State that lives outside Nix
 

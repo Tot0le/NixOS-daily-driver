@@ -106,3 +106,11 @@ nix flake lock --override-input nixpkgs github:nixos/nixpkgs/<rev>
 ```
 
 A kernel update can also fill a small `/boot` partition (see [troubleshooting](troubleshooting.md#system)).
+
+## Move to a newer NixOS release
+
+The same steps, after changing the release itself. For the system: `flake.nix`, and the places that go with it, listed in [`configuration.nix`](reference/configuration.nix.md#known-traps). For each account: the `nixpkgs` and `home-manager` lines of its `flake.nix`, which must name the same release. Never change `system.stateVersion` or `home.stateVersion` ([concepts](concepts.md)).
+
+Activate the system with `nixos-rebuild boot` and a restart, not `switch` ([why](#build-and-activate-the-system)), then each account.
+
+Going back to an older generation brings the programs back, not their data. Close Firefox and copy `~/.mozilla/firefox` before the first start on the new release: nixpkgs' Firefox 157 was built to open a profile already used by a newer version without refusing it (`MOZ_ALLOW_DOWNGRADE`), and Mozilla does not support that.

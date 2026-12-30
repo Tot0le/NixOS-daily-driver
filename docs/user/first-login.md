@@ -26,7 +26,7 @@ If it ends with `Installation failed` instead, read the error printed above it: 
 If nothing happens when you open a terminal, or you would rather not answer the question, start the setup yourself:
 
 ```bash
-nix run github:nix-community/home-manager/release-26.05 -- switch --flake ~/.config/home-manager -b bak
+nix run github:nix-community/home-manager/release-26.11 -- switch --flake ~/.config/home-manager -b bak
 ```
 
 The `-b bak` at the end means that if a file the setup wants to write already exists in your home folder, the old one is kept with `.bak` added to its name instead of stopping everything.

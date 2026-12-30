@@ -14,12 +14,12 @@ The file does not state a reason. Its only input is declared here and pinned in 
 
 It reads:
 
-- one input, `nixpkgs`, at `github:nixos/nixpkgs/nixos-26.05`;
+- one input, `nixpkgs`, at `github:nixos/nixpkgs/nixos-26.11`;
 - the names of the directories under `./hosts` (`builtins.readDir`), keeping only directories, so a loose file in `hosts/` is ignored.
 
 It produces one output, `nixosConfigurations.<name>`, for each directory found. Each one is a `lib.nixosSystem` for `x86_64-linux` built from three modules, in this order: `./configuration.nix` (what every machine shares), `./hosts/<name>` (that machine, which Nix resolves to its `default.nix`), and a small inline module that sets `networking.hostName` to `<name>`. It also passes `inputs` to every module as an argument (`specialArgs`), which is how `configuration.nix` reaches `inputs.nixpkgs.rev`.
 
-`flake.lock` is machine-written and never edited by hand. Today it holds a single node, `nixpkgs`, locked to a revision of the `nixos-26.05` branch. Moving it is described in [maintenance](../maintenance.md#move-to-a-newer-nixpkgs).
+`flake.lock` is machine-written and never edited by hand. Today it holds a single node, `nixpkgs`, locked to a revision of the `nixos-26.11` branch. Moving it is described in [maintenance](../maintenance.md#move-to-a-newer-nixpkgs).
 
 ## Who depends on it
 

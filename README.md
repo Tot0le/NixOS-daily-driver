@@ -22,7 +22,7 @@ The maintainer uses this setup day to day, but it has not yet been installed on 
 ## For developers
 
 ```text
-flake.nix, flake.lock    system flake (input: nixpkgs 26.05); discovers one host per hosts/<name>/
+flake.nix, flake.lock    system flake (input: nixpkgs 26.11); discovers one host per hosts/<name>/
 configuration.nix        services, GNOME, the Hyprland session entry, shared by every host
 hosts/<host>/            one machine: hardware, accounts (the my.users option), boot loader, locale
 modules/                 system modules (avahi, cooling, corsair, docker, keyd, memory-safety, minecraft-backup, monitoring, server-backup, syncthing, users, virtualization)
