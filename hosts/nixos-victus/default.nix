@@ -27,7 +27,13 @@
   boot.loader.grub.device = "nodev";
   boot.loader.grub.efiSupport = true;
   boot.loader.efi.canTouchEfiVariables = true;
-  boot.loader.grub.useOSProber = true;
+  # os-prober does not find EndeavourOS: start its own GRUB instead
+  boot.loader.grub.extraEntries = ''
+    menuentry "EndeavourOS" {
+      search --no-floppy --set=root --file /EFI/endeavouros/grubx64.efi
+      chainloader /EFI/endeavouros/grubx64.efi
+    }
+  '';
 
   # Time zone, locale and keyboard, as chosen in the NixOS installer
   time.timeZone = "Europe/Paris";
