@@ -25,7 +25,7 @@ It produces one output, `nixosConfigurations.<name>`, for each directory found. 
 
 - `nixos-rebuild --flake /etc/nixos` (with or without `#<name>`) in every procedure of [maintenance](../maintenance.md). Without `#<name>`, the host name of the running machine selects the output, which works because the inline module makes the host name equal to the directory name.
 - [`install.sh`](install.sh.md), which reads the `nixpkgs/nixos-NN.NN` text out of this file with `grep` to warn about an upgrade, and which checks that `flake.nix` and `hosts/` exist before doing anything.
-- [`configuration.nix`](configuration.nix.md): its first-terminal hook runs `nix run --inputs-from /etc/nixos home-manager`, the Home Manager recorded in `flake.lock`.
+- [`configuration.nix`](configuration.nix.md): its first-terminal hook runs `nix run --inputs-from 'git+file:///etc/nixos?ref=HEAD' home-manager`, the Home Manager recorded in `flake.lock`.
 - Every account's flake in the current format, through its `etc-nixos` input read as a flake: its `nixpkgs`, `home-manager` and `serpantinum` follow the three inputs here, at the commit the account recorded ([two levels, two flakes](../concepts.md#two-levels-two-flakes)). Renaming or removing one of them breaks those flakes.
 
 ## How to change it safely

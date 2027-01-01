@@ -302,7 +302,7 @@ in
             set -m
             hmFirstStopped=""
             trap 'hmFirstStopped=1' INT
-            { nix run --inputs-from /etc/nixos home-manager -- switch --flake "$HOME/.config/home-manager" -b bak < /dev/null 2>&3 3>&- & } 3>&2 2> /dev/null
+            { nix run --inputs-from 'git+file:///etc/nixos?ref=HEAD' home-manager -- switch --flake "$HOME/.config/home-manager" -b bak < /dev/null 2>&3 3>&- & } 3>&2 2> /dev/null
             hmFirstPid=$!
             wait "$hmFirstPid"
             hmFirstStatus=$?
@@ -341,14 +341,14 @@ in
                 # no terminal asks again
                 echo "⏹️  Installation stopped before the end. Open a new terminal window to start it again."
                 echo "   If it does not ask, run:"
-                echo "   nix run --inputs-from /etc/nixos home-manager -- switch --flake ~/.config/home-manager -b bak"
+                echo "   nix run --inputs-from 'git+file:///etc/nixos?ref=HEAD' home-manager -- switch --flake ~/.config/home-manager -b bak"
             else
                 echo "❌ Installation failed: the messages above say why. It is often a line of"
                 echo "   $HOME/.config/home-manager/flake.nix: fix it, then open a new terminal to try again."
                 # flake.lock is written before the build: on an account that
                 # already has a home-manager command, nothing will ask again
                 echo "   If it does not ask, run:"
-                echo "   nix run --inputs-from /etc/nixos home-manager -- switch --flake ~/.config/home-manager -b bak"
+                echo "   nix run --inputs-from 'git+file:///etc/nixos?ref=HEAD' home-manager -- switch --flake ~/.config/home-manager -b bak"
             fi
         fi
         unset hmFirstEditor hmFirstEditorName hmFirstEditorKeys hmFirstEditorErrors hmFirstAnswer hmFirstInstall hmFirstStopped hmFirstPid hmFirstStatus hmFirstTries
