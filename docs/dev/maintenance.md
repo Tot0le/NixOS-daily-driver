@@ -90,27 +90,21 @@ First check that nothing runs in them any more (`pgrep -x java`, then `readlink 
 
 ## Move to a newer nixpkgs
 
-Update the system first, then bring each user to the same revision; otherwise a user flake locks a newer nixpkgs than the system, which can fail to build something the system builds (see [troubleshooting](../user/troubleshooting.md#flakes-and-git)).
+The versions of nixpkgs, Home Manager and Serpantinum are written in `flake.nix` and recorded in `flake.lock`, for the system and for every account that follows them ([concepts](concepts.md#two-levels-two-flakes)). Update them here, build the system and your own account, activate, then commit; each account takes them with `nix flake update etc-nixos`. The commands: [updating](../user/updating.md#new-versions-of-nixpkgs-home-manager-and-serpantinum).
 
 ```bash
 cd /etc/nixos
-nix flake update nixpkgs
-jq -r '.nodes.nixpkgs.locked.rev' flake.lock
+nix flake update nixpkgs home-manager
 ```
 
-Then, for each user, with `<rev>` the revision printed above:
-
-```bash
-cd ~/.config/home-manager
-nix flake lock --override-input nixpkgs github:nixos/nixpkgs/<rev>
-```
+An account that defines its own `nixpkgs` ([keep your own version](../user/updating.md#keep-your-own-version-of-an-input)) does not follow: it moves with `nix flake update nixpkgs` in its own flake, and until then may fail to build something the system builds (see [troubleshooting](../user/troubleshooting.md#flakes-and-git)).
 
 A kernel update can also fill a small `/boot` partition (see [troubleshooting](troubleshooting.md#system)).
 
 ## Move to a newer NixOS release
 
-The same steps, after changing the release itself. For the system: `flake.nix`, and the places that go with it, listed in [`configuration.nix`](reference/configuration.nix.md#known-traps). For each account: the `nixpkgs` and `home-manager` lines of its `flake.nix`, which must name the same release. Never change `system.stateVersion` or `home.stateVersion` ([concepts](concepts.md)).
+The same steps, after changing the release itself: in `flake.nix`, the `nixpkgs` address (`nixos-26.11`) and the `home-manager` one (`release-26.11`), which must name the same release, and the places that go with it, listed in [`configuration.nix`](reference/configuration.nix.md#known-traps). An account that follows `/etc/nixos` changes nothing in its own `flake.nix`: it gets the release with `nix flake update etc-nixos`. One that defines its own `nixpkgs` or `home-manager` changes that line itself. Never change `system.stateVersion` or `home.stateVersion` ([concepts](concepts.md)).
 
-Activate the system with `nixos-rebuild boot` and a restart, not `switch` ([why](#build-and-activate-the-system)), then each account.
+Activate the system with `nixos-rebuild boot` and a restart, not `switch` ([why](#build-and-activate-the-system)), then commit, then each account.
 
 Going back to an older generation brings the programs back, not their data. Close Firefox and copy `~/.mozilla/firefox` before the first start on the new release: nixpkgs' Firefox 157 was built to open a profile already used by a newer version without refusing it (`MOZ_ALLOW_DOWNGRADE`), and Mozilla does not support that.
