@@ -3,6 +3,15 @@
 
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs/nixos-26.11";
+
+    # Not used by the system: the accounts' flakes follow these two, so that
+    # every version is written here and nowhere else
+    home-manager = {
+      url = "github:nix-community/home-manager/release-26.11";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    # v2.7.4, the version this configuration was tested with
+    serpantinum.url = "github:ilyamiro/serpantinum/1ef8f80b86c7c11413aaea291e3cceaefe6d51bf";
   };
 
   outputs = { self, nixpkgs, ... }@inputs:
