@@ -17,9 +17,8 @@ rec {
     ++ [
       "${indent}# Applications: delete a name to drop one, or add any nixpkgs name"
       # The website rather than `nix search nixpkgs`, which evaluates the whole
-      # of nixpkgs and is slow. 26.11 is the system's release: see the list in
-      # docs/dev/reference/configuration.nix.md.
-      "${indent}# (find names on https://search.nixos.org/packages?channel=26.11)"
+      # of nixpkgs and is slow
+      "${indent}# (find names on https://search.nixos.org/packages)"
       "${indent}({ pkgs, ... }: {"
       "${indent}  home.packages = with pkgs; ["
     ]
@@ -30,9 +29,9 @@ rec {
     ]
   );
 
-  flake = { template, username, nixpkgsRev, layout }:
+  flake = { template, username, layout }:
     builtins.replaceStrings
-      [ "@USERNAME@" "@NIXPKGS_REV@" "${indent}# @MODULES@" ]
-      [ username nixpkgsRev (modulesBlock layout) ]
+      [ "@USERNAME@" "${indent}# @MODULES@" ]
+      [ username (modulesBlock layout) ]
       template;
 }

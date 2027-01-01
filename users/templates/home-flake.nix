@@ -6,32 +6,15 @@
   description = "Home Manager configuration for @USERNAME@";
 
   inputs = {
-    # Same nixpkgs revision as the system when the account was created, so that a
-    # newer revision cannot break a package the system builds fine
-    nixpkgs.url = "github:nixos/nixpkgs/@NIXPKGS_REV@";
-    home-manager = {
-      url = "github:nix-community/home-manager/release-26.11";
-      # Same nixpkgs everywhere, to avoid downloading a second copy
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-    # Shared features: this repository at its last commit on the
-    # branch checked out in /etc/nixos; uncommitted changes are not
-    # seen. Take newer commits with: nix flake update etc-nixos
-    etc-nixos = {
-      # The lock records a commit, not a hash of the whole folder, so
-      # that the administrator's work does not break this flake. Reading
-      # another account's repository relies on the system's
-      # safe.directory setting (configuration.nix).
-      url = "git+file:///etc/nixos?ref=HEAD";
-      # Used as a plain source tree, not as a flake
-      flake = false;
-    };
-    # Serpantinum at the revision this configuration was built with (v2.7.4):
-    # without a revision, each new account would get whatever upstream has that
-    # day, which nobody has built here. `nix flake update serpantinum` does not
-    # move it. To update, put another revision in place of this one and build
-    # before switching: see /etc/nixos/docs/user/updating.md (Update Serpantinum).
-    serpantinum.url = "github:ilyamiro/serpantinum/1ef8f80b86c7c11413aaea291e3cceaefe6d51bf";
+    # Shared features: this repository at its last commit on the branch checked
+    # out in /etc/nixos; uncommitted changes are not seen. It also decides the
+    # versions below. Take newer ones with: nix flake update etc-nixos
+    # Reading another account's repository relies on the system's
+    # safe.directory setting (configuration.nix).
+    etc-nixos.url = "git+file:///etc/nixos?ref=HEAD";
+    nixpkgs.follows = "etc-nixos/nixpkgs";
+    home-manager.follows = "etc-nixos/home-manager";
+    serpantinum.follows = "etc-nixos/serpantinum";
   };
 
   outputs = { nixpkgs, home-manager, etc-nixos, serpantinum, ... }:
