@@ -47,6 +47,23 @@ The choice holds under GNOME as under Hyprland. It sets what `SUPER + E` opens, 
 
 If the build prints a warning saying that your flake provides no Ski, your file is in an older format or your Serpantinum is too old: see [Ski as the file manager](updating.md#ski-as-the-file-manager). Without `hyprland-custom.nix`, the line `extraSpecialArgs` shown there is enough.
 
+## Set your Git name and e-mail
+
+*For an account whose flake lists `git.nix`.*
+
+Git takes the name and e-mail it writes in your commits from `~/.config/git/identity`, a file of your own that nothing in this configuration creates or overwrites. Until it exists, Git refuses to commit (`user.useConfigOnly`) rather than invent an identity. Set both, with your own name and address instead of the examples:
+
+```bash
+git config --file ~/.config/git/identity user.name "Alex Example"
+git config --file ~/.config/git/identity user.email "alex@example.com"
+```
+
+Check with `git config user.email`, which prints the address. To change one later, run the same command with the new value.
+
+`git config --global user.email "…"` does not work here: it writes to `~/.config/git/config`, which Home Manager generates from `git.nix` as a read-only link into the Nix store, so Git stops with `could not lock config file`. Nothing needs to be applied afterwards: Git reads `identity` each time it runs.
+
+The file belongs to this account on this machine only: it is not in `/etc/nixos`, and nothing copies it between machines. On each PC where you use Git, set it once.
+
 ## Apply a change
 
 After any change to your file, or after fetching a change made in `/etc/nixos`, run these commands from your configuration folder. Each one is explained below.
