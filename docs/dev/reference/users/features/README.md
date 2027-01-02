@@ -24,7 +24,8 @@ One file per concern is what lets an account drop a feature: Nix cannot un-impor
 | `hyprland-overview.nix` | The overview of the workspaces on `SUPER + TAB`: [quickshell-overview](https://github.com/Shanu-Kumawat/quickshell-overview) at a fixed revision, with the patch, the colours and the starter of [`conf/overview/`](../../conf/overview.md). Fetches it itself, so that no input is added to the account's flake. Runs it on Serpantinum's own Quickshell when the flake hands `serpantinum` over, on nixpkgs' otherwise. Writes `~/.config/quickshell/overview/config.json`. Does nothing without `hyprland-custom.nix`. |
 | `kathara.nix` | Kathará, built from PyPI. |
 | `curseforge.nix` | CurseForge as an AppImage. No layout lists it. |
-| `lunar-azerty.nix` | Lunar Client on an AZERTY keyboard, under Hyprland and GNOME: a command `lunarclient` that loads the fix of [`lunar_azerty.py`](../../scripts/lunar_azerty.py.md), then starts the system's `lunarclient`, whatever happened; and the command `lunar-azerty`. The account's profile comes before the system's in `PATH`, and Lunar's menu entry starts `lunarclient` by name, so the menus use it too. No layout lists it. |
+| `lunar-azerty.nix` | Lunar Client on an AZERTY keyboard, under Hyprland and GNOME: a command `lunarclient` that loads the fix of [`lunar_azerty.py`](../../scripts/lunar_azerty.py.md), then starts Lunar, whatever happened; and the command `lunar-azerty`. Includes `lunar-client.nix` ([below](#lunar-client-with-or-without-the-fix)). |
+| `lunar-client.nix` | Lunar Client and its icon ([below](#lunar-client-with-or-without-the-fix)). |
 | `pick-color.nix` | `pick_color.sh` and the `picker` shortcut ([page](../../scripts/pick_color.sh.md)). |
 | `git-token.nix` | `copyGitToken` ([page](../../scripts/copy_git_token.sh.md)). |
 | `setup-db.nix`, `setup-php.nix`, `setup-java.nix` | One `setup-*` command each ([`scripts/setup_db.sh`](../../scripts/setup_db.sh.md) and its neighbours). |
@@ -48,6 +49,14 @@ When the flake provides no Ski (no `extraSpecialArgs`, or a Serpantinum without 
 
 - **Ski** has an "Open in terminal" entry of its own, but tries GNOME Console before kitty. The feature writes `~/.config/ski/managed.json` with `terminal` alone, when `my.fileManager` is `"ski"`. Ski reads that file over its own `settings.json`, so this one setting can no longer be changed for good from Ski's window; the others can.
 - **Nautilus** gets "Open in Kitty" on a folder, "Open Kitty Here" on the background of the open folder, and "Execute in Kitty" on an executable file, which **runs** that file. They come from `nautilus-open-any-terminal`, installed for the account and set to kitty through dconf. It is an extension in Python, loaded by `nautilus-python`, which [`configuration.nix`](../../configuration.nix.md) installs for the whole machine because Nautilus only looks for it there (`NAUTILUS_4_EXTENSION_DIR`). The labels stay in English. An account without this feature gets no entry. "Open in Console" is written in Nautilus itself and stays next to it.
+
+### Lunar Client, with or without the fix
+
+`lunar-client.nix` installs nixpkgs' `lunar-client`, which was in `configuration.nix`, for every account, until 2 January 2027. The package puts its icon directly in `share/icons`, outside any icon theme, so the feature also installs a copy as `hicolor/512x512/apps/lunarclient.png`, under the name its menu entry asks for (`Icon=lunarclient`). The image is 1024 × 1024 pixels.
+
+`lunar-azerty.nix` imports `lunar-client.nix` and adds a second command named `lunarclient`, which loads the fix, then starts the package's own by its store path. `lib.hiPrio` makes that one win in the account's profile. Lunar's menu entry starts `lunarclient` by name, so the menus use it too. An account lists one of the two; listing both gives the same as `lunar-azerty.nix` alone.
+
+Before 2 January 2027, the command of `lunar-azerty.nix` started `/run/current-system/sw/bin/lunarclient`, the system's Lunar. A generation of an account built before then therefore opens Lunar only on a system that still has it: update the accounts before the system, and expect the same when going back to such a generation ([user page](../../../../user/lunar-client.md#if-lunar-disappeared-or-no-longer-opens)).
 
 ## Who depends on it
 

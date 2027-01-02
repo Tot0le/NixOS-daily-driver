@@ -7,7 +7,7 @@
 > [!WARNING]
 > **Never modify a file that came with this repository.** On a machine installed from this public repository, every tracked file except your own `hosts/<machine>/` is upstream: the maintainer's next commits rewrite it. If you edit one, Git refuses every later update that touches the same file, until you undo your edit.
 
-Personal settings go in each account's own `~/.config/home-manager/flake.nix`: applications ([add software](../user/add-software.md)), aliases and other options ([change your own environment](../user/customize.md)), Serpantinum shortcuts ([shortcuts](../user/shortcuts.md#move-or-disable-a-serpantinum-shortcut-for-yourself)). Settings shared by every account of one machine are not provided yet ([settings levels](settings-levels.md)): until then, set them in each account's flake. Your `hosts/<machine>/` is the only part of `/etc/nixos` that is yours to edit; it stays staged and never committed ([machines](concepts.md#machines)).
+Personal settings go in each account's own `~/.config/home-manager/flake.nix`: applications ([add software](../user/add-software.md)), aliases and other options ([change your own environment](../user/customize.md)), Serpantinum shortcuts ([shortcuts](../user/shortcuts.md#move-or-disable-a-serpantinum-shortcut-for-yourself)). Settings shared by every account of one machine are not provided yet ([settings levels](settings-levels.md)): until then, set them in each account's flake. Your `hosts/<machine>/` is the only part of `/etc/nixos` that is yours to edit; it stays staged and never committed ([machines](concepts.md#machines)). A [layout you add](reference/users/layouts/README.md#add-a-layout) is treated the same way.
 
 To fetch the maintainer's updates, run this as the administrator, who owns `/etc/nixos` since the installation (no `sudo`):
 
@@ -16,6 +16,8 @@ git -C /etc/nixos pull --ff-only
 ```
 
 `--ff-only` only moves your copy forward to the maintainer's last commit, and refuses anything else instead of mixing your changes with the maintainer's. Your staged `hosts/<machine>/` is left as it is. Then [build and activate the system](#build-and-activate-the-system) if the update changed it, and each account takes the new commit when it chooses ([deliver a change to the accounts](#deliver-a-change-to-the-accounts)).
+
+**One exception:** the update of 2 January 2027 moves Lunar Client from the system to the accounts. The accounts that use it must take the new commit **before** you activate the system ([Lunar Client](../user/lunar-client.md#if-lunar-disappeared-or-no-longer-opens)).
 
 **If you already modified an upstream file**, the pull stops:
 
@@ -40,7 +42,7 @@ git -C /etc/nixos pull --ff-only
   git add hosts/<machine>
   ```
 
-  The second command lists the commits that are only yours; the third saves each of them as a file in `~/my-commits`. `git reset --keep` stops rather than overwrite a file you changed without committing. It also **unstages** your `hosts/<machine>/`, which then shows as untracked and becomes invisible to the system flake: the last command stages it again, so do not skip it. An account whose lock names one of the commits you dropped is in the situation described under [deliver a change to the accounts](#deliver-a-change-to-the-accounts) (rewritten history). Then redo your changes at the right level.
+  The second command lists the commits that are only yours; the third saves each of them as a file in `~/my-commits`. `git reset --keep` stops rather than overwrite a file you changed without committing. It also **unstages** your `hosts/<machine>/`, which then shows as untracked and becomes invisible to the system flake: the last command stages it again, so do not skip it. Do the same with a layout you added in `users/layouts/`. An account whose lock names one of the commits you dropped is in the situation described under [deliver a change to the accounts](#deliver-a-change-to-the-accounts) (rewritten history). Then redo your changes at the right level.
 
 These three outcomes (a clean pull with `hosts/<machine>/` staged, and both ways out) were reproduced on two clones of this repository on 16 December 2026 ([status](status.md#verified)).
 

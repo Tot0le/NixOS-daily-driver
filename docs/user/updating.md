@@ -189,7 +189,7 @@ Read the versions it shows before answering: an older account moves to the versi
 
 A file already in the current format gets `nothing to do`. It stops without writing anything if `flake.nix` or its folder cannot be written, if the file has more than one layout line, or neither a layout line nor a line for `base.nix`, if its layout no longer exists in `/etc/nixos`, if it does not have exactly one line `url = "path:/etc/nixos";` while it still has `daily-driver`, if it already uses the name `etc-nixos` besides `daily-driver`, if the definition of one of the four inputs holds something the template never wrote (another setting, or a comment of your own inside it), which would be lost, if it would change one of your own inputs, or if the result would not be valid Nix. It then says which line, and the change is yours to make by hand: the template's lines are in the example [above](#new-versions-of-nixpkgs-home-manager-and-serpantinum).
 
-To go back, copy the two backups over `flake.nix` and `flake.lock`, then build and switch. The lists it writes are the layout's lists as they are today. From then on, removing or adding a feature works as in [add software](add-software.md#remove-or-add-a-feature-or-an-application).
+To go back, copy the two backups over `flake.nix` and `flake.lock`, then build and switch. The lists it writes are the layout's lists as they are today: with `all-Feature`, that includes `lunar-azerty.nix`, Lunar Client with a fix that no rule of Lunar or of Hypixel explicitly allows ([read this first](lunar-client.md)). From then on, removing or adding a feature works as in [add software](add-software.md#remove-or-add-a-feature-or-an-application).
 
 ## Update one package taken from unstable
 

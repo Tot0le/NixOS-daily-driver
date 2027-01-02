@@ -41,7 +41,7 @@ sudo ./install.sh
 The script asks four questions:
 
 - your username and your full name;
-- a *layout*: the list of applications and features your account starts with, `simple` or `all-Feature` (the default). Only `all-Feature` includes Hyprland (see [GNOME or Hyprland](desktop.md)). It is only a starting point: your first terminal shows where that list is before installing anything, and you can remove items then or later ([first login](first-login.md));
+- a *layout*: the list of applications and features your account starts with, `simple` or `all-Feature` (the default). Only `all-Feature` includes Hyprland (see [GNOME or Hyprland](desktop.md)). It also includes Lunar Client with a keyboard fix that no rule of Lunar or of Hypixel explicitly allows ([read this first](lunar-client.md)). It is only a starting point: your first terminal shows where that list is before installing anything, and you can remove items then or later ([first login](first-login.md));
 - a name for the machine, in lowercase letters, digits and `-`. It becomes the machine's name on the network.
 
 Before writing anything, it lists the file systems it will mount at every boot (usually `/` and `/boot` or `/boot/efi`) and asks you to confirm them. It takes that list from what is mounted at the moment, so unmount anything you mounted by hand, such as a USB disk under `/mnt`, before running it: a file system recorded there but missing at the next start stops the machine in emergency mode. The mounts of running Docker containers are left out by the script, which names them ([dev/troubleshooting](../dev/troubleshooting.md#system)).
@@ -63,7 +63,7 @@ After the restart, your own environment is not installed yet: see [after the res
 
 Some settings apply to every machine that uses this configuration, and were chosen for the maintainer's computer. Know that they are there before relying on the result:
 
-- Steam, Lunar Client, LibreOffice and Firefox are installed for everyone, and network port 25565 (used by Minecraft servers) is open.
+- Steam, LibreOffice and Firefox are installed for everyone, and network port 25565 (used by Minecraft servers) is open.
 - Every account is added to the `docker` group. In practice this gives every account full administrator power over the machine, even one created as a non-administrator.
 - Old versions of the system are deleted once a week when they are more than 14 days old. You can only go back to a version younger than that (see [undoing a change](troubleshooting.md#rollback-ladder)).
 

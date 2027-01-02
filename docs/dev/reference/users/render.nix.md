@@ -14,7 +14,7 @@ An account's flake lists its own features and applications, one per line, so tha
 
 It is a plain attribute set of two functions, not a module:
 
-- `modulesBlock layout` returns the lines that go in the flake's `modules` list: a comment, one `"${etc-nixos}/users/features/<name>.nix"` line per entry of `layout.features`, then a comment (which points to <https://search.nixos.org/packages> to find package names, rather than `nix search nixpkgs`, which is slow; it names no release, since the release is written only in `flake.nix`) and an inline module `({ pkgs, ... }: { home.packages = with pkgs; [ ... ]; })` with one name per line from `layout.packages`. `${etc-nixos}` is written literally, for the account's flake to resolve. The lines are indented with ten spaces, the indentation of the list in the template.
+- `modulesBlock layout` returns the lines that go in the flake's `modules` list: a comment, one `"${etc-nixos}/users/features/<name>.nix"` line per entry of `layout.features`, with the lines of `layout.notes.<name>` above it, each written as a comment, if the layout has any ([`notes`](layouts/README.md#notes)), then a comment (which points to <https://search.nixos.org/packages> to find package names, rather than `nix search nixpkgs`, which is slow; it names no release, since the release is written only in `flake.nix`) and an inline module `({ pkgs, ... }: { home.packages = with pkgs; [ ... ]; })` with one name per line from `layout.packages`. `${etc-nixos}` is written literally, for the account's flake to resolve. The lines are indented with ten spaces, the indentation of the list in the template.
 - `flake { template, username, layout }` replaces `@USERNAME@` and the whole line `# @MODULES@` (with its ten-space indent) in `template` with the account name and `modulesBlock layout`.
 
 ## Who depends on it
@@ -27,5 +27,6 @@ A change here only affects accounts created afterwards, and flakes migrated afte
 
 ## Known traps
 
+- The `#` is written once per string of `notes`, so a line break inside a string leaves its second half outside the comment, and the flake is no longer valid Nix. The system still builds ([layouts](layouts/README.md#known-traps)).
 - A placeholder written anywhere in the template is replaced, comments included. The module placeholder is a comment line, so that the template stays valid Nix; if its indentation changes, `indent` here must change too, or the line is left as a comment and the flake has no features.
 - Package names are written bare inside `with pkgs; [ ... ]`, so a name that is not a valid Nix identifier or attribute path (`eclipses.eclipse-java` is one) would not parse. The layouts are checked by `configuration.nix` against nixpkgs, not against this syntax.

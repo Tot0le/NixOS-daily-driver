@@ -38,7 +38,7 @@ Try it on copies of flakes in a temporary folder (the folder argument), each wit
 ## Known traps
 
 - The new lines of step 1 always use the template's indentation, whatever the indentation of the old line was.
-- The lines come from the layout as it is now, not as it was when the account was created: a feature added to the layout since then appears in the migrated flake.
+- The lines come from the layout as it is now, not as it was when the account was created: a feature added to the layout since then appears in the migrated flake, with the layout's [notes](../users/layouts/README.md#notes). Since 2 January 2027, this is how an account moved from a line `all-Feature.nix` gets `lunar-azerty`, whose [reservations](../../../user/lunar-client.md) it should read first; the `diff` shows it before the question.
 - A layout line written differently from the older template (another quoting, two modules on one line) is not recognised; neither is an input address written on the same line as other settings (`daily-driver = { url = "path:/etc/nixos"; … };`) or followed by a comment in step 2, nor, in step 3, one of the four inputs defined on one line with braces or outside `inputs = { … }`. The script then asks for a change by hand.
 - Step 2 renames `daily-driver` everywhere as a whole identifier, including in a personal comment or in a path of the account's own that happens to be named that way; the `diff` shows it before the question.
 - Step 3 replaces a version the account chose (a branch such as `nixos-26.11`, a Serpantinum revision it moved to) with the one of `/etc/nixos`: the versions printed before the question show it, and [keep your own version](../../../user/updating.md#keep-your-own-version-of-an-input) puts it back by hand afterwards.

@@ -85,8 +85,8 @@ Only the maintainer's machines are versioned: `hosts/nixos-desktop`, the desktop
 
 Everything a user can have lives in this repository, under `users/`:
 
-- `users/features/*.nix`: Home Manager modules, one concern each: `base` (required by every account), `git`, `gnome-custom`, `kitty-terminal`, `zsh-shell`, `hyprland-custom`, `hyprland-drawers`, `hyprland-overview`, `kathara`, `curseforge`, `lunar-azerty`, one small feature per script (`pick-color`, `git-token`, `setup-db`, `setup-php`, `setup-java`, `setup-minecraft-server`) and `fan-shortcuts`. Each feature brings the shortcuts that call its own commands.
-- `users/layouts/*.nix`: starting lists, not modules: a list of features and a list of nixpkgs package names. `all-Feature.nix` names every feature but `curseforge` and `lunar-azerty`, and eleven packages, `simple.nix` only `base`.
+- `users/features/*.nix`: Home Manager modules, one concern each: `base` (required by every account), `git`, `gnome-custom`, `kitty-terminal`, `zsh-shell`, `hyprland-custom`, `hyprland-drawers`, `hyprland-overview`, `kathara`, `curseforge`, `lunar-client`, `lunar-azerty` (which includes `lunar-client`), one small feature per script (`pick-color`, `git-token`, `setup-db`, `setup-php`, `setup-java`, `setup-minecraft-server`) and `fan-shortcuts`. Each feature brings the shortcuts that call its own commands.
+- `users/layouts/*.nix`: starting lists, not modules: a list of features and a list of nixpkgs package names, with optional comments for the features. `all-Feature.nix` names every feature but `curseforge` and `lunar-client`, which `lunar-azerty` includes, and eleven packages, `simple.nix` only `base`.
 - `users/templates/`: files copied once, not modules: the skeleton of the user flake (`home-flake.nix`) and the starting point of a user's Hyprland overrides (`hypr-local.lua`).
 - Each account is declared in `hosts/<host>/users.nix` (the `my.users` option) and mapped to a layout there; `configuration.nix` reads it, as `usersConfigs`, and checks at every build that each layout used by an account of the machine names features and packages that exist.
 

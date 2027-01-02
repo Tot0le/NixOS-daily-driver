@@ -4,7 +4,7 @@
 
 ## What it is for
 
-It makes the digit row of an AZERTY keyboard usable everywhere in Minecraft 1.8 with Lunar Client, under Hyprland and GNOME. The user page, with the reservations about the rules of Lunar and of servers, is [Lunar Client on a French keyboard](../../../user/lunar-client.md).
+It makes the digit row of an AZERTY keyboard usable everywhere in Minecraft 1.8 with Lunar Client, under Hyprland and GNOME. The user page, with the reservations about the rules of Lunar and of servers, is [Lunar Client](../../../user/lunar-client.md).
 
 ## Why it exists
 
@@ -16,7 +16,7 @@ It is loaded into XWayland with `xkbcomp`. Lunar's files, its process and the se
 
 ## What it reads and what it produces
 
-`lunar-azerty prepare` is what the feature's `lunarclient` runs before the system's one:
+`lunar-azerty prepare` is what the feature's `lunarclient` runs before the one of the package `lunar-client`:
 
 1. It returns at once outside a Wayland session of Hyprland or GNOME (`XDG_CURRENT_DESKTOP`, `WAYLAND_DISPLAY`), or when the first layout of XWayland's description is not AZERTY: `a` at the top left, and each digit behind `SHIFT`, on keys of four levels. `fr(azerty)` and `fr(afnor)` are written otherwise and are left alone.
 2. A process detached from the terminal loads the description, checks what XWayland then holds, and lets `lunarclient` go on, whether that worked or not.
