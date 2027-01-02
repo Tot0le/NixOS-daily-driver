@@ -4,11 +4,22 @@ A shared NixOS setup: one machine, several accounts. Everyone gets GNOME; anyone
 
 The maintainer uses this setup day to day, but it has not yet been installed on another real machine. Details are in [docs/dev/status.md](docs/dev/status.md).
 
+## Using your account
+
+**A question about a program? A setting that does not work? Need some advice?** Look here first: there may already be a page about it.
+
+- [Lunar Client](docs/user/lunar-client.md): number keys that do nothing in the inventory (Minecraft 1.8, French keyboard), or a bar that stays over the game.
+- [Minecraft server](docs/user/minecraft-server.md): create one, play with friends, back up the world.
+- [Keyboard shortcuts](docs/user/shortcuts.md): move one, turn one off, or add your own.
+
+Something else? [Find it by program or by problem](docs/user/README.md#find-your-answer).
+
+For everyday use, such as your first login, adding software or updating, follow the [user guide](docs/user/README.md#all-the-pages).
+
 ## Where to start
 
 - **Setting up a machine, or adding an account:** [install](docs/user/install.md) or [add an account](docs/user/add-account.md).
 - **Administering a machine installed from this repository:** never edit the files that came with it, or every update you fetch will conflict with your edits. Put your settings in your accounts' own flakes, and fetch updates with `git -C /etc/nixos pull --ff-only`: [keep receiving upstream updates](docs/dev/maintenance.md#keep-receiving-upstream-updates).
-- **Using your own account day to day:** [docs/user](docs/user/README.md) — first login, GNOME or Hyprland, adding software, shortcuts, updating.
 - **What this configuration installs**, feature by feature and module by module: [what is installed](docs/user/installed.md).
 - **Common tasks on an account that is already installed:**
   - [add software for yourself](docs/user/add-software.md#a-package-from-nixpkgs);
