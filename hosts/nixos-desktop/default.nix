@@ -19,7 +19,7 @@ in
   # The copies, the SSH key and the password file belong to this account
   services.serverBackup = { enable = true; user = owner; };
 
-  # The Minecraft server, copied once a day to the home server
+  # The Minecraft server, copied to the home server at every boot
   services.minecraftBackup = {
     enable = true;
     user = owner;

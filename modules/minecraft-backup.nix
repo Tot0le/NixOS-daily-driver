@@ -1,4 +1,4 @@
-# Copies a Minecraft server to another computer once a day, with restic over SSH.
+# Copies a Minecraft server to another computer at every boot, with restic over SSH.
 # Skipped while the server runs: its files change during the copy.
 { config, lib, pkgs, ... }:
 
@@ -9,7 +9,7 @@ let
 in
 {
   options.services.minecraftBackup = {
-    enable = lib.mkEnableOption "the daily copy of a Minecraft server";
+    enable = lib.mkEnableOption "the copy of a Minecraft server at every boot";
     user = lib.mkOption {
       type = lib.types.str;
       example = "alice";
@@ -43,7 +43,7 @@ in
     keep = lib.mkOption {
       type = lib.types.ints.positive;
       default = 2;
-      description = "How many copies to keep.";
+      description = "How many days of copies to keep.";
     };
     port = lib.mkOption {
       type = lib.types.port;
@@ -65,8 +65,8 @@ in
       # A power cut can leave a lock, which would block every later copy
       backupPrepareCommand = "${pkgs.restic}/bin/restic -o ${sftp} unlock || true";
       extraBackupArgs = [ "--skip-if-unchanged" ];
-      pruneOpts = [ "--keep-last ${toString cfg.keep}" ];
-      timerConfig = { OnCalendar = "12:30"; Persistent = true; };
+      pruneOpts = [ "--keep-daily ${toString cfg.keep}" ];
+      timerConfig = { OnBootSec = "1min"; };
     };
     systemd.services.restic-backups-minecraft.serviceConfig = {
       WorkingDirectory = cfg.folder;
