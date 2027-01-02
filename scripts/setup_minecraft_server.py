@@ -137,6 +137,8 @@ def fetch_bytes(url: str) -> bytes:
             content: bytes = response.read()
             return content
     except urllib.error.HTTPError as error:
+        # The error is also an open response: Python 3.14 warns when it is left open.
+        error.close()
         raise SetupError(f"{url}: HTTP {error.code}") from error
     except urllib.error.URLError as error:
         raise SetupError(f"{url}: {error.reason}") from error
