@@ -165,7 +165,6 @@ in
     wl-clipboard
     libnotify
 
-    lunar-client
     libreoffice
   ];
 

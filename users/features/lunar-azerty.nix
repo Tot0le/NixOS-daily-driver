@@ -12,16 +12,17 @@ let
     '';
   };
 
-  # Lunar belongs to the system (configuration.nix). An account's profile comes
-  # before the system's in PATH, and Lunar's menu entry starts "lunarclient" by
-  # that name, so this one command covers the menus and the terminal.
+  # Lunar's menu entry starts "lunarclient" by that name, so this one command
+  # covers the menus and the terminal.
   lunarclient = pkgs.writeShellScriptBin "lunarclient" ''
     # Whatever becomes of the fix, Lunar opens
     ${pkgs.coreutils}/bin/timeout 25 ${lunar-azerty}/bin/lunar-azerty prepare || true
-    exec /run/current-system/sw/bin/lunarclient "$@"
+    exec ${pkgs.lunar-client}/bin/lunarclient "$@"
   '';
 in
 {
-  # hiPrio: an account may also list lunar-client among its own packages
+  imports = [ ./lunar-client.nix ];
+
+  # hiPrio: lunar-client.nix installs a command of the same name
   home.packages = [ lunar-azerty (lib.hiPrio lunarclient) ];
 }
