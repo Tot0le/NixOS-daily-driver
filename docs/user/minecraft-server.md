@@ -147,9 +147,9 @@ Without `nix-shell`, the answer is `tmux: command not found`.
 
 Stop the server, then copy its folder (or at least `world/`) elsewhere. A copy made while the server runs can be incomplete. With the Discord bot, `!backup` does it for you, also while the server runs ([back up](minecraft-bot.md#back-up)).
 
-### Send a copy to another computer every day
+### Send a copy to another computer at every start
 
-A copy on the same disk does not survive that disk. This recipe sends one every day, encrypted, with [restic](https://restic.net), to a Linux computer you can reach over SSH. You need to be an administrator of this machine. What has been tried, and what has not, is in [status](../dev/status.md#not-verified). Replace `alice` and `my-server` with your own names.
+A copy on the same disk does not survive that disk. This recipe sends one each time the PC starts, encrypted, with [restic](https://restic.net), to a Linux computer you can reach over SSH. You need to be an administrator of this machine. What has been tried, and what has not, is in [status](../dev/status.md#not-verified). Replace `alice` and `my-server` with your own names.
 
 **1. An account that holds nothing else, on the other computer.** Whoever has the key can write and delete everything in that account, so do not reuse one that matters.
 
@@ -176,7 +176,7 @@ Host minecraft-backup
   IdentitiesOnly yes
 ```
 
-Run `sftp minecraft-backup` once, accept the computer's key after checking it, then type `exit`. The daily copy cannot answer that question for you.
+Run `sftp minecraft-backup` once, accept the computer's key after checking it, then type `exit`. The automatic copy cannot answer that question for you.
 
 **4. The password that encrypts the copies.**
 
@@ -188,7 +188,7 @@ cat ~/.config/restic/my-server
 
 **Save this password now somewhere other than this PC**: a password manager, or on paper. The copies cannot be read without it, by anyone. If its only copy is on the PC, it is lost with the PC, and the backups with it. Keep the address and the account name next to it.
 
-**5. The daily copy.** This configuration has a module for it, [`minecraft-backup`](../dev/reference/modules/minecraft-backup.nix.md): you only say what to copy, and where. In `hosts/<machine>/default.nix`, add it to the `imports` list:
+**5. The automatic copy.** This configuration has a module for it, [`minecraft-backup`](../dev/reference/modules/minecraft-backup.nix.md): you only say what to copy, and where. In `hosts/<machine>/default.nix`, add it to the `imports` list:
 
 ```nix
     ../../modules/minecraft-backup.nix
@@ -206,16 +206,21 @@ and below, next to the other settings:
     remoteFolder = "backups/my-server";
     sshKey = "/home/alice/.ssh/minecraft-backup";
     passwordFile = "/home/alice/.config/restic/my-server";
-    # Without this line, only the last 2 copies are kept
+    # In days: the last copy of each of the last 7 days that have one.
+    # Without this line, 2 days
     keep = 7;
   };
 ```
 
 If the `server-port` of your `server.properties` is not `25565`, add `port = <your port>;`: this is how the copy knows that the server is running. A single server per machine can be copied this way.
 
-The copy starts every day at 12:30, or at the next start of the PC if it was off. It leaves out `logs` and `crash-reports`, and does nothing when the server has not changed. When the server runs at that time, the copy of the day is skipped, not postponed: do not leave the server running every day at 12:30, and do not start it during a copy.
+The copy starts about one minute after the PC, at no fixed hour. It leaves out `logs` and `crash-reports`, and makes no new copy when the server has not changed. What you play after it is copied at the next start of the PC.
 
-Build, then activate (`nixos-rebuild build`, then `sudo nixos-rebuild switch`, both with `--flake /etc/nixos#<machine>`). Stop the server and start the first copy by hand:
+The copy is tried once per start. If the server is already running, it is skipped; if the other computer cannot be reached, it fails. In both cases nothing tries again before the next start of the PC: to make the copy sooner, stop the server and use the first command below. The server is only looked for before the copy begins: starting it during the copy does not stop the copy, which can then be incomplete. Wait until the copy is over before you start the server: `systemctl is-active restic-backups-minecraft` prints `activating` while it runs.
+
+`keep` counts days, not copies: if the PC starts several times in a day, only the last copy of that day stays, and days without a copy do not count. Until `keep` different days have a copy, the very first one is kept as well.
+
+Stop the server, build, then activate (`nixos-rebuild build`, then `sudo nixos-rebuild switch`, both with `--flake /etc/nixos#<machine>`). Activating may already start a first copy. Start one by hand in any case, which waits for the one under way, if any:
 
 ```bash
 sudo systemctl start restic-backups-minecraft

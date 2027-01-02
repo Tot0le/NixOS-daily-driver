@@ -11,6 +11,12 @@ python3 -B tests/setup-minecraft-server/test_setup_minecraft_server.py
 nix-shell -p mypy --run 'mypy --strict tests/setup-minecraft-server/test_setup_minecraft_server.py'
 ```
 
+To run them with the Python of the nixpkgs recorded in `/etc/nixos/flake.lock`, whichever one is installed (this needs Nix):
+
+```bash
+cd /etc/nixos/tests/setup-minecraft-server && nix shell --inputs-from /etc/nixos nixpkgs#python3 -c python3 -B -m unittest test_setup_minecraft_server
+```
+
 ## What it contains
 
 One file, `test_setup_minecraft_server.py`. Almost every test runs `main()` as the command would, then compares the messages, the exit status and the files of the folder:

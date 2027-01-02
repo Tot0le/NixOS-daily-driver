@@ -43,7 +43,7 @@ On the maintainer's two machines (each machine chooses in its `hosts/<machine>/d
 - **[`memory-safety`](../dev/reference/modules/memory-safety.nix.md)** — keeps the machine usable when memory runs out: compressed swap, a program that stops the biggest process before a freeze, and the emergency keys ([the machine freezes](troubleshooting.md#the-machine-freezes)).
 - **[`cooling`](../dev/reference/modules/cooling.nix.md)** — fan control, on the laptop only.
 - **[`server-backup`](../dev/reference/modules/server-backup.nix.md)** — a daily copy of the home server's backups, on the desktop only.
-- **[`minecraft-backup`](../dev/reference/modules/minecraft-backup.nix.md)** — a daily copy of a Minecraft server to another computer, on the desktop only ([set it up for yours](minecraft-server.md#send-a-copy-to-another-computer-every-day)).
+- **[`minecraft-backup`](../dev/reference/modules/minecraft-backup.nix.md)** — a copy of a Minecraft server to another computer at every start of the PC, on the desktop only ([set it up for yours](minecraft-server.md#send-a-copy-to-another-computer-at-every-start)).
 
 Not imported by any machine, for a machine that needs them:
 
