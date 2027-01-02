@@ -7,13 +7,17 @@ let
   indent = "          ";
   # ${etc-nixos} stays literal: the account's flake resolves it
   featureLine = name: ''${indent}"''${etc-nixos}/users/features/${name}.nix"'';
+  # Writes a feature's line, with the layout's comment above it if there is one
+  featureLines = notes: name:
+    map (line: "${indent}# ${line}") (notes.${name} or [ ])
+    ++ [ (featureLine name) ];
   packageLine = name: "${indent}    ${name}";
 in
 rec {
   # The lines that replace the module placeholder line of the template
   modulesBlock = layout: builtins.concatStringsSep "\n" (
     [ "${indent}# Features: delete a line to drop one. base.nix is required." ]
-    ++ map featureLine layout.features
+    ++ builtins.concatMap (featureLines (layout.notes or { })) layout.features
     ++ [
       "${indent}# Applications: delete a name to drop one, or add any nixpkgs name"
       # The website rather than `nix search nixpkgs`, which evaluates the whole

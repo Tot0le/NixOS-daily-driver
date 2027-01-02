@@ -2,8 +2,7 @@
 # created (users/render.nix). Afterwards the account's own flake is what counts.
 {
   # Names of files in users/features/, without .nix. Left out: curseforge,
-  # which is unfinished, and lunar-azerty, which each account chooses knowingly
-  # (docs/user/lunar-client.md).
+  # which is unfinished.
   features = [
     "base"
     "git"
@@ -21,7 +20,17 @@
     "setup-java"
     "setup-minecraft-server"
     "fan-shortcuts"
+    "lunar-azerty"
   ];
+
+  # Comments written above a feature in the account's flake, one string per line
+  notes = {
+    lunar-azerty = [
+      "Lunar Client, with a fix for AZERTY keyboards (does nothing with another one)."
+      "Lunar without the fix: replace lunar-azerty.nix with lunar-client.nix."
+      "No rule of Lunar or Hypixel clearly allows the fix: read /etc/nixos/docs/user/lunar-client.md."
+    ];
+  };
 
   # nixpkgs attribute names; a dot reaches into a package set
   packages = [
