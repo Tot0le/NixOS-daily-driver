@@ -1,0 +1,3 @@
+# Keep the tests out of the languages GitHub shows for this repository: they are
+# long Python files, and would hide what the configuration is written in
+tests/** linguist-vendored

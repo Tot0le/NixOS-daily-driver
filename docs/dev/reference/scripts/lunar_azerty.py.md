@@ -29,11 +29,13 @@ The lock, the description sent and a `log` are in `$XDG_RUNTIME_DIR/lunar-azerty
 
 ## Who depends on it
 
-The feature `users/features/lunar-azerty.nix` alone. It provides `xkbcomp`, `xprop`, which names the X11 programs already open, and `notify-send`. Its [tests](../tests/lunar-azerty.md) use a stand-in XWayland.
+The feature `users/features/lunar-azerty.nix` alone. It provides `xkbcomp`, `xprop`, which names the X11 programs already open, and `notify-send`.
 
 ## How to change it safely
 
-Run the tests, then try the change in a virtual machine, never in a session where Lunar is open: every X11 program shares the description. The feature must start Lunar whatever the script does; that is why `lunarclient` ignores its result and stops it after 25 seconds.
+Try the change in a virtual machine, never in a session where Lunar is open: every X11 program shares the description. The feature must start Lunar whatever the script does; that is why `lunarclient` ignores its result and stops it after 25 seconds.
+
+The script had tests, with a stand-in XWayland, until 2 January 2027. They were removed to keep the repository light; `git log -- tests/lunar-azerty` finds the commits that hold them.
 
 ## Known traps
 

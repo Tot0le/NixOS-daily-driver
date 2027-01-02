@@ -97,7 +97,6 @@ Pages land in batches; unchecked items below don't exist yet.
 
 ## `tests/`
 
-- [x] `lunar-azerty/` → [`tests/lunar-azerty.md`](tests/lunar-azerty.md)
 - [x] `minecraft-bot/` → [`tests/minecraft-bot.md`](tests/minecraft-bot.md)
 - [x] `setup-minecraft-server/` → [`tests/setup-minecraft-server.md`](tests/setup-minecraft-server.md)
 
@@ -110,6 +109,7 @@ Pages land in batches; unchecked items below don't exist yet.
 
 `flake.lock` (described inside `flake.nix.md`, machine-written, never
 hand-edited), `.gitignore` (two lines, mentioned in `configuration.nix.md`),
+`.gitattributes` (one line, which its comment explains),
 `docs/**`, `README.md`, `CONTRIBUTING.md`, `CLAUDE.md` (documentation about the
 project, not files it describes), and `.claude/settings.local.json` (local
 tooling config, not part of the NixOS project, and not tracked by Git).
